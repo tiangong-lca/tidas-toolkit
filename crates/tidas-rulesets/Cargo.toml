@@ -6,6 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
+documentation.workspace = true
 readme.workspace = true
 description = "Integrity-checked methodology and runtime ruleset catalogs for TIDAS"
 keywords = ["tidas", "lca", "rules", "validation"]

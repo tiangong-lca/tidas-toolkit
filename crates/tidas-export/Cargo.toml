@@ -6,6 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
+documentation.workspace = true
 readme.workspace = true
 description = "Bounded PostgreSQL and S3-compatible deterministic TIDAS export pipelines"
 keywords = ["tidas", "lca", "postgresql", "s3"]

@@ -6,6 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
+documentation.workspace = true
 readme.workspace = true
 description = "Stable machine-report and exit contracts for the TIDAS Rust toolchain"
 keywords = ["tidas", "lca", "contracts", "serde"]

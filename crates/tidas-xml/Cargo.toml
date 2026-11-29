@@ -6,6 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
+documentation.workspace = true
 readme.workspace = true
 description = "Strict streaming XML plus controlled XSD and XSLT compatibility for TIDAS"
 keywords = ["tidas", "lca", "xml", "xsd", "xslt"]

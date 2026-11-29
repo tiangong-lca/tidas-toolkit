@@ -6,9 +6,10 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
+documentation.workspace = true
 readme.workspace = true
 description = "Unified cross-platform CLI for TIDAS conversion, import, export, validation, and release"
-keywords = ["tidas", "lca", "cli", "sustainability"]
+keywords = ["tidas", "ilcd", "lca", "cli", "sustainability"]
 categories = ["command-line-utilities", "science"]
 publish = ["crates-io"]
 

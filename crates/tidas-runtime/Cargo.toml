@@ -6,6 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
+documentation.workspace = true
 readme.workspace = true
 description = "Bounded queues, cancellation, memory budgets, and deterministic spooling for TIDAS"
 keywords = ["tidas", "lca", "streaming", "runtime"]
