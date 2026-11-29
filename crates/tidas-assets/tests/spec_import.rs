@@ -770,7 +770,7 @@ fn import_adopts_the_public_subset_and_repeat_import_is_idempotent() {
 
     let second = import_public_spec(&root, &archive, &candidate.pin, false).unwrap();
     assert_eq!(second.report.status, "already-current");
-    assert!(second.report.changed_paths.is_empty());
+    assert_eq!(second.report.changed_paths, [] as [String; 0]);
     assert_eq!(tree_files(&root), after_first);
     assert_eq!(
         first.report.public_assets_sha256,

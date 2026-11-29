@@ -18,7 +18,7 @@ fn retained_upstream_supplements_match_locked_crates_and_exact_text_bytes() {
     );
     let lock = fs::read_to_string(root.join("Cargo.lock")).unwrap();
     let packages = value["packages"].as_array().unwrap();
-    assert!(!packages.is_empty());
+    assert_ne!(packages.as_slice(), [] as [Value; 0]);
     let mut identities = BTreeSet::new();
     let mut retained = BTreeSet::new();
     for package in packages {
@@ -52,7 +52,7 @@ fn retained_upstream_supplements_match_locked_crates_and_exact_text_bytes() {
         assert_eq!(commit.len(), 40);
         assert!(commit.bytes().all(|byte| byte.is_ascii_hexdigit()));
         let evidence = package["evidence"].as_array().unwrap();
-        assert!(!evidence.is_empty());
+        assert_ne!(evidence.as_slice(), [] as [Value; 0]);
         for text in evidence {
             let digest = text["sha256"].as_str().unwrap();
             let relative = text["path"].as_str().unwrap();

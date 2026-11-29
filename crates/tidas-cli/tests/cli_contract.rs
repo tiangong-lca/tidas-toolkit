@@ -37,7 +37,7 @@ fn json_output(args: &[&str]) -> (std::process::Output, serde_json::Value) {
 fn help_exposes_the_unified_command_and_runtime_contract() {
     let output = tidas().arg("--help").output().unwrap();
     assert!(output.status.success());
-    assert!(output.stderr.is_empty());
+    assert_eq!(output.stderr, b"");
     let stdout = String::from_utf8(output.stdout).unwrap();
     for command in [
         "convert", "import", "export", "validate", "release", "ruleset", "version",
@@ -98,7 +98,7 @@ fn version_json_is_stable_parseable_and_context_complete() {
         .output()
         .unwrap();
     assert!(first.status.success());
-    assert!(first.stderr.is_empty());
+    assert_eq!(first.stderr, b"");
     assert_eq!(first.stdout, second.stdout);
     let typed: OperationReportV1 = serde_json::from_slice(&first.stdout).unwrap();
     assert_eq!(typed.command, CommandNameV1::Version);
@@ -196,7 +196,7 @@ fn report_file_keeps_stdout_clean_and_records_the_destination() {
         .output()
         .unwrap();
     assert!(output.status.success());
-    assert!(output.stdout.is_empty());
+    assert_eq!(output.stdout, b"");
     assert!(
         String::from_utf8(output.stderr)
             .unwrap()
@@ -259,7 +259,7 @@ fn release_action_dispatches_to_the_native_versioned_domain_report() {
         "json",
     ]);
     assert!(output.status.success());
-    assert!(output.stderr.is_empty());
+    assert_eq!(output.stderr, b"");
     assert_eq!(payload["command"], "release");
     assert_eq!(
         payload["summary"]["release"]["schema_version"],
@@ -283,7 +283,7 @@ fn release_validation_data_findings_use_the_data_issues_exit_class() {
         "json",
     ]);
     assert_eq!(output.status.code(), Some(2));
-    assert!(output.stderr.is_empty());
+    assert_eq!(output.stderr, b"");
     assert_eq!(payload["exit_class"], "data-issues");
     assert_eq!(payload["summary"]["release"]["ok"], false);
     assert_eq!(
@@ -316,7 +316,7 @@ fn failed_release_build_reports_the_requested_issue_spool() {
         "json",
     ]);
     assert_eq!(output.status.code(), Some(2));
-    assert!(output.stderr.is_empty());
+    assert_eq!(output.stderr, b"");
     assert_eq!(payload["exit_class"], "data-issues");
     assert_eq!(payload["summary"]["validation"]["issue_count"], 1);
     let artifacts = payload["artifacts"].as_array().unwrap();
@@ -331,7 +331,7 @@ fn failed_release_build_reports_the_requested_issue_spool() {
 fn export_help_exposes_native_bounded_and_credential_safe_contract() {
     let output = tidas().args(["export", "--help"]).output().unwrap();
     assert!(output.status.success());
-    assert!(output.stderr.is_empty());
+    assert_eq!(output.stderr, b"");
     let stdout = String::from_utf8(output.stdout).unwrap();
     for value in [
         "--output",
@@ -374,7 +374,7 @@ fn export_rejects_missing_storage_credentials_without_connecting_or_leaking_valu
         .output()
         .unwrap();
     assert_eq!(output.status.code(), Some(64));
-    assert!(output.stderr.is_empty());
+    assert_eq!(output.stderr, b"");
     let text = String::from_utf8(output.stdout).unwrap();
     assert!(text.contains("missing_export_credentials"));
     assert!(!text.contains("super-secret"));
@@ -419,7 +419,7 @@ fn export_database_failures_use_io_and_never_echo_connection_secrets() {
         .output()
         .unwrap();
     assert_eq!(output.status.code(), Some(74));
-    assert!(output.stderr.is_empty());
+    assert_eq!(output.stderr, b"");
     let text = String::from_utf8(output.stdout).unwrap();
     assert!(text.contains("export_io_failed"));
     assert!(!text.contains("super-secret"));
@@ -430,7 +430,7 @@ fn export_database_failures_use_io_and_never_echo_connection_secrets() {
 fn import_help_exposes_supported_formats_outputs_and_recovery() {
     let output = tidas().args(["import", "--help"]).output().unwrap();
     assert!(output.status.success());
-    assert!(output.stderr.is_empty());
+    assert_eq!(output.stderr, b"");
     let stdout = String::from_utf8(output.stdout).unwrap();
     for value in [
         "ecospold1",
@@ -492,7 +492,7 @@ fn import_is_native_atomic_validated_and_actionable() {
         String::from_utf8_lossy(&second.stdout),
         String::from_utf8_lossy(&second.stderr)
     );
-    assert!(first.stderr.is_empty());
+    assert_eq!(first.stderr, b"");
     assert_eq!(first.stdout, second.stdout);
     let report: OperationReportV1 = serde_json::from_slice(&first.stdout).unwrap();
     assert_eq!(report.command, CommandNameV1::Import);
@@ -649,7 +649,7 @@ fn convert_is_native_deterministic_atomic_and_actionable() {
     let second = run();
     assert!(first.status.success());
     assert!(second.status.success());
-    assert!(first.stderr.is_empty());
+    assert_eq!(first.stderr, b"");
     assert_eq!(first.stdout, second.stdout);
 
     let report: OperationReportV1 = serde_json::from_slice(&first.stdout).unwrap();
@@ -800,7 +800,7 @@ fn native_tidas_validation_streams_deterministic_issues_without_python() {
     assert_eq!(second.status.code(), Some(2));
     assert_eq!(first.stdout, second.stdout);
     assert_eq!(first_issues, second_issues);
-    assert!(first.stderr.is_empty());
+    assert_eq!(first.stderr, b"");
     let report: OperationReportV1 = serde_json::from_slice(&first.stdout).unwrap();
     assert_eq!(report.command, CommandNameV1::Validate);
     assert_eq!(report.exit_class.code(), 2);
@@ -1034,7 +1034,7 @@ fn io_failures_use_the_io_exit_class() {
         .output()
         .unwrap();
     assert_eq!(output.status.code(), Some(74));
-    assert!(output.stdout.is_empty());
+    assert_eq!(output.stdout, b"");
     assert!(
         String::from_utf8(output.stderr)
             .unwrap()
