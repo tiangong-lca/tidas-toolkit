@@ -24,9 +24,9 @@ checkPaths:
   - scripts/validate-release-request.sh
   - scripts/sync-rust-package-assets.sh
   - .github/workflows/**
-lastReviewedAt: 2026-09-20
-lastReviewedCommit: 1230d4186a79a24fb17b42995641a13ed5336515
-lastReviewedNote: "Toolkit #211 removes the old packaged mixed runtime projection while preserving the catalog report from exact W8 public definitions and toolkit-owned profiles."
+lastReviewedAt: 2026-11-29
+lastReviewedCommit: 9c430d37c48d14e280d2d3abeadfc06252f23abf
+lastReviewedNote: "Toolkit #303: updated Cargo workspace homepage/documentation metadata to tidas.tiangong.earth and added top-level TIDAS, Docs, and Portal links; CLI behavior, versions, and release workflows remain unchanged."
 related:
   - AGENTS.md
   - .docpact/config.yaml
@@ -44,6 +44,8 @@ related:
 [releases]: https://github.com/tiangong-lca/tidas-toolkit/releases
 
 [English](https://github.com/tiangong-lca/tidas-toolkit/blob/main/README.md) | [中文](https://github.com/tiangong-lca/tidas-toolkit/blob/main/README_CN.md)
+
+[TIDAS Specification](https://tidas.tiangong.earth/en/) | [TianGong LCA Docs](https://docs.tiangong.earth/en/) | [TianGong LCA Database](https://www.tiangong.earth/en/lca-database)
 
 This repository provides one cross-platform Rust executable named `tidas` for
 TIDAS conversion, import, export, validation, release, and ruleset operations.

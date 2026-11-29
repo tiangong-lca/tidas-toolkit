@@ -501,12 +501,10 @@ fn write_dataset(
 }
 
 fn reject_unsupported_entities(store: &CanonicalStore) -> Result<(), PackageWriteError> {
-    for category in ["lciamethods"] {
-        if store.counts().get(category).copied().unwrap_or(0) > 0 {
-            return Err(PackageWriteError::UnsupportedCanonicalType(
-                category.to_owned(),
-            ));
-        }
+    if store.counts().get("lciamethods").copied().unwrap_or(0) > 0 {
+        return Err(PackageWriteError::UnsupportedCanonicalType(
+            "lciamethods".to_owned(),
+        ));
     }
     for (category, reserved) in [
         ("contacts", vec![common::contact_id()]),

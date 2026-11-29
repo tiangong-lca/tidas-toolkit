@@ -47,7 +47,7 @@ fn rust_validation_matches_the_frozen_python_semantics() {
         .collect();
 
     assert_eq!(expected.schema_version, "tidas.validation-parity.v1");
-    assert!(!expected.python_oracle.is_empty());
+    assert_ne!(expected.python_oracle, "");
     assert_eq!(output.summary.input_format, expected.input_format);
     assert_eq!(output.summary.document_count, expected.document_count);
     assert_eq!(output.summary.issue_count, expected.issue_count);

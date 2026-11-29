@@ -197,7 +197,7 @@ mod tests {
         assert_eq!(output.report.warning_count, 1);
         assert_eq!(output.report.error_count, 0);
         assert_eq!(output.issue_spool.issue_count, 1);
-        assert!(!output.issue_writer.is_empty());
+        assert_ne!(output.issue_writer, b"");
         assert_eq!(memory_budget.used(), 0);
     }
 

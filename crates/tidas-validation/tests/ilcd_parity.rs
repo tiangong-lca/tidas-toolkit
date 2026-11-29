@@ -63,7 +63,7 @@ fn rust_ilcd_validation_matches_frozen_python_success_and_malformed_semantics() 
         .collect();
 
     assert_eq!(expected.schema_version, "tidas.ilcd-validation-parity.v1");
-    assert!(!expected.python_oracle.is_empty());
+    assert_ne!(expected.python_oracle, "");
     assert_eq!(output.summary.input_format, expected.input_format);
     assert_eq!(output.summary.document_count, expected.document_count);
     assert_eq!(issue_codes, expected.issue_codes);

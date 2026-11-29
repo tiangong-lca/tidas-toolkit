@@ -29,9 +29,9 @@ checkPaths:
   - .github/actions/native-xml/**
   - .githooks/pre-push
   - scripts/**
-lastReviewedAt: 2026-11-28
-lastReviewedCommit: f8b039a3de1243750843d3e0ec1de9c0e4e2ab6f
-lastReviewedNote: "Toolkit #284: reviewed the ordinary Release-only generator and real LF/CRLF, spaced-path, directory-alias, immutable existing-output and competing-creator fixtures. Exclusive creation and byte-identical no-write reuse preserve the pinned source. Existing cache identity, native qualification, Unix/Rust CI and publisher remain unchanged."
+lastReviewedAt: 2026-11-29
+lastReviewedCommit: 9c430d37c48d14e280d2d3abeadfc06252f23abf
+lastReviewedNote: "Toolkit #303: reviewed Cargo workspace homepage/documentation/keywords metadata and README public site links; validation baseline and release qualification gates remain unchanged."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml

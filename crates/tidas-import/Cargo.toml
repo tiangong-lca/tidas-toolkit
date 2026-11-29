@@ -6,6 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
+documentation.workspace = true
 readme.workspace = true
 description = "Bounded external LCA format import pipelines for TIDAS and eILCD"
 keywords = ["tidas", "lca", "import", "xml"]

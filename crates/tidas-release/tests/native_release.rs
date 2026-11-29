@@ -571,7 +571,7 @@ fn failed_package_build_writes_the_requested_issue_spool() {
         other => panic!("unexpected release error: {other}"),
     }
     let bytes = fs::read(&spool).unwrap();
-    assert!(!bytes.is_empty());
+    assert_ne!(bytes, b"");
     assert!(String::from_utf8_lossy(&bytes).contains("issue_code"));
 }
 

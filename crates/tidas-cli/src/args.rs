@@ -667,7 +667,7 @@ mod tests {
             write_completion(shell, &mut first).unwrap();
             write_completion(shell, &mut second).unwrap();
             assert_eq!(first, second);
-            assert!(!first.is_empty());
+            assert_ne!(first, b"");
         }
     }
 }

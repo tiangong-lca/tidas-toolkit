@@ -27,9 +27,9 @@ checkPaths:
   - scripts/test-release-request.sh
   - scripts/validate-release-request.sh
   - scripts/sync-rust-package-assets.sh
-lastReviewedAt: 2026-09-20
-lastReviewedCommit: 1230d4186a79a24fb17b42995641a13ed5336515
-lastReviewedNote: "Toolkit #211 移除旧的打包混合规则投影；运行时仍从精确固定的 W8 公共定义和 toolkit 自有 profile 组合，并保持目录报告兼容。"
+lastReviewedAt: 2026-11-29
+lastReviewedCommit: 9c430d37c48d14e280d2d3abeadfc06252f23abf
+lastReviewedNote: "Toolkit #303：更新 Cargo workspace homepage/documentation 元数据至 tidas.tiangong.earth，并在 README 顶部补充 TIDAS、文档与数据库入口链接；CLI 行为、版本与发布流程保持不变。"
 related:
   - AGENTS.md
   - .docpact/config.yaml
@@ -47,6 +47,8 @@ related:
 [releases]: https://github.com/tiangong-lca/tidas-toolkit/releases
 
 [English](https://github.com/tiangong-lca/tidas-toolkit/blob/main/README.md) | [中文](https://github.com/tiangong-lca/tidas-toolkit/blob/main/README_CN.md)
+
+[TIDAS 数据系统](https://tidas.tiangong.earth/) | [天工 LCA 文档](https://docs.tiangong.earth/) | [天工 LCA 数据库](https://www.tiangong.earth/zh-CN/lca-database)
 
 本仓库通过唯一的跨平台 Rust 可执行文件 `tidas` 提供 TIDAS 转换、导入、导出、
 校验、发布和 ruleset 能力。

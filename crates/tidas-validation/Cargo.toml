@@ -6,6 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
+documentation.workspace = true
 readme.workspace = true
 description = "Offline streaming TIDAS JSON and eILCD XML validation"
 keywords = ["tidas", "lca", "validation", "json-schema"]

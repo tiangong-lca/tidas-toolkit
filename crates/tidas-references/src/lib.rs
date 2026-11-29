@@ -455,7 +455,7 @@ mod tests {
         )
         .unwrap();
 
-        assert!(result.issues.is_empty());
+        assert_eq!(result.issues, [] as [ReferenceExtractionIssueV1; 0]);
         assert_eq!(result.edges.len(), 1);
         assert_eq!(result.edges[0].target_category, "contacts");
     }

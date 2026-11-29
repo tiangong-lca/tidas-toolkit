@@ -28,9 +28,9 @@ checkPaths:
   - .github/actions/native-xml/**
   - .githooks/pre-push
   - scripts/**
-lastReviewedAt: 2026-11-28
-lastReviewedCommit: f8b039a3de1243750843d3e0ec1de9c0e4e2ab6f
-lastReviewedNote: "Toolkit #284: reviewed the ordinary Windows pinned release/seed Release-only overlay generated from the complete builtin triplet, exact LF/CRLF and spaced-path fixtures, retained static CRT/library/features and source pin, and existing cache-input coverage. Unix, distinct Rust CI setup, full qualification, public CLI and publisher remain unchanged."
+lastReviewedAt: 2026-11-29
+lastReviewedCommit: 9c430d37c48d14e280d2d3abeadfc06252f23abf
+lastReviewedNote: "Toolkit #303: reviewed Cargo workspace homepage/documentation/keywords metadata and README public site links; crate ownership and domain architecture remain unchanged."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
