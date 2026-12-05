@@ -591,12 +591,11 @@ impl SemanticCatalog {
                 "variableParameter",
             ],
         )
-        .map(|variables| match variables {
+        .map_or_default(|variables| match variables {
             Value::Array(items) => items.iter().collect::<Vec<_>>(),
             Value::Object(_) => vec![variables],
             _ => Vec::new(),
         })
-        .unwrap_or_default()
         .into_iter()
         .filter_map(|variable| variable.get("@name").and_then(Value::as_str))
         .collect();

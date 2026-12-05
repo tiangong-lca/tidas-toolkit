@@ -146,9 +146,7 @@ fn to_entity(object: &Map<String, Value>, source: &str) -> Option<CanonicalEntit
         internal_id: id,
         external_id,
         name: Some(name(object)),
-        category_path: text(object.get("category"))
-            .map(split_path)
-            .unwrap_or_default(),
+        category_path: text(object.get("category")).map_or_default(split_path),
         raw,
     })
 }
@@ -238,14 +236,13 @@ fn process_raw(object: &Map<String, Value>) -> Map<String, Value> {
     let mut exchanges = object
         .get("exchanges")
         .and_then(Value::as_array)
-        .map(|items| {
+        .map_or_default(|items| {
             items
                 .iter()
                 .enumerate()
                 .filter_map(|(index, item)| exchange(item.as_object()?, index))
                 .collect::<Vec<_>>()
-        })
-        .unwrap_or_default();
+        });
     apply_allocations(object, &mut exchanges);
     let mut raw = Map::from_iter([
         (
