@@ -28,9 +28,9 @@ checkPaths:
   - .github/actions/native-xml/**
   - .githooks/pre-push
   - scripts/**
-lastReviewedAt: 2026-11-29
-lastReviewedCommit: 9c430d37c48d14e280d2d3abeadfc06252f23abf
-lastReviewedNote: "Toolkit #303: reviewed Cargo workspace homepage/documentation/keywords metadata and README public site links; crate ownership and domain architecture remain unchanged."
+lastReviewedAt: 2026-12-05
+lastReviewedCommit: 10d0e56e3c543b652fc6e6e2cc7e99ba09235a8e
+lastReviewedNote: "Toolkit #307: reviewed EcoSpold1 adapter fix preserving exchange location, group-based flowType/direction, and elementary subcompartments; crate ownership and domain architecture remain unchanged."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml

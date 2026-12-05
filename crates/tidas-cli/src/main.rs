@@ -200,8 +200,7 @@ fn completed_release_report(release: tidas_release::ReleaseReportV1) -> Operatio
     let artifacts = release
         .build
         .as_ref()
-        .map(|build| build.packages.clone())
-        .unwrap_or_default();
+        .map_or_default(|build| build.packages.clone());
     let value = match serde_json::to_value(release) {
         Ok(value) => value,
         Err(error) => {

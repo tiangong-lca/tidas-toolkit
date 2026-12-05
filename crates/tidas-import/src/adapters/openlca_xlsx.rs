@@ -339,8 +339,7 @@ fn process_entity(info: &BTreeMap<String, String>, source: &str) -> CanonicalEnt
         name: Some(name),
         category_path: info
             .get("category")
-            .map(|value| split_path(value))
-            .unwrap_or_default(),
+            .map_or_default(|value| split_path(value)),
         raw: Map::from_iter([(
             "description".to_owned(),
             Value::String(

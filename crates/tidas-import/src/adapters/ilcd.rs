@@ -190,8 +190,7 @@ fn unit_group_raw(dataset: &Map<String, Value>) -> Map<String, Value> {
     )
     .and_then(scalar_text);
     let units = value_at(dataset, &["units", "unit"])
-        .map(items)
-        .unwrap_or_default()
+        .map_or_default(items)
         .into_iter()
         .filter_map(Value::as_object)
         .map(|unit| {
@@ -290,8 +289,7 @@ fn flow_raw(dataset: &Map<String, Value>) -> Map<String, Value> {
             "common:category",
         ],
     )
-    .map(items)
-    .unwrap_or_default()
+    .map_or_default(items)
     .into_iter()
     .filter_map(|category| {
         Some(json!({
@@ -339,8 +337,7 @@ fn flow_property_assignments(dataset: &Map<String, Value>) -> Vec<Value> {
     )
     .and_then(scalar_text);
     value_at(dataset, &["flowProperties", "flowProperty"])
-        .map(items)
-        .unwrap_or_default()
+        .map_or_default(items)
         .into_iter()
         .filter_map(Value::as_object)
         .enumerate()
@@ -396,8 +393,7 @@ fn process_raw(dataset: &Map<String, Value>) -> Map<String, Value> {
     )
     .and_then(scalar_text);
     let exchanges = value_at(dataset, &["exchanges", "exchange"])
-        .map(items)
-        .unwrap_or_default()
+        .map_or_default(items)
         .into_iter()
         .filter_map(Value::as_object)
         .enumerate()
@@ -586,8 +582,7 @@ fn source_raw(information: &Value) -> Map<String, Value> {
     let mut digital_files = Vec::new();
     for reference in information
         .get("referenceToDigitalFile")
-        .map(items)
-        .unwrap_or_default()
+        .map_or_default(items)
     {
         let Some(uri) = reference.get("@uri").and_then(scalar_text) else {
             continue;
@@ -647,8 +642,7 @@ fn classification_path(information: &Value) -> Vec<String> {
             "common:class",
         ],
     )
-    .map(items)
-    .unwrap_or_default()
+    .map_or_default(items)
     .into_iter()
     .filter_map(localized_text)
     .map(ToOwned::to_owned)

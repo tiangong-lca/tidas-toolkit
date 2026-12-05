@@ -236,8 +236,7 @@ fn insert_source_description(entity: &CanonicalEntity, information: &mut Map<Str
         .raw
         .get("description")
         .and_then(Value::as_str)
-        .map(ToOwned::to_owned)
-        .unwrap_or_default();
+        .map_or_default(ToOwned::to_owned);
     if let Some(url) = entity.raw.get("url").and_then(Value::as_str) {
         if !description.is_empty() {
             description.push(' ');

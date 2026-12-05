@@ -533,21 +533,17 @@ fn flow_entity(
     let declared_id = element
         .attr("id")
         .filter(|value| Uuid::parse_str(value).is_ok());
-    let flow_type = if element.name == "elementaryExchange"
-        || element.attr("outputGroup") == Some("4")
-        || element.child_text("outputGroup") == Some("4")
-        || element.attr("category").is_some_and(|category| {
-            let category = category.to_ascii_lowercase();
-            category.contains("air")
-                || category.contains("water")
-                || category.contains("soil")
-                || category.contains("resource")
-        }) {
-        "ELEMENTARY_FLOW"
-    } else {
-        "PRODUCT_FLOW"
-    };
+    let flow_type = classify_flow_type(element);
+    let location = declared(
+        element
+            .attr("location")
+            .or_else(|| element.child_text("location")),
+    );
+    let sub_category = declared(element.attr("subCategory"));
     let mut raw = Map::from_iter([("flowType".to_owned(), Value::String(flow_type.to_owned()))]);
+    if let Some(location) = location {
+        raw.insert("location".to_owned(), Value::String(location.to_owned()));
+    }
     if let Some(unit) = element
         .attr("unit")
         .or_else(|| element.child_text("unitName"))
@@ -569,8 +565,16 @@ fn flow_entity(
     if let Some(synonyms) = declared(element.attr("localName")) {
         raw.insert("synonyms".to_owned(), Value::String(synonyms.to_owned()));
     }
-    if let Some(name) = flow_name_facts(element) {
+    if let Some(name) = flow_name_facts(element, version) {
         raw.insert("flowName".to_owned(), name);
+    }
+    if flow_type == "ELEMENTARY_FLOW" && matches!(version, EcoSpoldVersion::One) {
+        insert_ecospold1_elementary_categorization(
+            element.attr("category"),
+            sub_category,
+            &name,
+            &mut raw,
+        );
     }
     let source_classification = exchange_classification(element);
     raw.insert(
@@ -587,20 +591,7 @@ fn flow_entity(
             "exchange": element.trace(&[])
         }),
     );
-    let stable_seed = format!(
-        "{}/flow/{flow_type}/{name}/{}/{}/{}/{}",
-        version.format(),
-        element.attr("CASNumber").unwrap_or_default(),
-        element
-            .attr("formula")
-            .or_else(|| element.child_text("sumFormula"))
-            .unwrap_or_default(),
-        element.attr("category").unwrap_or_default(),
-        element
-            .attr("unit")
-            .or_else(|| element.child_text("unitName"))
-            .unwrap_or_default()
-    );
+    let stable_seed = flow_stable_seed(element, version, flow_type, &name, sub_category, location);
     CanonicalEntity {
         entity_type: "flows".to_owned(),
         internal_id: declared_id.map_or_else(|| stable_id(&stable_seed), ToOwned::to_owned),
@@ -616,7 +607,194 @@ fn flow_entity(
     }
 }
 
-fn flow_name_facts(element: &XmlNode) -> Option<Value> {
+fn flow_stable_seed(
+    element: &XmlNode,
+    version: EcoSpoldVersion,
+    flow_type: &str,
+    name: &str,
+    sub_category: Option<&str>,
+    location: Option<&str>,
+) -> String {
+    let mut stable_seed = format!(
+        "{}/flow/{flow_type}/{name}/{}/{}/{}/{}",
+        version.format(),
+        element.attr("CASNumber").unwrap_or_default(),
+        element
+            .attr("formula")
+            .or_else(|| element.child_text("sumFormula"))
+            .unwrap_or_default(),
+        element.attr("category").unwrap_or_default(),
+        element
+            .attr("unit")
+            .or_else(|| element.child_text("unitName"))
+            .unwrap_or_default()
+    );
+    if let Some(sub_category) = sub_category {
+        stable_seed.push_str("|sub=");
+        stable_seed.push_str(sub_category);
+    }
+    if let Some(location) = location {
+        stable_seed.push_str("|loc=");
+        stable_seed.push_str(location);
+    }
+    stable_seed
+}
+
+fn insert_ecospold1_elementary_categorization(
+    category: Option<&str>,
+    sub_category: Option<&str>,
+    flow_name: &str,
+    raw: &mut Map<String, Value>,
+) {
+    if let Some(labels) = ecospold1_elementary_categorization(category, sub_category, flow_name) {
+        raw.insert(
+            "elementaryCategorization".to_owned(),
+            Value::Array(
+                labels
+                    .into_iter()
+                    .enumerate()
+                    .map(|(level, text)| json!({"level": level.to_string(), "text": text}))
+                    .collect(),
+            ),
+        );
+    }
+}
+
+fn classify_flow_type(element: &XmlNode) -> &'static str {
+    if element.name == "elementaryExchange" {
+        return "ELEMENTARY_FLOW";
+    }
+    if element.name == "intermediateExchange" {
+        return "PRODUCT_FLOW";
+    }
+    let input_group = declared(
+        element
+            .attr("inputGroup")
+            .or_else(|| element.child_text("inputGroup")),
+    );
+    let output_group = declared(
+        element
+            .attr("outputGroup")
+            .or_else(|| element.child_text("outputGroup")),
+    );
+    if input_group == Some("4") || output_group == Some("4") {
+        return "ELEMENTARY_FLOW";
+    }
+    if input_group.is_some() || output_group.is_some() {
+        return "PRODUCT_FLOW";
+    }
+    if element
+        .attr("category")
+        .is_some_and(is_elementary_category_fallback)
+    {
+        "ELEMENTARY_FLOW"
+    } else {
+        "PRODUCT_FLOW"
+    }
+}
+
+fn is_elementary_category_fallback(category: &str) -> bool {
+    let category = category.trim().to_ascii_lowercase();
+    matches!(
+        category.as_str(),
+        "air" | "water" | "soil" | "resource" | "resources"
+    ) || category.starts_with("emissions to ")
+        || category.starts_with("resources ")
+        || category.starts_with("resource ")
+}
+
+fn ecospold1_elementary_categorization(
+    category: Option<&str>,
+    sub_category: Option<&str>,
+    flow_name: &str,
+) -> Option<Vec<&'static str>> {
+    let category = declared(category)?.to_ascii_lowercase();
+    let sub = sub_category.unwrap_or_default().to_ascii_lowercase();
+    if category == "air" || category == "emissions to air" {
+        let leaf = if sub.contains("indoor") {
+            "Emissions to air, indoor"
+        } else if sub.contains("long-term") {
+            "Emissions to air, unspecified (long-term)"
+        } else if sub.contains("stratosphere") {
+            "Emissions to lower stratosphere and upper troposphere"
+        } else if sub.contains("high. pop") || sub.contains("urban") {
+            "Emissions to urban air close to ground"
+        } else if sub.contains("low. pop") || sub.contains("non-urban") {
+            "Emissions to non-urban air or from high stacks"
+        } else {
+            "Emissions to air, unspecified"
+        };
+        return Some(vec!["Emissions", "Emissions to air", leaf]);
+    }
+    if category == "water" || category == "emissions to water" {
+        let leaf = if sub.contains("long-term") {
+            "Emissions to water, unspecified (long-term)"
+        } else if sub.contains("ocean") || sub.contains("sea") {
+            "Emissions to sea water"
+        } else if sub.contains("river")
+            || sub.contains("lake")
+            || sub.contains("groundwater")
+            || sub.contains("fossilwater")
+            || sub.contains("fresh")
+            || sub.contains("surface")
+        {
+            "Emissions to fresh water"
+        } else {
+            "Emissions to water, unspecified"
+        };
+        return Some(vec!["Emissions", "Emissions to water", leaf]);
+    }
+    if category == "soil" || category == "emissions to soil" {
+        if sub.contains("industrial") {
+            return Some(vec![
+                "Emissions",
+                "Emissions to industrial soil",
+                "Other emissions to industrial soil",
+            ]);
+        }
+        let leaf = if sub.contains("long-term") {
+            "Emissions to soil, unspecified (long-term)"
+        } else if sub.contains("non-agricultural") || sub.contains("forestry") {
+            "Emissions to non-agricultural soil"
+        } else if sub.contains("agricultural") {
+            "Emissions to agricultural soil"
+        } else {
+            "Emissions to soil, unspecified"
+        };
+        return Some(vec!["Emissions", "Emissions to soil", leaf]);
+    }
+    if category == "resource" || category == "resources" {
+        if sub.contains("land") {
+            let lower_name = flow_name.trim().to_ascii_lowercase();
+            if lower_name.starts_with("occupation") {
+                return Some(vec!["Land use", "Land occupation"]);
+            }
+            if lower_name.starts_with("transformation") {
+                return Some(vec!["Land use", "Land transformation"]);
+            }
+            return Some(vec!["Land use"]);
+        }
+        if sub.contains("ground") {
+            return Some(vec!["Resources", "Resources from ground"]);
+        }
+        if sub.contains("water") {
+            return Some(vec!["Resources", "Resources from water"]);
+        }
+        if sub.contains("air") {
+            return Some(vec!["Resources", "Resources from air"]);
+        }
+        if sub.contains("biotic") || sub.contains("biosphere") {
+            return Some(vec!["Resources", "Resources from biosphere"]);
+        }
+        return Some(vec!["Resources"]);
+    }
+    if category == "non material emissions" || category == "economic issues" {
+        return Some(vec!["Other elementary flows"]);
+    }
+    None
+}
+
+fn flow_name_facts(element: &XmlNode, version: EcoSpoldVersion) -> Option<Value> {
     let route = declared(
         element
             .attr("treatmentStandardsRoutes")
@@ -626,7 +804,15 @@ fn flow_name_facts(element: &XmlNode) -> Option<Value> {
         element
             .attr("mixAndLocationTypes")
             .or_else(|| element.child_text("mixAndLocationTypes")),
-    )?;
+    )
+    .or_else(|| match version {
+        EcoSpoldVersion::One => declared(
+            element
+                .attr("location")
+                .or_else(|| element.child_text("location")),
+        ),
+        EcoSpoldVersion::Two => None,
+    })?;
     Some(json!({
         "treatmentStandardsRoutes": route,
         "mixAndLocationTypes": mix,
@@ -639,11 +825,27 @@ fn exchange_value(
     index: usize,
     version: EcoSpoldVersion,
 ) -> Map<String, Value> {
-    let is_input = element.attr("inputGroup").is_some()
-        || element.child("inputGroup").is_some()
-        || element
-            .attr("category")
-            .is_some_and(|category| category.to_ascii_lowercase().contains("resource"));
+    let has_input_group = declared(
+        element
+            .attr("inputGroup")
+            .or_else(|| element.child_text("inputGroup")),
+    )
+    .is_some();
+    let has_output_group = declared(
+        element
+            .attr("outputGroup")
+            .or_else(|| element.child_text("outputGroup")),
+    )
+    .is_some();
+    let is_input = has_input_group
+        || (!has_output_group
+            && element.attr("category").is_some_and(|category| {
+                let category = category.trim().to_ascii_lowercase();
+                category == "resource"
+                    || category == "resources"
+                    || category.starts_with("resources ")
+                    || category.starts_with("resource ")
+            }));
     let amount = element
         .attr("amount")
         .or_else(|| element.attr("meanValue"))
@@ -675,6 +877,13 @@ fn exchange_value(
     ]);
     if let Some(unit) = unit {
         value.insert("unitName".to_owned(), Value::String(unit.to_owned()));
+    }
+    if let Some(location) = declared(
+        element
+            .attr("location")
+            .or_else(|| element.child_text("location")),
+    ) {
+        value.insert("location".to_owned(), Value::String(location.to_owned()));
     }
     apply_exchange_semantics(element, version, &mut value);
     value
@@ -1022,5 +1231,173 @@ mod tests {
             exchanges[1]["sourceTrace"]["sourceIdentifiers"]["activityLinkId"],
             "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
         );
+    }
+
+    fn import_ecospold1_fixture(xml: &str) -> (tempfile::TempDir, Value, Vec<Value>) {
+        let directory = tempdir().unwrap();
+        let source = directory.path().join("ecospold1_fixture.xml");
+        std::fs::write(&source, xml).unwrap();
+        let output = directory.path().join("output");
+        let report = crate::run_import(&crate::ImportRequest {
+            source,
+            requested_format: Some(SourceFormat::Ecospold1),
+            output_dir: output.clone(),
+            target: crate::ImportTarget::Both,
+            write_mapping: false,
+            write_process_bundles: false,
+            cancellation: CancellationToken::default(),
+            memory_budget: MemoryBudget::new(32 * 1024 * 1024),
+            queue_capacity: 2,
+            max_entry_bytes: 1024 * 1024,
+            max_issue_bytes: 64 * 1024,
+        })
+        .unwrap();
+        assert_eq!(report.error_count, 0);
+        assert_eq!(report.tidas_validation_issue_count, 0);
+        assert_eq!(report.ilcd_validation_issue_count, Some(0));
+        let process_file = std::fs::read_dir(output.join("tidas/processes"))
+            .unwrap()
+            .filter_map(Result::ok)
+            .map(|entry| entry.path())
+            .find(|path| path.extension().is_some_and(|ext| ext == "json"))
+            .unwrap();
+        let process_doc: Value =
+            serde_json::from_slice(&std::fs::read(process_file).unwrap()).unwrap();
+        let exchanges = process_doc["processDataSet"]["exchanges"]["exchange"]
+            .as_array()
+            .unwrap()
+            .clone();
+        let flows = exchanges
+            .iter()
+            .map(|exchange| {
+                let flow_id = exchange["referenceToFlowDataSet"]["@refObjectId"]
+                    .as_str()
+                    .unwrap();
+                serde_json::from_slice(
+                    &std::fs::read(output.join("tidas/flows").join(format!("{flow_id}.json")))
+                        .unwrap(),
+                )
+                .unwrap()
+            })
+            .collect();
+        (directory, process_doc, flows)
+    }
+
+    #[test]
+    fn ecospold1_preserves_geo_product_identity_and_group_types() {
+        let xml = r#"<ecoSpold xmlns="http://www.EcoInvent.org/EcoSpold01">
+          <dataset>
+            <metaInformation>
+              <processInformation>
+                <referenceFunction name="steel fabrication" category="metals" subCategory="steel"/>
+                <geography location="CH"/>
+              </processInformation>
+            </metaInformation>
+            <flowData>
+              <exchange number="1" name="steel fabrication" category="metals" subCategory="steel" location="CH" unit="kg" meanValue="1" outputGroup="0" treatmentStandardsRoutes="fabrication route"/>
+              <exchange number="2" name="electricity, medium voltage" category="electricity" subCategory="production mix" location="CH" unit="kWh" meanValue="0.6" inputGroup="5" treatmentStandardsRoutes="grid mix"/>
+              <exchange number="3" name="electricity, medium voltage" category="electricity" subCategory="production mix" location="DE" unit="kWh" meanValue="0.4" inputGroup="5" treatmentStandardsRoutes="grid mix"/>
+              <exchange number="4" name="Tap water, at user" category="water supply" subCategory="production" location="CH" unit="kg" meanValue="5.0" inputGroup="5" treatmentStandardsRoutes="municipal supply"/>
+              <exchange number="5" name="Treatment, sewage, unpolluted" category="wastewater treatment" subCategory="unspecified" location="CH" unit="m3" meanValue="0.005" inputGroup="5" treatmentStandardsRoutes="treatment service"/>
+              <exchange number="6" name="Compressed air" category="compressed air" subCategory="unspecified" location="RER" unit="m3" meanValue="0.2" inputGroup="5" treatmentStandardsRoutes="industrial supply"/>
+              <exchange number="7" name="recovered material" category="resource management" subCategory="recycling" location="CH" unit="kg" meanValue="0.1" outputGroup="2" treatmentStandardsRoutes="secondary route"/>
+            </flowData>
+          </dataset>
+        </ecoSpold>"#;
+
+        let (_dir, process_doc, flows) = import_ecospold1_fixture(xml);
+        let exchanges = process_doc["processDataSet"]["exchanges"]["exchange"]
+            .as_array()
+            .unwrap();
+        assert_eq!(exchanges.len(), 7);
+        assert_eq!(exchanges[1]["location"], "CH");
+        assert_eq!(exchanges[2]["location"], "DE");
+        assert_ne!(
+            exchanges[1]["referenceToFlowDataSet"]["@refObjectId"],
+            exchanges[2]["referenceToFlowDataSet"]["@refObjectId"]
+        );
+        assert_eq!(
+            flows[1]["flowDataSet"]["flowInformation"]["dataSetInformation"]["name"]["mixAndLocationTypes"]
+                ["#text"],
+            "CH"
+        );
+        assert_eq!(
+            flows[2]["flowDataSet"]["flowInformation"]["dataSetInformation"]["name"]["mixAndLocationTypes"]
+                ["#text"],
+            "DE"
+        );
+        for idx in [3_usize, 4, 5] {
+            assert_eq!(
+                flows[idx]["flowDataSet"]["modellingAndValidation"]["LCIMethod"]["typeOfDataSet"],
+                "Product flow"
+            );
+            assert_eq!(exchanges[idx]["exchangeDirection"], "Input");
+        }
+        assert_eq!(exchanges[6]["exchangeDirection"], "Output");
+        assert_eq!(
+            flows[6]["flowDataSet"]["modellingAndValidation"]["LCIMethod"]["typeOfDataSet"],
+            "Product flow"
+        );
+    }
+
+    #[test]
+    fn ecospold1_preserves_elementary_subcompartments_and_categories() {
+        let xml = r#"<ecoSpold xmlns="http://www.EcoInvent.org/EcoSpold01">
+          <dataset>
+            <metaInformation>
+              <processInformation>
+                <referenceFunction name="steel fabrication" category="metals" subCategory="steel"/>
+                <geography location="CH"/>
+              </processInformation>
+            </metaInformation>
+            <flowData>
+              <exchange number="1" name="steel fabrication" category="metals" subCategory="steel" location="CH" unit="kg" meanValue="1" outputGroup="0" treatmentStandardsRoutes="fabrication route"/>
+              <exchange number="2" name="Carbon dioxide" CASNumber="124-38-9" formula="CO2" category="emissions to air" subCategory="high. pop." unit="kg" meanValue="1.1" outputGroup="4"/>
+              <exchange number="3" name="Carbon dioxide" CASNumber="124-38-9" formula="CO2" category="emissions to air" subCategory="low. pop." unit="kg" meanValue="0.9" outputGroup="4"/>
+              <exchange number="4" name="Nitrate" category="emissions to water" subCategory="river" unit="kg" meanValue="0.02" outputGroup="4"/>
+              <exchange number="5" name="Zinc" category="emissions to soil" subCategory="agricultural" unit="kg" meanValue="0.001" outputGroup="4"/>
+              <exchange number="6" name="Iron" category="resources" subCategory="in ground" unit="kg" meanValue="1.2" inputGroup="4"/>
+              <exchange number="7" name="Occupation, industrial area" category="resources" subCategory="land" unit="m2a" meanValue="0.5" inputGroup="4"/>
+              <exchange number="8" name="Heat, waste" category="non material emissions" subCategory="unspecified" unit="MJ" meanValue="0.3" outputGroup="4"/>
+            </flowData>
+          </dataset>
+        </ecoSpold>"#;
+
+        let (_dir, process_doc, flows) = import_ecospold1_fixture(xml);
+        let exchanges = process_doc["processDataSet"]["exchanges"]["exchange"]
+            .as_array()
+            .unwrap();
+        assert_ne!(
+            exchanges[1]["referenceToFlowDataSet"]["@refObjectId"],
+            exchanges[2]["referenceToFlowDataSet"]["@refObjectId"]
+        );
+        let leaf_cat = |idx: usize| -> String {
+            assert_eq!(
+                flows[idx]["flowDataSet"]["modellingAndValidation"]["LCIMethod"]["typeOfDataSet"],
+                "Elementary flow"
+            );
+            flows[idx]["flowDataSet"]["flowInformation"]["dataSetInformation"]
+                ["classificationInformation"]["common:elementaryFlowCategorization"]
+                ["common:category"]
+                .as_array()
+                .unwrap()
+                .last()
+                .unwrap()["#text"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        };
+        assert_eq!(leaf_cat(1), "Emissions to urban air close to ground");
+        assert_eq!(
+            leaf_cat(2),
+            "Emissions to non-urban air or from high stacks"
+        );
+        assert_eq!(leaf_cat(3), "Emissions to fresh water");
+        assert_eq!(leaf_cat(4), "Emissions to agricultural soil");
+        assert_eq!(exchanges[5]["exchangeDirection"], "Input");
+        assert_eq!(leaf_cat(5), "Resources from ground");
+        assert_eq!(exchanges[6]["exchangeDirection"], "Input");
+        assert_eq!(leaf_cat(6), "Land occupation");
+        assert_eq!(leaf_cat(7), "Other elementary flows");
     }
 }
