@@ -29,8 +29,8 @@ checkPaths:
   - .github/actions/native-xml/**
   - .githooks/pre-push
   - scripts/**
-lastReviewedAt: 2026-12-06
-lastReviewedCommit: 7ea4f714021f45871c8348786978b56084d75859
+lastReviewedAt: 2026-12-07
+lastReviewedCommit: 5b64c5d4e9d5783c286c44586af62ca2e9404b0f
 lastReviewedNote: "Toolkit #311: pinned Rust 1.98.1 in root rust-toolchain.toml, added tidas import CLI usage hints, and added #307/#309 synthetic regression tests; crate ownership and domain architecture remain unchanged."
 related:
   - ../../AGENTS.md

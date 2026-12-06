@@ -33,8 +33,8 @@ checkPaths:
   - .github/workflows/**
   - .github/actions/native-xml/**
   - .githooks/pre-push
-lastReviewedAt: 2026-12-06
-lastReviewedCommit: 7ea4f714021f45871c8348786978b56084d75859
+lastReviewedAt: 2026-12-07
+lastReviewedCommit: 5b64c5d4e9d5783c286c44586af62ca2e9404b0f
 lastReviewedNote: "Toolkit #311: pinned Rust 1.98.1 in root rust-toolchain.toml (with CI path triggers), added tidas import help/invalid-flag hints, and added #307/#309 synthetic package regression tests; Rust-only contracts, locked assets, and release boundaries remain unchanged."
 related:
   - .docpact/config.yaml
