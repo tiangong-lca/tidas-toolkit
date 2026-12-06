@@ -128,12 +128,13 @@ pub fn run_import(
         cancellation: &request.cancellation,
         memory_budget: &request.memory_budget,
     })?;
+    let tidas_issues_path = staging.path().join("tidas-validation-issues.jsonl");
     let tidas_validation = validate_tidas_package(&validation_request(
         &tidas_dir,
-        staging.path().join("tidas-validation-issues.jsonl"),
+        tidas_issues_path.clone(),
         request,
     ))?;
-    ensure_valid("tidas", &tidas_validation.summary)?;
+    ensure_valid("tidas", &tidas_validation.summary, &tidas_issues_path)?;
 
     let ilcd = write_and_validate_ilcd(request, staging.path(), &tidas_dir)?;
     let mapping = request
@@ -206,12 +207,13 @@ fn write_and_validate_ilcd(
         queue_capacity: request.queue_capacity,
         progress: None,
     })?;
+    let ilcd_issues_path = root.join("ilcd-validation-issues.jsonl");
     let validation = validate_ilcd_package(&validation_request(
         &ilcd_dir,
-        root.join("ilcd-validation-issues.jsonl"),
+        ilcd_issues_path.clone(),
         request,
     ))?;
-    ensure_valid("ilcd", &validation.summary)?;
+    ensure_valid("ilcd", &validation.summary, &ilcd_issues_path)?;
     Ok(Some((conversion, validation.summary.issue_count)))
 }
 
@@ -233,13 +235,24 @@ fn validation_request(
 fn ensure_valid(
     format: &'static str,
     summary: &tidas_validation::ValidationSummaryV1,
+    issue_spool: &Path,
 ) -> Result<(), ImportExecutionError> {
     if summary.ok {
         Ok(())
     } else {
+        let sample = File::open(issue_spool).ok().map_or_default(|file| {
+            use std::io::BufRead as _;
+            std::io::BufReader::new(file)
+                .lines()
+                .take(5)
+                .map_while(Result::ok)
+                .collect::<Vec<_>>()
+                .join(" | ")
+        });
         Err(ImportExecutionError::GeneratedPackageInvalid {
             format,
             issues: summary.issue_count,
+            sample,
         })
     }
 }
@@ -310,8 +323,12 @@ pub enum ImportExecutionError {
     ZeroQueueCapacity,
     #[error("import output cannot be nested in the source directory: {0}")]
     OutputNestedInSource(PathBuf),
-    #[error("generated {format} package failed validation with {issues} issues")]
-    GeneratedPackageInvalid { format: &'static str, issues: u64 },
+    #[error("generated {format} package failed validation with {issues} issues ({sample})")]
+    GeneratedPackageInvalid {
+        format: &'static str,
+        issues: u64,
+        sample: String,
+    },
     #[error("import source produced {count} error issue(s) before package generation")]
     SourceIssues { count: u64 },
     #[error(

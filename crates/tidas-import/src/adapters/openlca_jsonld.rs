@@ -80,6 +80,7 @@ impl SourceAdapter for OpenLcaJsonLdAdapter {
             Ok::<(), AdapterError>(())
         })?;
         resolve_process_locations(store)?;
+        resolve_flow_name_locations(store)?;
         resolve_process_data_quality(store)?;
         super::openlca_normalize::normalize_exchange_amounts(context, store, issues)?;
         if let Some(model) = provider_graph_lifecycle_model(store)? {
@@ -124,28 +125,33 @@ fn to_entity(object: &Map<String, Value>, source: &str) -> Option<CanonicalEntit
             ToOwned::to_owned,
         );
     let external_id = text(object.get("@id")).map(ToOwned::to_owned);
-    let (entity_type, raw) = match object_type {
-        "UnitGroup" => ("unitgroups", unit_group_raw(object)),
-        "FlowProperty" => ("flowproperties", flow_property_raw(object)),
-        "Flow" => ("flows", flow_raw(object)),
-        "Process" => ("processes", process_raw(object)),
-        "Actor" => ("contacts", copy_fields(object, &["email", "description"])),
-        "Source" => (
-            "sources",
-            copy_fields(object, &["textReference", "description", "url"]),
-        ),
+    let (entity_type, entity_name, raw) = match object_type {
+        "UnitGroup" => ("unitgroups", name(object), unit_group_raw(object)),
+        "FlowProperty" => ("flowproperties", name(object), flow_property_raw(object)),
+        "Flow" => {
+            let (base_name, raw) = flow_name_and_raw(object);
+            ("flows", base_name, raw)
+        }
+        "Process" => ("processes", name(object), process_raw(object)),
+        "Actor" => ("contacts", name(object), actor_raw(object)),
+        "Source" => ("sources", name(object), source_raw(object)),
         "Location" => (
             "locations",
+            name(object),
             copy_fields(object, &["code", "category", "description"]),
         ),
-        "DQSystem" => ("dqsystems", copy_fields(object, &["indicators", "source"])),
+        "DQSystem" => (
+            "dqsystems",
+            name(object),
+            copy_fields(object, &["indicators", "source"]),
+        ),
         _ => return None,
     };
     Some(CanonicalEntity {
         entity_type: entity_type.to_owned(),
         internal_id: id,
         external_id,
-        name: Some(name(object)),
+        name: Some(entity_name),
         category_path: text(object.get("category")).map_or_default(split_path),
         raw,
     })
@@ -169,20 +175,42 @@ fn flow_property_raw(object: &Map<String, Value>) -> Map<String, Value> {
     raw
 }
 
-fn flow_raw(object: &Map<String, Value>) -> Map<String, Value> {
+fn flow_name_and_raw(object: &Map<String, Value>) -> (String, Map<String, Value>) {
     let mut raw = Map::new();
+    let flow_type = text(object.get("flowType")).unwrap_or("PRODUCT_FLOW");
+    raw.insert("flowType".to_owned(), Value::String(flow_type.to_owned()));
+    copy_flow_metadata(object, &mut raw);
+    let raw_name = name(object);
+    let (base_name, name_parts) = derive_flow_name_parts(object, &raw, flow_type, &raw_name);
+    if !name_parts.is_empty() {
+        raw.insert("flowName".to_owned(), Value::Object(name_parts));
+    }
     raw.insert(
-        "flowType".to_owned(),
-        Value::String(
-            text(object.get("flowType"))
-                .unwrap_or("PRODUCT_FLOW")
-                .to_owned(),
-        ),
+        "sourceTrace".to_owned(),
+        json!({
+            "format": "openlca-jsonld",
+            "sourceObject": "Flow",
+            "sourceId": object.get("@id")
+        }),
     );
-    for (source, target) in [("cas", "CASNumber"), ("formula", "sumFormula")] {
-        if let Some(value) = object.get(source).cloned() {
-            raw.insert(target.to_owned(), value);
-        }
+    (base_name, raw)
+}
+
+fn copy_flow_metadata(object: &Map<String, Value>, raw: &mut Map<String, Value>) {
+    if let Some(cas) = object
+        .get("cas")
+        .and_then(Value::as_str)
+        .and_then(valid_cas_number)
+    {
+        raw.insert("CASNumber".to_owned(), Value::String(cas));
+    }
+    if let Some(formula) = object
+        .get("formula")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty() && !is_missing_token(value))
+    {
+        raw.insert("sumFormula".to_owned(), Value::String(formula.to_owned()));
     }
     if let Some(properties) = object.get("flowProperties").cloned() {
         raw.insert("flowProperties".to_owned(), properties);
@@ -203,33 +231,140 @@ fn flow_raw(object: &Map<String, Value>) -> Map<String, Value> {
         .and_then(|item| item.get("flowProperty"))
         .and_then(Value::as_object)
     {
-        copy_ref(property, &mut raw, "flowPropertyRefId", "flowPropertyName");
+        copy_ref(property, raw, "flowPropertyRefId", "flowPropertyName");
     }
     if let Some(unit) = text(object.get("refUnit")) {
         raw.insert("unitName".to_owned(), Value::String(unit.to_owned()));
     }
+    if let Some(location) = object.get("location").and_then(Value::as_object) {
+        if let Some(loc_id) = text(location.get("@id")) {
+            raw.insert("locationRefId".to_owned(), Value::String(loc_id.to_owned()));
+        }
+        if let Some(loc_label) = text(location.get("code"))
+            .or_else(|| text(location.get("name")))
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        {
+            raw.insert(
+                "locationLabel".to_owned(),
+                Value::String(loc_label.to_owned()),
+            );
+        }
+    }
+    if let Some(desc_line) = text(object.get("description")).and_then(first_concise_line) {
+        raw.insert("sourceDescription".to_owned(), Value::String(desc_line));
+    }
+}
+
+fn derive_flow_name_parts(
+    object: &Map<String, Value>,
+    raw: &Map<String, Value>,
+    flow_type: &str,
+    raw_name: &str,
+) -> (String, Map<String, Value>) {
+    let mut base_name = raw_name.to_owned();
     let mut name_parts = Map::new();
     for field in [
         "treatmentStandardsRoutes",
         "mixAndLocationTypes",
         "flowProperties",
     ] {
-        if let Some(value) = object.get(field).and_then(Value::as_str) {
+        if let Some(value) = object
+            .get(field)
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        {
             name_parts.insert(field.to_owned(), Value::String(value.to_owned()));
         }
     }
-    if !name_parts.is_empty() {
-        raw.insert("flowName".to_owned(), Value::Object(name_parts));
+    if flow_type.eq_ignore_ascii_case("ELEMENTARY_FLOW") {
+        return (base_name, name_parts);
     }
-    raw.insert(
-        "sourceTrace".to_owned(),
-        json!({
-            "format": "openlca-jsonld",
-            "sourceObject": "Flow",
-            "sourceId": object.get("@id")
-        }),
-    );
-    raw
+    let segments: Vec<&str> = raw_name
+        .split(';')
+        .map(str::trim)
+        .filter(|segment| !segment.is_empty())
+        .collect();
+    if segments.len() > 1 {
+        segments[0].clone_into(&mut base_name);
+        let (mix_segments, route_segments): (Vec<&str>, Vec<&str>) = segments[1..]
+            .iter()
+            .copied()
+            .partition(|segment| is_mix_or_location_segment(segment));
+        if !name_parts.contains_key("treatmentStandardsRoutes") && !route_segments.is_empty() {
+            name_parts.insert(
+                "treatmentStandardsRoutes".to_owned(),
+                Value::String(route_segments.join("; ")),
+            );
+        }
+        if !name_parts.contains_key("mixAndLocationTypes") && !mix_segments.is_empty() {
+            name_parts.insert(
+                "mixAndLocationTypes".to_owned(),
+                Value::String(mix_segments.join("; ")),
+            );
+        }
+    }
+    if !name_parts.contains_key("treatmentStandardsRoutes")
+        && let Some(leaf_category) = text(object.get("category"))
+            .map(split_path)
+            .and_then(|path| path.into_iter().last())
+            .filter(|value| !value.is_empty())
+    {
+        name_parts.insert(
+            "treatmentStandardsRoutes".to_owned(),
+            Value::String(leaf_category),
+        );
+    }
+    if !name_parts.contains_key("mixAndLocationTypes")
+        && let Some(loc_label) = raw
+            .get("locationLabel")
+            .and_then(Value::as_str)
+            .map(ToOwned::to_owned)
+    {
+        name_parts.insert("mixAndLocationTypes".to_owned(), Value::String(loc_label));
+    }
+    (base_name, name_parts)
+}
+
+fn is_mix_or_location_segment(segment: &str) -> bool {
+    let lower = segment.trim().to_ascii_lowercase();
+    if lower.starts_with("at ")
+        || lower.starts_with("to ")
+        || lower.starts_with("from ")
+        || lower.starts_with("in ")
+    {
+        return true;
+    }
+    [
+        "consumption mix",
+        "production mix",
+        "market mix",
+        "grid mix",
+        "supply mix",
+        "mix - ",
+        "us average",
+        "north america",
+        "ferc",
+        "nerc",
+        "curbside",
+        "roadside",
+        "regional",
+        "national",
+    ]
+    .iter()
+    .any(|keyword| lower.contains(keyword))
+        || matches!(lower.as_str(), "us" | "rna" | "glo" | "row" | "ca")
+}
+
+fn first_concise_line(text: &str) -> Option<String> {
+    let line = text.lines().map(str::trim).find(|line| !line.is_empty())?;
+    let trimmed = line.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let truncated: String = trimmed.chars().take(160).collect();
+    Some(truncated.trim().to_owned())
 }
 
 fn process_raw(object: &Map<String, Value>) -> Map<String, Value> {
@@ -481,30 +616,112 @@ fn uncertainty_dispersion(uncertainty: &Map<String, Value>) -> Option<String> {
         .then(|| rounded.to_string())
 }
 
-fn apply_allocations(process: &Map<String, Value>, exchanges: &mut [Value]) {
-    let Some(factors) = process.get("allocationFactors").and_then(Value::as_array) else {
-        return;
-    };
-    let mut exchange_indexes = BTreeMap::new();
-    let mut output_flow_indexes = BTreeMap::new();
+struct AllocationExchangeIndex {
+    by_internal_id: BTreeMap<String, usize>,
+    coproduct_flows: BTreeMap<String, String>,
+    coproduct_positions: std::collections::BTreeSet<usize>,
+}
+
+fn index_exchanges_for_allocation(exchanges: &[Value]) -> AllocationExchangeIndex {
+    let mut by_internal_id = BTreeMap::new();
+    let mut coproduct_flows = BTreeMap::new();
+    let mut coproduct_positions = std::collections::BTreeSet::new();
     for (index, exchange) in exchanges.iter().filter_map(Value::as_object).enumerate() {
         let emitted_id = index.saturating_add(1).to_string();
         if let Some(internal_id) = exchange.get("internalId") {
-            exchange_indexes.insert(value_key(internal_id), index);
+            by_internal_id.insert(value_key(internal_id), index);
         }
-        if !exchange
+        let is_input = exchange
             .get("isInput")
             .and_then(Value::as_bool)
-            .unwrap_or(false)
-            && let Some(flow_id) = text(exchange.get("flowRefId"))
-        {
-            output_flow_indexes
+            .unwrap_or(false);
+        let flow_type = exchange
+            .get("flow")
+            .and_then(Value::as_object)
+            .and_then(|flow| text(flow.get("flowType")));
+        let is_coproduct = match flow_type {
+            Some("ELEMENTARY_FLOW") => false,
+            Some("WASTE_FLOW") => is_input,
+            _ => !is_input,
+        };
+        if is_coproduct && let Some(flow_id) = text(exchange.get("flowRefId")) {
+            coproduct_flows
                 .entry(flow_id.to_owned())
                 .or_insert(emitted_id);
+            coproduct_positions.insert(index);
         }
     }
-    let mut allocations: BTreeMap<usize, Vec<Value>> = BTreeMap::new();
+    AllocationExchangeIndex {
+        by_internal_id,
+        coproduct_flows,
+        coproduct_positions,
+    }
+}
+
+fn collect_process_level_allocations(
+    factors: &[Value],
+    allocation_type: &str,
+    coproduct_flow_indexes: &BTreeMap<String, String>,
+) -> Vec<Value> {
+    let mut by_coproduct: BTreeMap<usize, (String, BigDecimal)> = BTreeMap::new();
     for factor in factors.iter().filter_map(Value::as_object) {
+        if text(factor.get("allocationType")) != Some(allocation_type)
+            || factor.get("exchange").is_some()
+        {
+            continue;
+        }
+        let Some(product_id) = factor
+            .get("product")
+            .and_then(Value::as_object)
+            .and_then(|product| text(product.get("@id")))
+        else {
+            continue;
+        };
+        let Some(coproduct) = coproduct_flow_indexes.get(product_id) else {
+            continue;
+        };
+        let Some(raw_value) = decimal(factor.get("value")) else {
+            continue;
+        };
+        let sort_key = coproduct.parse::<usize>().unwrap_or(usize::MAX);
+        by_coproduct.insert(sort_key, (coproduct.clone(), raw_value));
+    }
+    format_allocation_entries(by_coproduct.into_values().collect())
+}
+
+fn apply_allocations(process: &Map<String, Value>, exchanges: &mut [Value]) {
+    let default_method = text(process.get("defaultAllocationMethod"));
+    if default_method == Some("NO_ALLOCATION") {
+        return;
+    }
+    let Some(factors) = process.get("allocationFactors").and_then(Value::as_array) else {
+        return;
+    };
+    let idx = index_exchanges_for_allocation(exchanges);
+
+    if let Some(method @ ("PHYSICAL_ALLOCATION" | "ECONOMIC_ALLOCATION")) = default_method {
+        let entries = collect_process_level_allocations(factors, method, &idx.coproduct_flows);
+        if !entries.is_empty() {
+            for (index, exchange) in exchanges.iter_mut().enumerate() {
+                if idx.coproduct_positions.contains(&index) {
+                    continue;
+                }
+                if let Some(object) = exchange.as_object_mut() {
+                    object.insert("allocations".to_owned(), Value::Array(entries.clone()));
+                }
+            }
+        }
+        return;
+    }
+
+    let mut causal_by_exchange: BTreeMap<usize, Vec<(String, BigDecimal)>> = BTreeMap::new();
+    for factor in factors.iter().filter_map(Value::as_object) {
+        if default_method == Some("CAUSAL_ALLOCATION")
+            && let Some(allocation_type) = text(factor.get("allocationType"))
+            && allocation_type != "CAUSAL_ALLOCATION"
+        {
+            continue;
+        }
         let Some(exchange_id) = factor
             .get("exchange")
             .and_then(Value::as_object)
@@ -513,7 +730,7 @@ fn apply_allocations(process: &Map<String, Value>, exchanges: &mut [Value]) {
         else {
             continue;
         };
-        let Some(target_index) = exchange_indexes.get(&exchange_id).copied() else {
+        let Some(target_index) = idx.by_internal_id.get(&exchange_id).copied() else {
             continue;
         };
         let Some(product_id) = factor
@@ -523,35 +740,109 @@ fn apply_allocations(process: &Map<String, Value>, exchanges: &mut [Value]) {
         else {
             continue;
         };
-        let Some(coproduct) = output_flow_indexes.get(product_id) else {
+        let Some(coproduct) = idx.coproduct_flows.get(product_id) else {
             continue;
         };
-        let Some(fraction) = allocation_percentage(factor.get("value")) else {
+        let Some(raw_value) = decimal(factor.get("value")) else {
             continue;
         };
-        if fraction == "0" {
+        if raw_value == 0 {
             continue;
         }
-        allocations.entry(target_index).or_default().push(json!({
-            "internalReferenceToCoProduct": coproduct,
-            "allocatedFraction": fraction,
-        }));
+        causal_by_exchange
+            .entry(target_index)
+            .or_default()
+            .push((coproduct.clone(), raw_value));
     }
-    for (index, entries) in allocations {
-        if let Some(exchange) = exchanges.get_mut(index).and_then(Value::as_object_mut) {
-            exchange.insert("allocations".to_owned(), Value::Array(entries));
+
+    let physical_fallback = if default_method == Some("CAUSAL_ALLOCATION") {
+        collect_process_level_allocations(factors, "PHYSICAL_ALLOCATION", &idx.coproduct_flows)
+    } else {
+        Vec::new()
+    };
+
+    for (index, exchange) in exchanges.iter_mut().enumerate() {
+        let entries = if let Some(raw_entries) = causal_by_exchange.remove(&index) {
+            format_allocation_entries(raw_entries)
+        } else if !physical_fallback.is_empty() && !idx.coproduct_positions.contains(&index) {
+            physical_fallback.clone()
+        } else {
+            Vec::new()
+        };
+        if !entries.is_empty()
+            && let Some(object) = exchange.as_object_mut()
+        {
+            object.insert("allocations".to_owned(), Value::Array(entries));
         }
     }
 }
 
-fn allocation_percentage(value: Option<&Value>) -> Option<String> {
-    let percentage = decimal(value)? * BigDecimal::from(100);
-    Some(
-        percentage
-            .with_scale_round(3, RoundingMode::HalfEven)
-            .normalized()
-            .to_string(),
-    )
+fn format_allocation_entries(raw_entries: Vec<(String, BigDecimal)>) -> Vec<Value> {
+    let zero = BigDecimal::from(0);
+    let positive: Vec<(String, BigDecimal)> = raw_entries
+        .into_iter()
+        .filter(|(_, value)| value > &zero)
+        .collect();
+    if positive.is_empty() {
+        return Vec::new();
+    }
+    let scale_factor = BigDecimal::from(100_000);
+    let raw_sum: BigDecimal = positive.iter().map(|(_, value)| value).sum();
+    let mut scaled_milli_pct: Vec<i64> = Vec::with_capacity(positive.len());
+    let mut remainders: Vec<(usize, BigDecimal)> = Vec::with_capacity(positive.len());
+
+    for (idx, (_, value)) in positive.iter().enumerate() {
+        let exact_milli = value * &scale_factor;
+        let rounded = exact_milli.with_scale_round(0, RoundingMode::HalfEven);
+        let rounded_i64 = rounded
+            .to_string()
+            .parse::<i64>()
+            .unwrap_or_default()
+            .max(0);
+        remainders.push((idx, exact_milli - BigDecimal::from(rounded_i64)));
+        scaled_milli_pct.push(rounded_i64);
+    }
+
+    // If raw factors represent a closed 100% vector (within 0.01%), adjust rounding
+    // residuals at 0.001% precision (Hamilton largest-remainder) so the emitted
+    // percentages sum to exactly 100.000% (required by strict TIDAS solver semantics).
+    let low = BigDecimal::from_str("0.9999").expect("valid decimal");
+    let high = BigDecimal::from_str("1.0001").expect("valid decimal");
+    if raw_sum >= low && raw_sum <= high {
+        let total: i64 = scaled_milli_pct.iter().sum();
+        let diff = 100_000 - total;
+        if diff > 0 {
+            remainders.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+            for step in 0..usize::try_from(diff).unwrap_or(0) {
+                let target = remainders[step % remainders.len()].0;
+                scaled_milli_pct[target] += 1;
+            }
+        } else if diff < 0 {
+            remainders.sort_by(|a, b| a.1.cmp(&b.1).then_with(|| a.0.cmp(&b.0)));
+            for step in 0..usize::try_from(-diff).unwrap_or(0) {
+                let target = remainders[step % remainders.len()].0;
+                if scaled_milli_pct[target] > 0 {
+                    scaled_milli_pct[target] -= 1;
+                }
+            }
+        }
+    }
+
+    positive
+        .into_iter()
+        .zip(scaled_milli_pct)
+        .filter(|(_, milli)| *milli > 0)
+        .map(|((coproduct, _), milli)| {
+            let pct = (BigDecimal::from(milli) / BigDecimal::from(1000))
+                .with_scale_round(3, RoundingMode::HalfEven)
+                .normalized()
+                .to_string();
+            json!({
+                "internalReferenceToCoProduct": coproduct,
+                "allocatedFraction": pct,
+            })
+        })
+        .collect()
 }
 
 fn decimal(value: Option<&Value>) -> Option<BigDecimal> {
@@ -580,14 +871,96 @@ fn year(value: &Value) -> Option<u64> {
         .and_then(|token| token.parse().ok())
 }
 
+fn is_missing_token(value: &str) -> bool {
+    matches!(
+        value.trim().to_ascii_lowercase().as_str(),
+        "" | "nan" | "n.a." | "n/a" | "na" | "none" | "null" | "-"
+    )
+}
+
+fn valid_cas_number(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    let stripped = trimmed
+        .strip_prefix("CAS ")
+        .or_else(|| trimmed.strip_prefix("cas "))
+        .unwrap_or(trimmed)
+        .trim();
+    let parts: Vec<&str> = stripped.split('-').collect();
+    if parts.len() != 3 {
+        return None;
+    }
+    let (p1, p2, p3) = (parts[0], parts[1], parts[2]);
+    if !(2..=7).contains(&p1.len())
+        || p2.len() != 2
+        || p3.len() != 1
+        || !p1.bytes().all(|b| b.is_ascii_digit())
+        || !p2.bytes().all(|b| b.is_ascii_digit())
+        || !p3.bytes().all(|b| b.is_ascii_digit())
+    {
+        return None;
+    }
+    let digits: Vec<u32> = p1
+        .bytes()
+        .chain(p2.bytes())
+        .map(|b| u32::from(b - b'0'))
+        .collect();
+    let checksum: u32 = digits
+        .iter()
+        .rev()
+        .enumerate()
+        .map(|(idx, digit)| (u32::try_from(idx).unwrap_or(0) + 1) * digit)
+        .sum();
+    let check_digit = u32::from(p3.as_bytes()[0] - b'0');
+    (checksum % 10 == check_digit).then(|| stripped.to_owned())
+}
+
+fn actor_raw(object: &Map<String, Value>) -> Map<String, Value> {
+    let mut raw = copy_fields(object, &["description"]);
+    if let Some(email) = object
+        .get("email")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| {
+            !value.is_empty()
+                && !is_missing_token(value)
+                && value.contains('@')
+                && !value.contains(char::is_whitespace)
+                && !value.contains("://")
+        })
+    {
+        raw.insert("email".to_owned(), Value::String(email.to_owned()));
+    }
+    raw
+}
+
+fn source_raw(object: &Map<String, Value>) -> Map<String, Value> {
+    let mut raw = copy_fields(object, &["textReference", "description"]);
+    if let Some(url) = object
+        .get("url")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| {
+            !value.is_empty()
+                && !is_missing_token(value)
+                && (value.starts_with("http://") || value.starts_with("https://"))
+        })
+    {
+        raw.insert("url".to_owned(), Value::String(url.to_owned()));
+    }
+    raw
+}
+
 fn copy_fields(object: &Map<String, Value>, fields: &[&str]) -> Map<String, Value> {
     fields
         .iter()
         .filter_map(|field| {
-            object
-                .get(*field)
-                .cloned()
-                .map(|value| ((*field).to_owned(), value))
+            let value = object.get(*field)?;
+            if let Some(s) = value.as_str()
+                && s.trim().is_empty()
+            {
+                return None;
+            }
+            Some(((*field).to_owned(), value.clone()))
         })
         .collect()
 }
@@ -660,6 +1033,126 @@ fn resolve_process_locations(store: &mut CanonicalStore) -> Result<(), AdapterEr
         }
     }
     Ok(())
+}
+
+type FlowLocationCounts = BTreeMap<String, BTreeMap<String, usize>>;
+
+fn collect_flow_process_locations(
+    store: &CanonicalStore,
+) -> Result<(FlowLocationCounts, FlowLocationCounts), AdapterError> {
+    let mut provider_locs: FlowLocationCounts = BTreeMap::new();
+    let mut consumer_locs: FlowLocationCounts = BTreeMap::new();
+    for process in store.iter_type("processes")? {
+        let process = process?;
+        let Some(loc) = process
+            .raw
+            .get("location")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(ToOwned::to_owned)
+        else {
+            continue;
+        };
+        for exchange in store.iter_process_exchanges(&process.internal_id)? {
+            let exchange = exchange?;
+            let Some(flow_id) = exchange.get("flowRefId").and_then(Value::as_str) else {
+                continue;
+            };
+            let is_input = exchange
+                .get("isInput")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let is_ref = exchange
+                .get("isQuantitativeReference")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let target = if is_ref || !is_input {
+                provider_locs.entry(flow_id.to_owned()).or_default()
+            } else {
+                consumer_locs.entry(flow_id.to_owned()).or_default()
+            };
+            *target.entry(loc.clone()).or_insert(0) += 1;
+        }
+    }
+    Ok((provider_locs, consumer_locs))
+}
+
+fn pick_top_location(counts: Option<&BTreeMap<String, usize>>) -> Option<String> {
+    counts?
+        .iter()
+        .max_by(|(loc_a, cnt_a), (loc_b, cnt_b)| cnt_a.cmp(cnt_b).then_with(|| loc_b.cmp(loc_a)))
+        .map(|(loc, _)| loc.clone())
+}
+
+fn resolve_flow_name_locations(store: &mut CanonicalStore) -> Result<(), AdapterError> {
+    let (provider_locs, consumer_locs) = collect_flow_process_locations(store)?;
+    let flows = store.iter_type("flows")?.collect::<Result<Vec<_>, _>>()?;
+    for mut flow in flows {
+        let flow_type = flow
+            .raw
+            .get("flowType")
+            .and_then(Value::as_str)
+            .unwrap_or("PRODUCT_FLOW");
+        if flow_type.eq_ignore_ascii_case("ELEMENTARY_FLOW") {
+            continue;
+        }
+        let has_mix = flow
+            .raw
+            .get("flowName")
+            .and_then(Value::as_object)
+            .and_then(|parts| parts.get("mixAndLocationTypes"))
+            .and_then(Value::as_str)
+            .is_some_and(|value| !value.trim().is_empty());
+        if has_mix {
+            continue;
+        }
+        let resolved_loc = lookup_flow_location(store, &flow, &provider_locs, &consumer_locs)?;
+        if let Some(mix_value) = resolved_loc {
+            let entry = flow
+                .raw
+                .entry("flowName".to_owned())
+                .or_insert_with(|| Value::Object(Map::new()));
+            if let Some(parts) = entry.as_object_mut() {
+                parts.insert("mixAndLocationTypes".to_owned(), Value::String(mix_value));
+            }
+            store.add(&flow)?;
+        }
+    }
+    Ok(())
+}
+
+fn lookup_flow_location(
+    store: &CanonicalStore,
+    flow: &CanonicalEntity,
+    provider_locs: &FlowLocationCounts,
+    consumer_locs: &FlowLocationCounts,
+) -> Result<Option<String>, AdapterError> {
+    if let Some(loc_ref) = flow.raw.get("locationRefId").and_then(Value::as_str)
+        && let Some(loc) = store.get_by_external_id("locations", loc_ref)?
+        && let Some(code) = loc
+            .raw
+            .get("code")
+            .and_then(Value::as_str)
+            .or(loc.name.as_deref())
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+    {
+        return Ok(Some(code.to_owned()));
+    }
+    let key = flow.external_id.as_deref().unwrap_or(&flow.internal_id);
+    Ok(pick_top_location(provider_locs.get(key))
+        .or_else(|| pick_top_location(provider_locs.get(&flow.internal_id)))
+        .or_else(|| pick_top_location(consumer_locs.get(key)))
+        .or_else(|| pick_top_location(consumer_locs.get(&flow.internal_id)))
+        .or_else(|| {
+            flow.raw
+                .get("sourceDescription")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(ToOwned::to_owned)
+        }))
 }
 
 fn resolve_process_data_quality(store: &mut CanonicalStore) -> Result<(), AdapterError> {
@@ -1192,5 +1685,288 @@ mod tests {
             ),
         )
         .unwrap();
+    }
+
+    fn write_standard_flow_name_fixture(dir: &std::path::Path) {
+        std::fs::write(
+            dir.join("loc.json"),
+            br#"{"@type":"Location","@id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","name":"United States","code":"US"}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("flow_semi.json"),
+            br#"{"@type":"Flow","@id":"11111111-1111-4111-8111-111111111111","name":"Sawn lumber; hardwood; rough; kiln dried; at kiln","flowType":"PRODUCT_FLOW","category":"Technosphere flows/3211: Sawmills","refUnit":"m3"}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("flow_bare.json"),
+            br#"{"@type":"Flow","@id":"22222222-2222-4222-8222-222222222222","name":"Waste oil","flowType":"WASTE_FLOW","category":"Technosphere flows/CUTOFF Waste Flows","refUnit":"kg"}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("flow_desc.json"),
+            br#"{"@type":"Flow","@id":"33333333-3333-4333-8333-333333333333","name":"Corn products","flowType":"PRODUCT_FLOW","category":"Technosphere flows/3112: Grain and Oilseed Milling","description":"Flow generated for use in USEEIO models","refUnit":"kg"}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("proc.json"),
+            br#"{"@type":"Process","@id":"44444444-4444-4444-8444-444444444444","name":"Mill","location":{"@type":"Location","@id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","name":"United States"},"exchanges":[{"internalId":1,"flow":{"@id":"11111111-1111-4111-8111-111111111111","name":"Sawn lumber","flowType":"PRODUCT_FLOW"},"amount":1,"isInput":false,"isQuantitativeReference":true},{"internalId":2,"flow":{"@id":"22222222-2222-4222-8222-222222222222","name":"Waste oil","flowType":"WASTE_FLOW"},"amount":0.2,"isInput":false}]}"#,
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn standard_openlca_product_and_waste_flows_derive_source_backed_name_segments() {
+        let directory = tempdir().unwrap();
+        write_standard_flow_name_fixture(directory.path());
+        let cancellation = CancellationToken::default();
+        let memory_budget = MemoryBudget::new(16 * 1024 * 1024);
+        let mut store = CanonicalStore::create(Some(directory.path())).unwrap();
+        let mut issues = IssueSpool::new(Vec::new(), 64 * 1024);
+        OpenLcaJsonLdAdapter
+            .read(
+                &AdapterContext {
+                    source: directory.path(),
+                    cancellation: &cancellation,
+                    memory_budget: &memory_budget,
+                    max_entry_bytes: 1024 * 1024,
+                },
+                &mut store,
+                &mut issues,
+            )
+            .unwrap();
+        issues.finish().unwrap();
+
+        let assert_flow = |id: &str, base: &str, tsr: &str, mlt: &str| {
+            let norm = normalize_flow(&store.get("flows", id).unwrap().unwrap()).unwrap();
+            assert_eq!(norm.name.base_name, base);
+            assert_eq!(norm.name.treatment_standards_routes.as_deref(), Some(tsr));
+            assert_eq!(norm.name.mix_and_location_types.as_deref(), Some(mlt));
+        };
+        assert_flow(
+            "11111111-1111-4111-8111-111111111111",
+            "Sawn lumber",
+            "hardwood; rough; kiln dried",
+            "at kiln",
+        );
+        assert_flow(
+            "22222222-2222-4222-8222-222222222222",
+            "Waste oil",
+            "CUTOFF Waste Flows",
+            "US",
+        );
+        assert_flow(
+            "33333333-3333-4333-8333-333333333333",
+            "Corn products",
+            "3112: Grain and Oilseed Milling",
+            "Flow generated for use in USEEIO models",
+        );
+
+        let output = directory.path().join("tidas");
+        write_tidas_package(&TidasWriteRequest {
+            store: &store,
+            output_dir: &output,
+            cancellation: &cancellation,
+            memory_budget: &memory_budget,
+        })
+        .unwrap();
+        let validation = validate_tidas_package(&ValidationRequest {
+            input_dir: output,
+            issue_spool: None,
+            cancellation,
+            memory_budget,
+            queue_capacity: 2,
+            progress: None,
+        })
+        .unwrap();
+        assert!(validation.summary.ok, "{:?}", validation.summary);
+    }
+
+    #[test]
+    fn bare_openlca_product_flow_without_source_facts_still_fails_preflight() {
+        let object = json!({
+            "@type": "Flow",
+            "@id": "11111111-1111-4111-8111-111111111111",
+            "name": "Steel",
+            "flowType": "PRODUCT_FLOW",
+            "refUnit": "kg"
+        });
+        let entity = to_entity(object.as_object().unwrap(), "bare.json").unwrap();
+        let error = normalize_flow(&entity).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("CanonicalFlow.name.treatmentStandardsRoutes"),
+            "unexpected error: {error}"
+        );
+    }
+
+    #[test]
+    fn default_allocation_method_governs_physical_economic_and_no_allocation() {
+        let physical = process_raw(
+            json!({
+                "@type": "Process",
+                "@id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                "name": "Refinery",
+                "defaultAllocationMethod": "PHYSICAL_ALLOCATION",
+                "exchanges": [
+                    {"internalId": 1, "isInput": false, "flow": {"@id": "prod-a", "name": "A", "flowType": "PRODUCT_FLOW"}, "amount": 1, "isQuantitativeReference": true},
+                    {"internalId": 2, "isInput": false, "flow": {"@id": "prod-b", "name": "B", "flowType": "PRODUCT_FLOW"}, "amount": 1},
+                    {"internalId": 3, "isInput": false, "flow": {"@id": "prod-c", "name": "C", "flowType": "PRODUCT_FLOW"}, "amount": 1},
+                    {"internalId": 4, "isInput": true, "flow": {"@id": "in-x", "name": "Crude", "flowType": "PRODUCT_FLOW"}, "amount": 10},
+                    {"internalId": 5, "isInput": false, "flow": {"@id": "co2", "name": "CO2", "flowType": "ELEMENTARY_FLOW"}, "amount": 2}
+                ],
+                "allocationFactors": [
+                    {"allocationType": "PHYSICAL_ALLOCATION", "product": {"@id": "prod-a"}, "value": 0.333_333_333_3},
+                    {"allocationType": "PHYSICAL_ALLOCATION", "product": {"@id": "prod-b"}, "value": 0.333_333_333_3},
+                    {"allocationType": "PHYSICAL_ALLOCATION", "product": {"@id": "prod-c"}, "value": 0.333_333_333_4},
+                    {"allocationType": "ECONOMIC_ALLOCATION", "product": {"@id": "prod-a"}, "value": 0.9},
+                    {"allocationType": "ECONOMIC_ALLOCATION", "product": {"@id": "prod-b"}, "value": 0.1},
+                    {"allocationType": "CAUSAL_ALLOCATION", "exchange": {"internalId": 4}, "product": {"@id": "prod-b"}, "value": 1.0}
+                ]
+            })
+            .as_object()
+            .unwrap(),
+        );
+        // Co-products themselves receive no allocations.
+        assert!(physical["exchanges"][0].get("allocations").is_none());
+        assert!(physical["exchanges"][1].get("allocations").is_none());
+        assert!(physical["exchanges"][2].get("allocations").is_none());
+        // Both input and elementary output receive conserved 100.000% physical allocation (ignoring CAUSAL/ECONOMIC).
+        let expected = json!([
+            {"internalReferenceToCoProduct": "1", "allocatedFraction": "33.333"},
+            {"internalReferenceToCoProduct": "2", "allocatedFraction": "33.333"},
+            {"internalReferenceToCoProduct": "3", "allocatedFraction": "33.334"}
+        ]);
+        assert_eq!(physical["exchanges"][3]["allocations"], expected);
+        assert_eq!(physical["exchanges"][4]["allocations"], expected);
+
+        let economic = process_raw(
+            json!({
+                "@type": "Process",
+                "@id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+                "name": "Sawmill",
+                "defaultAllocationMethod": "ECONOMIC_ALLOCATION",
+                "exchanges": [
+                    {"internalId": 1, "isInput": false, "flow": {"@id": "prod-a", "name": "Lumber", "flowType": "PRODUCT_FLOW"}, "amount": 1, "isQuantitativeReference": true},
+                    {"internalId": 2, "isInput": false, "flow": {"@id": "prod-b", "name": "Bark", "flowType": "PRODUCT_FLOW"}, "amount": 1},
+                    {"internalId": 3, "isInput": true, "flow": {"@id": "in-x", "name": "Log", "flowType": "PRODUCT_FLOW"}, "amount": 5}
+                ],
+                "allocationFactors": [
+                    {"allocationType": "PHYSICAL_ALLOCATION", "product": {"@id": "prod-a"}, "value": 0.5},
+                    {"allocationType": "PHYSICAL_ALLOCATION", "product": {"@id": "prod-b"}, "value": 0.5},
+                    {"allocationType": "ECONOMIC_ALLOCATION", "product": {"@id": "prod-a"}, "value": 0.85},
+                    {"allocationType": "ECONOMIC_ALLOCATION", "product": {"@id": "prod-b"}, "value": 0.15}
+                ]
+            })
+            .as_object()
+            .unwrap(),
+        );
+        assert_eq!(
+            economic["exchanges"][2]["allocations"],
+            json!([
+                {"internalReferenceToCoProduct": "1", "allocatedFraction": "85"},
+                {"internalReferenceToCoProduct": "2", "allocatedFraction": "15"}
+            ])
+        );
+
+        let none = process_raw(
+            json!({
+                "@type": "Process",
+                "@id": "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+                "name": "NoAlloc",
+                "defaultAllocationMethod": "NO_ALLOCATION",
+                "exchanges": [
+                    {"internalId": 1, "isInput": false, "flow": {"@id": "prod-a", "name": "A", "flowType": "PRODUCT_FLOW"}, "amount": 1},
+                    {"internalId": 2, "isInput": true, "flow": {"@id": "in-x", "name": "X", "flowType": "PRODUCT_FLOW"}, "amount": 5}
+                ],
+                "allocationFactors": [
+                    {"allocationType": "CAUSAL_ALLOCATION", "exchange": {"internalId": 2}, "product": {"@id": "prod-a"}, "value": 1.0}
+                ]
+            })
+            .as_object()
+            .unwrap(),
+        );
+        assert!(none["exchanges"][1].get("allocations").is_none());
+    }
+
+    #[test]
+    fn dirty_cas_email_url_and_non_ilcd_locations_produce_valid_tidas() {
+        let directory = tempdir().unwrap();
+        std::fs::write(
+            directory.path().join("loc.json"),
+            br#"{"@type":"Location","@id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","name":"California ISO","code":"CAISO"}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            directory.path().join("actor.json"),
+            br#"{"@type":"Actor","@id":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","name":"NREL","email":"NULL"}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            directory.path().join("source.json"),
+            br#"{"@type":"Source","@id":"cccccccc-cccc-4ccc-8ccc-cccccccccccc","name":"Paper","url":"10.2527/jas2013-6506"}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            directory.path().join("flow.json"),
+            br#"{"@type":"Flow","@id":"11111111-1111-4111-8111-111111111111","name":"Electricity; at grid","flowType":"PRODUCT_FLOW","category":"Technosphere flows/Electricity","cas":"NaN","refUnit":"MJ"}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            directory.path().join("proc.json"),
+            br#"{"@type":"Process","@id":"22222222-2222-4222-8222-222222222222","name":"Grid mix","location":{"@type":"Location","@id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","code":"CAISO"},"exchanges":[{"internalId":1,"flow":{"@id":"11111111-1111-4111-8111-111111111111","name":"Electricity","flowType":"PRODUCT_FLOW"},"amount":1,"isInput":false,"isQuantitativeReference":true}]}"#,
+        )
+        .unwrap();
+
+        let cancellation = CancellationToken::default();
+        let memory_budget = MemoryBudget::new(16 * 1024 * 1024);
+        let mut store = CanonicalStore::create(Some(directory.path())).unwrap();
+        let mut issues = IssueSpool::new(Vec::new(), 64 * 1024);
+        OpenLcaJsonLdAdapter
+            .read(
+                &AdapterContext {
+                    source: directory.path(),
+                    cancellation: &cancellation,
+                    memory_budget: &memory_budget,
+                    max_entry_bytes: 1024 * 1024,
+                },
+                &mut store,
+                &mut issues,
+            )
+            .unwrap();
+        issues.finish().unwrap();
+
+        let output = directory.path().join("tidas");
+        write_tidas_package(&TidasWriteRequest {
+            store: &store,
+            output_dir: &output,
+            cancellation: &cancellation,
+            memory_budget: &memory_budget,
+        })
+        .unwrap();
+        let validation = validate_tidas_package(&ValidationRequest {
+            input_dir: output.clone(),
+            issue_spool: None,
+            cancellation,
+            memory_budget,
+            queue_capacity: 2,
+            progress: None,
+        })
+        .unwrap();
+        assert!(validation.summary.ok, "{:?}", validation.summary);
+        let proc_doc: Value = serde_json::from_slice(
+            &std::fs::read(output.join("processes/22222222-2222-4222-8222-222222222222.json"))
+                .unwrap(),
+        )
+        .unwrap();
+        let geo = &proc_doc["processDataSet"]["processInformation"]["geography"]["locationOfOperationSupplyOrProduction"];
+        assert_eq!(geo["@location"], "GLO");
+        assert!(
+            geo["descriptionOfRestrictions"]["#text"]
+                .as_str()
+                .unwrap()
+                .contains("CAISO")
+        );
     }
 }

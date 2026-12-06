@@ -28,9 +28,9 @@ checkPaths:
   - .github/actions/native-xml/**
   - .githooks/pre-push
   - scripts/**
-lastReviewedAt: 2026-12-05
-lastReviewedCommit: 10d0e56e3c543b652fc6e6e2cc7e99ba09235a8e
-lastReviewedNote: "Toolkit #307: reviewed EcoSpold1 adapter fix preserving exchange location, group-based flowType/direction, and elementary subcompartments; crate ownership and domain architecture remain unchanged."
+lastReviewedAt: 2026-12-06
+lastReviewedCommit: 03642eff4754ef20a845f359d0614f384721f76a
+lastReviewedNote: "Toolkit #309: reviewed openLCA JSON-LD adapter and Process writer fixes in crates/tidas-import (flow-name decomposition, allocation conservation, metadata sanitization, ILCD location/length bounds); crate ownership and domain architecture remain unchanged."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
