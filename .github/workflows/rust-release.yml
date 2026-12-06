@@ -115,7 +115,7 @@ jobs:
         with:
           toolchain: 1.98.1
 
-      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
+      - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
         with:
           key: package-crates-linux
 
@@ -177,7 +177,7 @@ jobs:
           toolchain: 1.98.1
           components: rust-src,rust-docs
 
-      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
+      - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
         with:
           key: native-release-${{ matrix.target }}
 
@@ -312,7 +312,7 @@ jobs:
             bash -c "mkdir /tmp/tidas && tar -xzf /release/$ARCHIVE_NAME -C /tmp/tidas && /tmp/tidas/tidas-v$version-$TARGET/bin/tidas --format json version && /tmp/tidas/tidas-v$version-$TARGET/bin/tidas --format json ruleset"
 
       - name: Generate SPDX SBOM
-        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           file: ${{ steps.package-unix.outputs.archive || steps.package-windows.outputs.archive }}
           format: spdx-json
