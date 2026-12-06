@@ -62,7 +62,8 @@ impl CompiledXsd {
     pub fn from_path(path: &Path) -> Result<Self, XmlError> {
         let path = path.to_str().ok_or(XmlError::NonUtf8SchemaPath)?;
         let _guard = native_engine_guard()?;
-        let mut schema_parser = SchemaParserContext::from_file(path);
+        let mut schema_parser = SchemaParserContext::try_from_file(path)
+            .map_err(|errors| XmlError::SchemaCompile(format_errors(&errors)))?;
         let validation = SchemaValidationContext::from_parser(&mut schema_parser)
             .map_err(|errors| XmlError::SchemaCompile(format_errors(&errors)))?;
         Ok(Self { validation })
@@ -138,7 +139,8 @@ pub fn validate_xsd(xml: &[u8], xsd: &[u8]) -> Result<(), XmlError> {
     let _guard = native_engine_guard()?;
     let parser = Parser::default();
     let document = parser.parse_string_with_options(xml, strict_parser_options())?;
-    let mut schema_parser = SchemaParserContext::from_buffer(xsd);
+    let mut schema_parser = SchemaParserContext::try_from_buffer(xsd)
+        .map_err(|errors| XmlError::SchemaCompile(format_errors(&errors)))?;
     let mut validation = SchemaValidationContext::from_parser(&mut schema_parser)
         .map_err(|errors| XmlError::SchemaCompile(format_errors(&errors)))?;
     validation
