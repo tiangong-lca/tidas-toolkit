@@ -1,3 +1,6 @@
+use std::collections::HashSet;
+use std::sync::OnceLock;
+
 use serde_json::{Map, Value, json};
 use thiserror::Error;
 
@@ -21,12 +24,14 @@ pub fn process_base(
         .unwrap_or("Converted from external LCA package");
     let format_id = format_source_id();
     let contact_id = contact_id();
-    let location = entity
+    let raw_location = entity
         .raw
         .get("location")
         .and_then(Value::as_str)
+        .map(str::trim)
         .filter(|value| !value.is_empty())
         .unwrap_or("GLO");
+    let (location, unmapped_location) = normalize_ilcd_location(raw_location);
     let reference_year = entity
         .raw
         .get("referenceYear")
@@ -41,9 +46,66 @@ pub fn process_base(
             format_id: &format_id,
             contact_id: &contact_id,
             location,
+            raw_location,
+            unmapped_location,
             reference_year,
         },
     )
+}
+
+fn valid_ilcd_locations() -> &'static HashSet<String> {
+    static LOCATIONS: OnceLock<HashSet<String>> = OnceLock::new();
+    LOCATIONS.get_or_init(|| {
+        let asset =
+            tidas_assets::bundled_asset("assets/tidas/schemas/tidas_locations_category.json")
+                .expect("locations category schema is a locked executable asset");
+        let value: Value =
+            serde_json::from_slice(asset.bytes).expect("locked locations schema is valid JSON");
+        let mut codes = HashSet::new();
+        collect_location_codes(&value, &mut codes);
+        assert!(
+            !codes.is_empty(),
+            "locked locations category schema must expose valid ILCD codes"
+        );
+        codes
+    })
+}
+
+fn collect_location_codes(value: &Value, codes: &mut HashSet<String>) {
+    match value {
+        Value::Object(map) => {
+            if let Some(code) = map.get("const").and_then(Value::as_str) {
+                codes.insert(code.to_owned());
+            }
+            if let Some(items) = map.get("enum").and_then(Value::as_array) {
+                for item in items.iter().filter_map(Value::as_str) {
+                    codes.insert(item.to_owned());
+                }
+            }
+            for child in map.values() {
+                collect_location_codes(child, codes);
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                collect_location_codes(item, codes);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn normalize_ilcd_location(raw: &str) -> (&str, Option<&str>) {
+    let valid = valid_ilcd_locations();
+    if valid.contains(raw) {
+        return (raw, None);
+    }
+    if let Some((prefix, _)) = raw.split_once('-')
+        && valid.contains(prefix)
+    {
+        return (prefix, Some(raw));
+    }
+    ("GLO", Some(raw))
 }
 
 struct ProcessParts<'a> {
@@ -53,6 +115,8 @@ struct ProcessParts<'a> {
     format_id: &'a str,
     contact_id: &'a str,
     location: &'a str,
+    raw_location: &'a str,
+    unmapped_location: Option<&'a str>,
     reference_year: u64,
 }
 
@@ -60,7 +124,7 @@ fn json_process(
     entity: &CanonicalEntity,
     parts: &ProcessParts<'_>,
 ) -> Result<Value, ProcessWriteError> {
-    let mut process_name = name_parts(parts.name, parts.location);
+    let mut process_name = name_parts(parts.name, parts.raw_location);
     if let Some(base_name) = entity.raw.get("ilcdBaseName") {
         process_name["baseName"] = localized_from_source(base_name);
     }
@@ -133,11 +197,15 @@ fn json_process(
             }
         }
     });
-    apply_rich_process_information(entity, &mut document);
+    apply_rich_process_information(entity, parts.unmapped_location, &mut document);
     Ok(document)
 }
 
-fn apply_rich_process_information(entity: &CanonicalEntity, document: &mut Value) {
+fn apply_rich_process_information(
+    entity: &CanonicalEntity,
+    unmapped_location: Option<&str>,
+    document: &mut Value,
+) {
     if let Some(trace) = entity.raw.get("sourceTrace") {
         insert_at(
             document,
@@ -162,12 +230,23 @@ fn apply_rich_process_information(entity: &CanonicalEntity, document: &mut Value
             localized(description),
         );
     }
-    if let Some(description) = clean_text(entity.raw.get("locationDescription")) {
+    let loc_desc = match (
+        clean_text(entity.raw.get("locationDescription")),
+        unmapped_location,
+    ) {
+        (Some(desc), Some(orig)) if !desc.contains(orig) => {
+            Some(format!("Source location: {orig}. {desc}"))
+        }
+        (Some(desc), _) => Some(desc.to_owned()),
+        (None, Some(orig)) => Some(format!("Source location: {orig}")),
+        (None, None) => None,
+    };
+    if let Some(description) = loc_desc {
         insert_at(
             document,
             "/processDataSet/processInformation/geography/locationOfOperationSupplyOrProduction",
             "descriptionOfRestrictions",
-            localized(description),
+            localized(&description),
         );
     }
     if let Some(source_technology) = entity.raw.get("ilcdTechnology").and_then(Value::as_object) {
@@ -326,7 +405,12 @@ fn data_sources(entity: &CanonicalEntity, format_id: &str) -> Value {
         "useAdviceForDataSet",
     ] {
         if let Some(value) = clean_text(raw.get(field)) {
-            section.insert(field.to_owned(), localized(value));
+            let localized_value = if field == "dataCollectionPeriod" {
+                localized_max_chars(value, 500)
+            } else {
+                localized(value)
+            };
+            section.insert(field.to_owned(), localized_value);
         }
     }
     if let Some(advice) = raw.get("ilcdUseAdviceForDataSet") {
@@ -453,7 +537,7 @@ pub fn exchange_item(
     item.insert(
         "generalComment".to_owned(),
         exchange.get("ilcdGeneralComment").map_or_else(
-            || localized(exchange_comment(exchange, internal_id)),
+            || localized_max_chars(&exchange_comment(exchange, internal_id), 500),
             localized_from_source,
         ),
     );
@@ -574,7 +658,19 @@ pub fn functional_unit(exchange: &Map<String, Value>) -> String {
         .get("flowName")
         .and_then(Value::as_str)
         .unwrap_or("flow");
-    format!("{amount} {unit} {flow}")
+    truncate_chars(&format!("{amount} {unit} {flow}"), 500)
+}
+
+fn localized_max_chars(text: &str, max_chars: usize) -> Value {
+    localized(truncate_chars(text, max_chars))
+}
+
+fn truncate_chars(text: &str, max_chars: usize) -> String {
+    if text.chars().count() <= max_chars {
+        text.to_owned()
+    } else {
+        text.chars().take(max_chars).collect()
+    }
 }
 
 #[derive(Debug, Error)]
