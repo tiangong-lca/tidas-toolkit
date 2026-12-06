@@ -30,7 +30,7 @@ checkPaths:
   - .githooks/pre-push
   - scripts/**
 lastReviewedAt: 2026-12-06
-lastReviewedCommit: 2bd9e1434a1e4b2888284d783366a65abe0a65a1
+lastReviewedCommit: 4840decc1f79180949ae2cb0e6895c2954111bb6
 lastReviewedNote: "Toolkit #311: pinned Rust 1.98.1 in root rust-toolchain.toml, added tidas import CLI usage hints, and added #307/#309 synthetic regression tests; crate ownership and domain architecture remain unchanged."
 related:
   - ../../AGENTS.md

@@ -2,7 +2,7 @@ version: 1
 layout: repo
 # Review note, 2026-09-07: #187 adds the immutable v0.3.0 request for exact bbccee6; source, runtime, platform and ownership invariants are unchanged.
 lastReviewedAt: "2026-12-06"
-lastReviewedCommit: "2bd9e1434a1e4b2888284d783366a65abe0a65a1"
+lastReviewedCommit: "4840decc1f79180949ae2cb0e6895c2954111bb6"
 lastReviewedNote: "Toolkit #311: added rust-toolchain.toml (Rust 1.98.1) to rust-product ownership, coverage, tool-runtime routing, and tidas-tools-runtime-contract; reviewed import CLI hints and #307/#309 synthetic regression suite."
 # Reviewed for Issue #177: macOS Intel is retired from the required native
 # matrix; Linux x86_64/ARM64, macOS Apple Silicon, and Windows x86_64 remain,

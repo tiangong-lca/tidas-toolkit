@@ -8,11 +8,29 @@ inputs:
     description: Existing static native dependency triplet.
     required: true
   baseline:
-    description: Exact source-pinned vcpkg commit.
-    required: true
+    description: Optional exact source-pinned vcpkg commit; defaults to builtin-baseline in packaging/vcpkg/vcpkg.json.
+    required: false
+    default: ''
 runs:
   using: composite
   steps:
+    - name: Resolve pinned vcpkg baseline
+      id: baseline
+      shell: bash
+      env:
+        INPUT_BASELINE: ${{ inputs.baseline }}
+      run: |
+        if [ -n "$INPUT_BASELINE" ]; then
+          commit="$INPUT_BASELINE"
+        else
+          commit="$(sed -nE 's/.*"builtin-baseline"[[:space:]]*:[[:space:]]*"([0-9a-f]{40})".*/\1/p' packaging/vcpkg/vcpkg.json | head -n 1)"
+        fi
+        if [[ ! "$commit" =~ ^[0-9a-f]{40}$ ]]; then
+          echo "::error::Invalid vcpkg builtin-baseline commit: $commit"
+          exit 1
+        fi
+        echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
     - name: Test native cache contract
       shell: bash
       run: bash scripts/test-native-cache.sh
@@ -29,7 +47,7 @@ runs:
         CACHE_PLATFORM: ${{ runner.os }}-${{ runner.arch }}
         NATIVE_FAMILY: ${{ inputs.family }}
         TRIPLET: ${{ inputs.triplet }}
-        VCPKG_COMMIT: ${{ inputs.baseline }}
+        VCPKG_COMMIT: ${{ steps.baseline.outputs.commit }}
         CACHE_INPUTS: ${{ hashFiles('packaging/vcpkg/**', '.github/actions/native-xml/**', '.github/workflows/rust-release.yml', 'scripts/native-cache-contract.sh') }}
       run: |
         key="$(bash scripts/native-cache-contract.sh key "$CACHE_PLATFORM" "${ImageOS:?}-${ImageVersion:?}" "$NATIVE_FAMILY" "$TRIPLET" "$VCPKG_COMMIT" "$CACHE_INPUTS")"
@@ -49,7 +67,7 @@ runs:
       env:
         NATIVE_FAMILY: ${{ inputs.family }}
         TRIPLET: ${{ inputs.triplet }}
-        VCPKG_COMMIT: ${{ inputs.baseline }}
+        VCPKG_COMMIT: ${{ steps.baseline.outputs.commit }}
         VCPKG_DEFAULT_BINARY_CACHE: ${{ runner.temp }}/vcpkg-archives
         VCPKG_BINARY_SOURCES: clear;default,readwrite
       run: |
@@ -82,7 +100,7 @@ runs:
       shell: pwsh
       env:
         TRIPLET: ${{ inputs.triplet }}
-        VCPKG_COMMIT: ${{ inputs.baseline }}
+        VCPKG_COMMIT: ${{ steps.baseline.outputs.commit }}
         VCPKG_DEFAULT_BINARY_CACHE: ${{ runner.temp }}/vcpkg-archives
         VCPKG_BINARY_SOURCES: clear;default,readwrite
       run: |
