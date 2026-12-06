@@ -11,6 +11,36 @@ pub const DEFAULT_QUEUE_CAPACITY: usize = 256;
 pub const DEFAULT_IMPORT_MAX_ENTRY_MIB: u64 = 128;
 pub const DEFAULT_IMPORT_MAX_ISSUE_KIB: u64 = 64;
 
+pub const IMPORT_USAGE_HINT: &str = "\
+Hint: `tidas import` selects the source format with `--from-format` (ecospold1, ecospold2, simapro-csv, openlca-jsonld, openlca-process-xlsx, ilcd), the generated package with `--target` (tidas, ilcd, both), and CLI report output with `--format` (human, json).
+
+Examples:
+  tidas import <input.zip> --output <out-dir> --from-format openlca-jsonld --target tidas --format json
+  tidas import <input.zip> --output <out-dir> --from-format ecospold1 --target both --write-mapping --format json";
+
+const IMPORT_AFTER_HELP: &str = "\
+Examples:
+  tidas import <input.zip> --output <out-dir> --from-format openlca-jsonld --target tidas --format json
+  tidas import <input.zip> --output <out-dir> --from-format ecospold1 --target both --write-mapping --format json
+  tidas import ./processes.csv --output ./imported --from-format simapro-csv --target both --write-mapping
+  tidas import ./database.zip --output ./imported --no-process-bundles --format json
+
+Options quick guide:
+  --from-format <FORMAT>  Source format (omit for auto-detection)
+  --target <TARGET>       Generated package representation: tidas, ilcd, or both
+  --format <FORMAT>       CLI report output format: human or json (not package target)
+
+A .zolca database is intentionally rejected; export it to a supported exchange format first.
+
+Outputs:
+  OUTPUT/import-report.json and OUTPUT/issues.jsonl
+  OUTPUT/tidas when --target is tidas or both
+  OUTPUT/ilcd when --target is ilcd or both
+  OUTPUT/process-bundles by default
+  OUTPUT/mapping.csv.gz when --write-mapping is used
+
+Next: run `tidas validate OUTPUT/tidas --input-format tidas-json` or validate OUTPUT/ilcd with --input-format ilcd-xml.";
+
 #[derive(Debug, Parser)]
 #[command(
     name = "tidas",
@@ -237,7 +267,8 @@ pub enum ConversionTarget {
 #[derive(Clone, Debug, Eq, PartialEq, clap::Args)]
 #[command(
     long_about = "Import one external LCA source into a deterministic, schema-validated TIDAS package and optionally an eILCD package. Supported inputs are EcoSpold 1, EcoSpold 2, SimaPro CSV, openLCA JSON-LD, openLCA process XLSX, and ILCD/eILCD. A .zolca database is intentionally rejected; export it to a supported exchange format first. Publication is atomic and all large outputs are written below OUTPUT.",
-    after_help = "Examples:\n  tidas import ./database.zip --output ./imported\n  tidas import ./processes.csv --from-format simapro-csv --output ./imported --target both --write-mapping\n  tidas import ./database.jsonld --output ./imported --no-process-bundles --format json\n\nA .zolca database is intentionally rejected; export it to a supported exchange format first.\n\nOutputs:\n  OUTPUT/import-report.json and OUTPUT/issues.jsonl\n  OUTPUT/tidas when --target is tidas or both\n  OUTPUT/ilcd when --target is ilcd or both\n  OUTPUT/process-bundles by default\n  OUTPUT/mapping.csv.gz when --write-mapping is used\n\nNext: run `tidas validate OUTPUT/tidas --input-format tidas-json` or validate OUTPUT/ilcd with --input-format ilcd-xml."
+    after_help = IMPORT_AFTER_HELP,
+    after_long_help = IMPORT_AFTER_HELP
 )]
 pub struct ImportArgs {
     /// Source file, directory, ZIP package, or XLSX workbook to import.
@@ -596,6 +627,46 @@ impl ValidateArgs {
     }
 }
 
+#[must_use]
+pub fn targets_import_subcommand<I, S>(args: I) -> bool
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<std::ffi::OsStr>,
+{
+    let mut skip_next = false;
+    for raw in args.into_iter().skip(1) {
+        if skip_next {
+            skip_next = false;
+            continue;
+        }
+        let Some(arg) = raw.as_ref().to_str() else {
+            return false;
+        };
+        if arg == "--" {
+            return false;
+        }
+        if matches!(
+            arg,
+            "--format"
+                | "--report"
+                | "--config"
+                | "--log-level"
+                | "--progress"
+                | "--memory-budget-mib"
+                | "--queue-capacity"
+                | "--completion"
+        ) {
+            skip_next = true;
+            continue;
+        }
+        if arg.starts_with('-') {
+            continue;
+        }
+        return arg == "import";
+    }
+    false
+}
+
 pub fn write_completion(shell: Shell, writer: &mut impl Write) -> io::Result<()> {
     let mut command = Cli::command();
     let mut bytes = Vec::new();
@@ -651,6 +722,34 @@ mod tests {
                 "convert", "import", "export", "validate", "release", "ruleset", "version"
             ]
         );
+    }
+
+    #[test]
+    fn targets_import_subcommand_handles_global_options_without_false_positives() {
+        assert!(targets_import_subcommand([
+            "tidas",
+            "import",
+            "in.zip",
+            "--to-format",
+            "tidas"
+        ]));
+        assert!(targets_import_subcommand([
+            "tidas", "--format", "tidas", "import", "in.zip"
+        ]));
+        assert!(targets_import_subcommand([
+            "tidas",
+            "--format=tidas",
+            "import",
+            "in.zip"
+        ]));
+        assert!(!targets_import_subcommand([
+            "tidas", "convert", "import", "--to", "ilcd"
+        ]));
+        assert!(!targets_import_subcommand([
+            "tidas", "--report", "import", "version"
+        ]));
+        assert!(!targets_import_subcommand(["tidas", "--", "import"]));
+        assert!(!targets_import_subcommand(["tidas"]));
     }
 
     #[test]

@@ -428,28 +428,96 @@ fn export_database_failures_use_io_and_never_echo_connection_secrets() {
 
 #[test]
 fn import_help_exposes_supported_formats_outputs_and_recovery() {
-    let output = tidas().args(["import", "--help"]).output().unwrap();
-    assert!(output.status.success());
-    assert_eq!(output.stderr, b"");
-    let stdout = String::from_utf8(output.stdout).unwrap();
-    for value in [
-        "ecospold1",
-        "ecospold2",
-        "simapro-csv",
-        "openlca-jsonld",
-        "openlca-process-xlsx",
-        "ilcd",
-        "--output",
-        "--target",
-        "--write-mapping",
-        "--no-process-bundles",
-        "--fail-on-warning",
-        "--max-entry-mib",
-        ".zolca",
-        "tidas validate",
-    ] {
-        assert!(stdout.contains(value), "{value} missing from:\n{stdout}");
+    for help_flag in ["--help", "-h"] {
+        let output = tidas().args(["import", help_flag]).output().unwrap();
+        assert!(output.status.success(), "{help_flag}");
+        assert_eq!(output.stderr, b"", "{help_flag}");
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        for value in [
+            "ecospold1",
+            "ecospold2",
+            "simapro-csv",
+            "openlca-jsonld",
+            "openlca-process-xlsx",
+            "ilcd",
+            "--output",
+            "--target",
+            "--write-mapping",
+            "--no-process-bundles",
+            "--fail-on-warning",
+            "--max-entry-mib",
+            ".zolca",
+            "tidas validate",
+            "tidas import <input.zip> --output <out-dir> --from-format openlca-jsonld --target tidas --format json",
+            "tidas import <input.zip> --output <out-dir> --from-format ecospold1 --target both --write-mapping --format json",
+        ] {
+            assert!(
+                stdout.contains(value),
+                "{value} missing from `tidas import {help_flag}`:\n{stdout}"
+            );
+        }
     }
+}
+
+#[test]
+fn import_invalid_flags_guide_operators_to_valid_usage() {
+    for invalid_args in [
+        vec![
+            "import",
+            "input.zip",
+            "--output",
+            "out",
+            "--to-format",
+            "tidas",
+        ],
+        vec![
+            "import",
+            "input.zip",
+            "--output",
+            "out",
+            "--from-format",
+            "openlca-jsonld",
+            "--format",
+            "tidas",
+        ],
+        vec![
+            "--format",
+            "tidas",
+            "import",
+            "input.zip",
+            "--output",
+            "out",
+        ],
+    ] {
+        let output = tidas().args(&invalid_args).output().unwrap();
+        assert_eq!(output.status.code(), Some(64), "{invalid_args:?}");
+        assert_eq!(output.stdout, b"", "{invalid_args:?}");
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        for expected in [
+            "--from-format",
+            "--target",
+            "--format",
+            "tidas import <input.zip> --output <out-dir> --from-format openlca-jsonld --target tidas --format json",
+            "tidas import <input.zip> --output <out-dir> --from-format ecospold1 --target both --write-mapping --format json",
+        ] {
+            assert!(
+                stderr.contains(expected),
+                "expected `{expected}` in stderr for {invalid_args:?}:\n{stderr}"
+            );
+        }
+    }
+
+    let non_import = tidas()
+        .args(["convert", "import", "--output", "out", "--to", "invalid"])
+        .output()
+        .unwrap();
+    assert_eq!(non_import.status.code(), Some(64));
+    assert_eq!(non_import.stdout, b"");
+    let stderr = String::from_utf8(non_import.stderr).unwrap();
+    assert!(
+        !stderr.contains("`tidas import` selects"),
+        "non-import error unexpectedly printed import hint:\n{stderr}"
+    );
 }
 
 #[test]

@@ -21,6 +21,7 @@ checkPaths:
   - .docpact/config.yaml
   - Cargo.toml
   - Cargo.lock
+  - rust-toolchain.toml
   - crates/**
   - contracts/**
   - assets/**
@@ -33,8 +34,8 @@ checkPaths:
   - .github/actions/native-xml/**
   - .githooks/pre-push
 lastReviewedAt: 2026-12-06
-lastReviewedCommit: 03642eff4754ef20a845f359d0614f384721f76a
-lastReviewedNote: "Toolkit #309: reviewed openLCA JSON-LD adapter and Process writer fixes (semicolon flow-name splitting, defaultAllocationMethod/Hamilton conservation, CAS/email/URL sanitization, ILCD location validation, 500-char StringMultiLang bounds, bounded error samples); Rust-only contracts, locked assets, and validation baselines remain unchanged."
+lastReviewedCommit: 2bd9e1434a1e4b2888284d783366a65abe0a65a1
+lastReviewedNote: "Toolkit #311: pinned Rust 1.98.1 in root rust-toolchain.toml (with CI path triggers), added tidas import help/invalid-flag hints, and added #307/#309 synthetic package regression tests; Rust-only contracts, locked assets, and release boundaries remain unchanged."
 related:
   - .docpact/config.yaml
   - docs/agents/repo-architecture.md
@@ -191,7 +192,8 @@ For workspace-tracked delivery, also follow the root workspace
 
 ## Canonical local validation
 
-Rust 1.98.1 is the required source-build and CI/release toolchain.
+Rust 1.98.1 is the required source-build and CI/release toolchain and is pinned
+in root `rust-toolchain.toml` (`components = ["rustfmt", "clippy"]`, `profile = "minimal"`).
 
 ```bash
 scripts/audit-rust-only.sh
