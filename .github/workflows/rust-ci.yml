@@ -70,6 +70,7 @@ jobs:
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login || '' }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha || '' }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || '' }}
           HAS_FULL_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'ci:full') }}
@@ -99,21 +100,33 @@ jobs:
             emit full "missing-pr-history" "$full_matrix"
           fi
           changed_count=0
+          dependabot_cargo_only="true"
+          domain_only="true"
           while IFS= read -r file; do
             [ -n "$file" ] || continue
             changed_count=$((changed_count + 1))
             case "$file" in
+              Cargo.toml|Cargo.lock) ;;
+              *) dependabot_cargo_only="false" ;;
+            esac
+            case "$file" in
               crates/tidas-contracts/*|crates/tidas-conversion/*|crates/tidas-export/*|crates/tidas-import/*|crates/tidas-references/*|crates/tidas-release/*|crates/tidas-rulesets/*|crates/tidas-assets/*|contracts/*|assets/*|*.md|docs/*|.docpact/*)
                 ;;
               *)
-                emit full "cross-platform-or-shared-path:$file" "$full_matrix"
+                domain_only="false"
                 ;;
             esac
           done < <(git diff --name-only --no-renames "${PR_BASE_SHA}...${PR_HEAD_SHA}")
           if [ "$changed_count" -eq 0 ]; then
             emit full "empty-diff" "$full_matrix"
           fi
-          emit pr-fast "domain-only-pr" "$fast_matrix"
+          if [ "$PR_AUTHOR" = "dependabot[bot]" ] && [ "$dependabot_cargo_only" = "true" ]; then
+            emit pr-fast "dependabot-cargo-pr" "$fast_matrix"
+          fi
+          if [ "$domain_only" = "true" ]; then
+            emit pr-fast "domain-only-pr" "$fast_matrix"
+          fi
+          emit full "cross-platform-or-shared-path" "$full_matrix"
 
   rust:
     needs: plan

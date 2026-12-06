@@ -28,8 +28,8 @@ checkPaths:
   - contracts/**
   - README.md
   - README_CN.md
-lastReviewedAt: 2026-12-06
-lastReviewedCommit: 7ea4f714021f45871c8348786978b56084d75859
+lastReviewedAt: 2026-12-07
+lastReviewedCommit: b43de4522c768e60b0938115c1bf29b47434776e
 lastReviewedNote: "Toolkit #311: added concrete openlca-jsonld/ecospold1 invocation examples to tidas import help and invalid-flag stderr hints plus contract tests; command tree, exit classes, and JSON report contracts remain unchanged."
 related:
   - ../../AGENTS.md
