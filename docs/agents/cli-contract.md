@@ -29,7 +29,7 @@ checkPaths:
   - README.md
   - README_CN.md
 lastReviewedAt: 2026-12-06
-lastReviewedCommit: 2bd9e1434a1e4b2888284d783366a65abe0a65a1
+lastReviewedCommit: 4840decc1f79180949ae2cb0e6895c2954111bb6
 lastReviewedNote: "Toolkit #311: added concrete openlca-jsonld/ecospold1 invocation examples to tidas import help and invalid-flag stderr hints plus contract tests; command tree, exit classes, and JSON report contracts remain unchanged."
 related:
   - ../../AGENTS.md

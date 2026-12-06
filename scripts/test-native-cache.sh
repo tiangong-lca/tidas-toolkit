@@ -2,7 +2,7 @@
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 helper="$root/scripts/native-cache-contract.sh"
-baseline=9e593bb18ea69cc5095e012465dcd675a822ed0d
+baseline="$(sed -nE 's/.*"builtin-baseline"[[:space:]]*:[[:space:]]*"([0-9a-f]{40})".*/\1/p' "$root/packaging/vcpkg/vcpkg.json" | head -n 1)"
 inputs=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 key() { bash "$helper" key "$@"; }
 fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }

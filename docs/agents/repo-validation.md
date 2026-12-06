@@ -31,7 +31,7 @@ checkPaths:
   - .githooks/pre-push
   - scripts/**
 lastReviewedAt: 2026-12-06
-lastReviewedCommit: 2bd9e1434a1e4b2888284d783366a65abe0a65a1
+lastReviewedCommit: 4840decc1f79180949ae2cb0e6895c2954111bb6
 lastReviewedNote: "Toolkit #311: pinned Rust 1.98.1 in rust-toolchain.toml (wired into CI triggers and native-cache input checks), added import CLI hint contract tests, and added synthetic #307/#309 multi-dataset/multi-entity ZIP regressions in crates/tidas-import."
 related:
   - ../../AGENTS.md

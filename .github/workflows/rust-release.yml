@@ -42,7 +42,6 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  VCPKG_COMMIT: 9e593bb18ea69cc5095e012465dcd675a822ed0d
 
 jobs:
   plan:
@@ -186,7 +185,6 @@ jobs:
         with:
           family: ${{ matrix.family }}
           triplet: ${{ matrix.vcpkg-triplet }}
-          baseline: ${{ env.VCPKG_COMMIT }}
 
       - name: Build exact native binary
         shell: bash
@@ -370,7 +368,6 @@ jobs:
         with:
           family: ${{ matrix.family }}
           triplet: ${{ matrix.triplet }}
-          baseline: ${{ env.VCPKG_COMMIT }}
 
   aggregate:
     name: Aggregate release set
