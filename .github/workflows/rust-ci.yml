@@ -7,6 +7,7 @@ on:
     paths:
       - Cargo.toml
       - Cargo.lock
+      - rust-toolchain.toml
       - crates/**
       - contracts/**
       - assets/**
@@ -26,6 +27,7 @@ on:
     paths:
       - Cargo.toml
       - Cargo.lock
+      - rust-toolchain.toml
       - crates/**
       - contracts/**
       - assets/**

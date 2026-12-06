@@ -19,6 +19,7 @@ checkPaths:
   - .docpact/config.yaml
   - Cargo.toml
   - Cargo.lock
+  - rust-toolchain.toml
   - crates/**
   - contracts/**
   - assets/**
@@ -30,8 +31,8 @@ checkPaths:
   - .githooks/pre-push
   - scripts/**
 lastReviewedAt: 2026-12-06
-lastReviewedCommit: 03642eff4754ef20a845f359d0614f384721f76a
-lastReviewedNote: "Toolkit #309: reviewed openLCA JSON-LD adapter and Process writer fixes plus regression tests in crates/tidas-import; canonical validation gates remain unchanged."
+lastReviewedCommit: 2bd9e1434a1e4b2888284d783366a65abe0a65a1
+lastReviewedNote: "Toolkit #311: pinned Rust 1.98.1 in rust-toolchain.toml (wired into CI triggers and native-cache input checks), added import CLI hint contract tests, and added synthetic #307/#309 multi-dataset/multi-entity ZIP regressions in crates/tidas-import."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
@@ -59,7 +60,8 @@ scripts/sync-rust-package-assets.sh check
 scripts/publish-crates.sh check
 ```
 
-Rust 1.98.1 is the required compiler for local, CI and release validation;
+Rust 1.98.1 is the required compiler for local, CI and release validation
+(pinned in root `rust-toolchain.toml` with `rustfmt` and `clippy`);
 there is no separate Rust 1.88 compatibility matrix.
 
 For LifecycleModel comment projection, run `cargo test --locked -p
@@ -129,7 +131,7 @@ toolchain and source-bound specification assets retain manual exact qualificatio
 | --- | --- | --- |
 | CLI, contracts, or shared runtime | baseline; root and affected command help; deterministic JSON/version/completion; report/stdout separation; usage and exit-class tests | configuration precedence, cancellation, bounded queues, memory accounting, spool determinism, and all affected JSON Schema contracts |
 | conversion | focused conversion + CLI tests; both directions; representative category round-trips; schema-order/XSD proof with scrambled JSON members; envelope and projection-recovery sidecars; source-semantic hash proof plus native validation of reversed TIDAS; numeric Process reference and optional valid-until years and present empty LCI method recovery, including without a sidecar; reject edits to either projected year or deletion of the empty method before publication; tree hash; symlink, invalid XML, cancellation, budget, rollback | run a reproducible representative package twice, validate every projected XML document and the reversed TIDAS package, recover every adapted TIDAS fragment, compare tree hashes, and record wall time/RSS |
-| import | all supported format fixtures; native target validation; ILCD non-flow quantitative-reference regression with an elementary pollutant first and absent process type; bilingual Process/Source provenance, exact source linkage, exchange comments/IDs, and caveat-change sensitivity through TIDAS/eILCD projection plus actual reverse-conversion comparison of review-critical fields; untyped non-flow reference and missing, version-mismatched or URI-mismatched Source fail atomically; deterministic package/mapping/bundle hashes; malformed/unsupported input, cancellation, budget, atomic publication. Toolkit #224 owns complete independent validation of the reversed TIDAS package. | large exchange/issue-spool fixture with wall time/RSS and cross-root determinism |
+| import | all supported format fixtures plus `cargo test --locked -p tidas-import --test package_regression_307_309` (synthetic multi-dataset EcoSpold1 geo/group/subcompartment and multi-entity openLCA JSON-LD flow-name/allocation/provider/sanitization/length-bound ZIP regressions with `target=Both`, mapping, and process-bundle determinism); native target validation; ILCD non-flow quantitative-reference regression with an elementary pollutant first and absent process type; bilingual Process/Source provenance, exact source linkage, exchange comments/IDs, and caveat-change sensitivity through TIDAS/eILCD projection plus actual reverse-conversion comparison of review-critical fields; untyped non-flow reference and missing, version-mismatched or URI-mismatched Source fail atomically; deterministic package/mapping/bundle hashes; malformed/unsupported input, cancellation, budget, atomic publication. Toolkit #224 owns complete independent validation of the reversed TIDAS package. | large exchange/issue-spool fixture with wall time/RSS and cross-root determinism |
 | export | focused crate/CLI tests; report schema; secret redaction; unsafe paths; cancellation/budget; version suffixes; deterministic ZIP; atomic replacement | disposable local PostgreSQL and S3-compatible fixtures twice, comparing archive bytes and membership |
 | release | closure/order/round-trip golden fixtures; missing/inexact reference failure; four deterministic ZIPs; native validation; cancellation/budget; atomic directory publication | run a reproducible representative package twice, compare all four archives, and record wall time/RSS |
 | validation/batch/references | compile every bundled schema/XSD root offline; schema and semantic fixtures including internal keyrefs; complete TIDAS projection/XSD/recovery proof; explicit schema-only diagnostic behavior; oversized rejected-instance event below the 1 MiB frame ceiling; bounded issue spool; batch preflight/drift/final-event hash; extraction schema/roles; Windows x64 real-binary short/deep Unicode task-path parity for `--issues` and `--events` under the four-platform Rust CI matrix | reproducible generated large-package validation twice when scale behavior is affected, recording native time, projection/XSD/recovery time, peak RSS, cancellation, and spool hash |

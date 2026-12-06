@@ -17,6 +17,7 @@ checkPaths:
   - docs/agents/cli-contract.md
   - Cargo.toml
   - Cargo.lock
+  - rust-toolchain.toml
   - crates/tidas-cli/**
   - crates/tidas-conversion/**
   - crates/tidas-import/**
@@ -28,8 +29,8 @@ checkPaths:
   - README.md
   - README_CN.md
 lastReviewedAt: 2026-12-06
-lastReviewedCommit: 03642eff4754ef20a845f359d0614f384721f76a
-lastReviewedNote: "Toolkit #309: reviewed openLCA JSON-LD adapter and Process writer fixes in crates/tidas-import; public CLI commands, options, and report contracts remain unchanged."
+lastReviewedCommit: 2bd9e1434a1e4b2888284d783366a65abe0a65a1
+lastReviewedNote: "Toolkit #311: added concrete openlca-jsonld/ecospold1 invocation examples to tidas import help and invalid-flag stderr hints plus contract tests; command tree, exit classes, and JSON report contracts remain unchanged."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
@@ -224,9 +225,13 @@ External-format import uses:
 ```bash
 tidas import <INPUT> --output <OUTPUT_DIR> --format json
 tidas import <INPUT> --output <OUTPUT_DIR> \
-  --from-format openlca-jsonld --target both \
+  --from-format openlca-jsonld --target tidas --format json
+tidas import <INPUT> --output <OUTPUT_DIR> \
+  --from-format ecospold1 --target both \
   --write-mapping --format json
 ```
+
+`tidas import --help` and malformed `tidas import` CLI invocations (stderr, exit 64) print concrete `--from-format`, `--target`, and `--format` usage examples so package targets are not confused with the global CLI `--format` flag.
 
 Supported `--from-format` values are `ecospold1`, `ecospold2`, `simapro-csv`,
 `openlca-jsonld`, `openlca-process-xlsx`, and `ilcd`. Without that option,

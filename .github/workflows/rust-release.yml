@@ -5,6 +5,7 @@ on:
     paths:
       - Cargo.toml
       - Cargo.lock
+      - rust-toolchain.toml
       - crates/**
       - assets/**
       - LICENSE

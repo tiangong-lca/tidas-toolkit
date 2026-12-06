@@ -3,6 +3,7 @@ mod context;
 mod output;
 
 use std::env;
+use std::io::Write as _;
 use std::process::ExitCode;
 use std::time::Duration;
 
@@ -86,12 +87,21 @@ fn main() -> ExitCode {
 
 fn print_clap_error(error: &clap::Error) -> ExitCode {
     let kind = error.kind();
-    let code = if matches!(kind, ErrorKind::DisplayHelp | ErrorKind::DisplayVersion) {
-        ExitClass::Success
-    } else {
+    let is_usage_error = !matches!(kind, ErrorKind::DisplayHelp | ErrorKind::DisplayVersion);
+    let code = if is_usage_error {
         ExitClass::Usage
+    } else {
+        ExitClass::Success
     };
     if let Err(print_error) = error.print() {
+        eprintln!("failed to print CLI guidance: {print_error}");
+        return ExitCode::from(ExitClass::Io.code());
+    }
+    if is_usage_error
+        && args::targets_import_subcommand(env::args_os())
+        && let Err(print_error) =
+            writeln!(std::io::stderr().lock(), "\n{}", args::IMPORT_USAGE_HINT)
+    {
         eprintln!("failed to print CLI guidance: {print_error}");
         return ExitCode::from(ExitClass::Io.code());
     }

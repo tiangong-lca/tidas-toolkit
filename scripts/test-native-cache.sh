@@ -140,7 +140,7 @@ rust_ci_matches() {
   done < <(sed -n '/^  pull_request:/,/^  workflow_dispatch:/s/^      - //p' "$root/.github/workflows/rust-ci.yml")
   return 1
 }
-for path in Cargo.toml Cargo.lock crates/example/src/lib.rs contracts/example.json \
+for path in Cargo.toml Cargo.lock rust-toolchain.toml crates/example/src/lib.rs contracts/example.json \
   assets/example.json migration/example.json .github/workflows/rust-ci.yml \
   scripts/audit-rust-only.sh .githooks/pre-push scripts/pre-push-deletion-only.sh \
   scripts/pre-push-maintenance-only.sh scripts/test-pre-push.sh \

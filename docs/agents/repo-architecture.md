@@ -18,6 +18,7 @@ checkPaths:
   - .docpact/config.yaml
   - Cargo.toml
   - Cargo.lock
+  - rust-toolchain.toml
   - crates/**
   - contracts/**
   - assets/**
@@ -29,8 +30,8 @@ checkPaths:
   - .githooks/pre-push
   - scripts/**
 lastReviewedAt: 2026-12-06
-lastReviewedCommit: 03642eff4754ef20a845f359d0614f384721f76a
-lastReviewedNote: "Toolkit #309: reviewed openLCA JSON-LD adapter and Process writer fixes in crates/tidas-import (flow-name decomposition, allocation conservation, metadata sanitization, ILCD location/length bounds); crate ownership and domain architecture remain unchanged."
+lastReviewedCommit: 2bd9e1434a1e4b2888284d783366a65abe0a65a1
+lastReviewedNote: "Toolkit #311: pinned Rust 1.98.1 in root rust-toolchain.toml, added tidas import CLI usage hints, and added #307/#309 synthetic regression tests; crate ownership and domain architecture remain unchanged."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
