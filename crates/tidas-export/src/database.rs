@@ -242,9 +242,21 @@ mod tests {
 
     fn write_pg_message(stream: &mut TcpStream, tag: u8, payload: &[u8]) {
         let len = i32::try_from(payload.len() + 4).unwrap();
-        stream.write_all(&[tag]).unwrap();
-        stream.write_all(&len.to_be_bytes()).unwrap();
-        stream.write_all(payload).unwrap();
+        let mut frame = Vec::with_capacity(5 + payload.len());
+        frame.push(tag);
+        frame.extend_from_slice(&len.to_be_bytes());
+        frame.extend_from_slice(payload);
+        if let Err(error) = stream.write_all(&frame) {
+            assert!(
+                matches!(
+                    error.kind(),
+                    std::io::ErrorKind::BrokenPipe
+                        | std::io::ErrorKind::ConnectionReset
+                        | std::io::ErrorKind::ConnectionAborted
+                ),
+                "unexpected mock pg write error: {error}"
+            );
+        }
     }
 
     fn write_error_response(stream: &mut TcpStream, sqlstate: &str, message: &str) {
