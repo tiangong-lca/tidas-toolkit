@@ -1,5 +1,4 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt::Write as _;
 use std::fs::{self, File};
 use std::io::{BufRead, BufReader, Read, Seek};
 use std::path::{Component, Path, PathBuf};
@@ -9,7 +8,7 @@ use sha2::{Digest, Sha256};
 use tempfile::NamedTempFile;
 use tidas_assets::asset_fingerprint;
 use tidas_rulesets::{RulesetCatalog, RulesetDescriptionV1, RulesetError};
-use tidas_runtime::{JsonlSpool, SpoolSummaryV1};
+use tidas_runtime::{JsonlSpool, SpoolSummaryV1, digest_hex};
 
 use crate::contracts::{SeverityV1, ValidationIssueV1};
 use crate::pipeline::{PROGRESS_DOCUMENT_INTERVAL, ValidationError, ValidationRequest};
@@ -392,7 +391,7 @@ fn validate_documents(
         );
     }
     flow_index.verify(&request.validation)?;
-    Ok((summary, digest_hex(&logical_hasher.finalize())))
+    Ok((summary, digest_hex(logical_hasher.finalize())))
 }
 
 fn compile_batch_validators(
@@ -643,7 +642,7 @@ fn assert_document_hash(
         }
         hasher.update(&buffer[..read]);
     }
-    let actual = digest_hex(&hasher.finalize());
+    let actual = digest_hex(hasher.finalize());
     if actual != document.content_sha256 {
         return Err(ValidationError::BatchProtocol(format!(
             "content hash mismatch for {}: expected {}, got {actual}",
@@ -655,14 +654,6 @@ fn assert_document_hash(
 
 fn is_sha256(value: &str) -> bool {
     value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
-}
-
-fn digest_hex(digest: &[u8]) -> String {
-    let mut output = String::with_capacity(digest.len() * 2);
-    for byte in digest {
-        write!(&mut output, "{byte:02x}").expect("writing to a String cannot fail");
-    }
-    output
 }
 
 struct EventSpool {
@@ -728,7 +719,7 @@ mod tests {
     }
 
     fn hex_sha256(bytes: &[u8]) -> String {
-        digest_hex(&Sha256::digest(bytes))
+        tidas_runtime::sha256_hex(bytes)
     }
 
     #[test]

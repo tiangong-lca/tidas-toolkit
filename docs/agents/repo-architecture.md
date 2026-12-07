@@ -30,8 +30,8 @@ checkPaths:
   - .githooks/pre-push
   - scripts/**
 lastReviewedAt: 2026-12-07
-lastReviewedCommit: f5e9d4f8ce3b43974c3a1892d3ffdd9a868312f8
-lastReviewedNote: "Toolkit #321: consolidated StagedDirectory and bidirectional path-overlap guards into tidas-runtime, fixed XML entity decoding, XLSX/ZIP stream bounds, DB export 42P01-only category skip, ILCD bilingual Flow/multi-output reference handling, LifecycleModel semantic classification casing, and release manifest.json exclusion; domain boundaries remain unchanged."
+lastReviewedCommit: 9d6d957889f89804770c4ceb0950bf6230a1eb04
+lastReviewedNote: "Toolkit #323: bounded openLCA JSON-LD process trace and post-processing streaming with per-loop cancellation, consolidated shared hex/path/semantic-normalization helpers into tidas-runtime and tidas-conversion, extended post-recovery reverse schema-type restoration to single-exchange Process arrays and LifeCycleModel integer referenceToReferenceProcess, and added cross-repo golden tests; crate ownership and public contracts remain unchanged."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
@@ -114,14 +114,17 @@ fields and singleton LifecycleModel comments retain their own projection rules.
 This conversion compatibility does not redefine a consumer's authoring policy.
 
 For Process datasets, the projected XML carries both
-`common:referenceYear` and optional `common:dataSetValidUntil` as text, and a
-present empty `LCIMethodAndAllocation` as an empty element. Forward projection
+`common:referenceYear` and optional `common:dataSetValidUntil` as text, a
+present empty `LCIMethodAndAllocation` as an empty element, and a single
+`<exchange>` as a single XML child element. Forward projection
 does not add type-only recovery entries for these fields: an entry for an
-unchanged year or empty method could overwrite an XML edit before the semantic
-hash check. After any recovery-sidecar hash check, reverse conversion restores
-schema-defined integer years and the empty method object, also for packages
-without recovery sidecars. A matching normalized semantic hash alone does not
-establish native TIDAS schema validity.
+unchanged year, empty method, or singleton exchange could overwrite an XML edit
+before the semantic hash check. After any recovery-sidecar hash check, reverse
+conversion restores schema-defined integer years, the empty method object,
+array wrapping for singleton `exchanges.exchange` and `common:class` elements,
+and integer `referenceToReferenceProcess` for `LifeCycleModel` datasets, also
+for packages without recovery sidecars. A matching normalized semantic hash
+alone does not establish native TIDAS schema validity.
 
 Import detects EcoSpold 1/2, SimaPro CSV, openLCA JSON-LD, openLCA process
 XLSX, and ILCD. Adapters stream into disk-backed canonical entities/exchanges;

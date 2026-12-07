@@ -5,7 +5,6 @@ mod process;
 mod unit_flow;
 
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
 use std::fs::{self, File};
 use std::io::{BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
@@ -20,6 +19,7 @@ use tidas_conversion::{
 };
 use tidas_runtime::{
     CancellationToken, MemoryBudget, RuntimeError, StagedDirectory, StagedDirectoryError,
+    digest_hex,
 };
 use walkdir::WalkDir;
 
@@ -567,12 +567,7 @@ fn hash_tree(
         }
         hasher.update([0xff]);
     }
-    let digest = hasher.finalize();
-    let mut hash = String::with_capacity(digest.len() * 2);
-    for byte in digest {
-        write!(&mut hash, "{byte:02x}").expect("writing to a String cannot fail");
-    }
-    Ok((total, hash))
+    Ok((total, digest_hex(hasher.finalize())))
 }
 
 fn map_staged_error(error: StagedDirectoryError) -> PackageWriteError {

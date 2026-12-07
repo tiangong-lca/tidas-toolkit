@@ -1,4 +1,3 @@
-use std::fmt::Write as _;
 use std::fs::{self, File};
 use std::io::{BufReader, BufWriter, Read, Write};
 use std::path::Path;
@@ -9,7 +8,7 @@ use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 use tempfile::Builder;
 use thiserror::Error;
-use tidas_runtime::{CancellationToken, MemoryBudget, RuntimeError};
+use tidas_runtime::{CancellationToken, MemoryBudget, RuntimeError, digest_hex};
 
 use crate::store::{CanonicalStore, StoreError};
 
@@ -502,12 +501,7 @@ fn hash_file(
             .ok_or(MappingCsvError::SizeOverflow)?;
         hasher.update(&buffer[..read]);
     }
-    let digest = hasher.finalize();
-    let mut hash = String::with_capacity(digest.len() * 2);
-    for byte in digest {
-        write!(&mut hash, "{byte:02x}").expect("writing to a String cannot fail");
-    }
-    Ok((bytes, hash))
+    Ok((bytes, digest_hex(hasher.finalize())))
 }
 
 #[derive(Debug, Error)]

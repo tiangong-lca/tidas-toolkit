@@ -4,6 +4,30 @@ use std::path::{Component, Path, PathBuf};
 use tempfile::{Builder, TempDir};
 use thiserror::Error;
 
+/// Return true when `name` is a single path component portable across Linux,
+/// macOS, and Windows (rejecting empty names, trailing spaces/dots, control
+/// characters, path separators/reserved characters, and Windows device names).
+#[must_use]
+pub fn is_portable_component(name: &str) -> bool {
+    if name.is_empty()
+        || name.ends_with(['.', ' '])
+        || name
+            .chars()
+            .any(|character| character.is_control() || r#"<>:"/\|?*"#.contains(character))
+    {
+        return false;
+    }
+    let stem = name
+        .split('.')
+        .next()
+        .unwrap_or_default()
+        .to_ascii_uppercase();
+    !matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        && !(stem.len() == 4
+            && (stem.starts_with("COM") || stem.starts_with("LPT"))
+            && matches!(stem.as_bytes()[3], b'1'..=b'9'))
+}
+
 /// Return the parent directory of `path`, mapping bare relative names (whose
 /// `Path::parent()` is `Some("")`) and rootless paths to `"."`.
 #[must_use]
@@ -159,6 +183,47 @@ mod tests {
     use tempfile::tempdir;
 
     use super::*;
+
+    #[test]
+    fn portable_component_rejects_windows_and_control_hazards() {
+        for valid in [
+            "a.json",
+            "01.00.000",
+            "COM0",
+            "COM10.json",
+            "LPT0",
+            "console.xml",
+            "data_set-1",
+        ] {
+            assert!(is_portable_component(valid), "expected portable: {valid}");
+        }
+        for invalid in [
+            "",
+            ".",
+            "..",
+            "trailing.",
+            "trailing ",
+            "a/b",
+            r"a\b",
+            "a:b",
+            "bad*name",
+            "bad\0name",
+            "CON",
+            "con.txt",
+            "PRN.json",
+            "AUX",
+            "NUL.xml",
+            "COM1",
+            "com9.json",
+            "LPT1",
+            "lpt9.xml",
+        ] {
+            assert!(
+                !is_portable_component(invalid),
+                "expected non-portable: {invalid:?}"
+            );
+        }
+    }
 
     #[test]
     fn parent_dir_or_current_maps_bare_relative_paths_to_current_directory() {

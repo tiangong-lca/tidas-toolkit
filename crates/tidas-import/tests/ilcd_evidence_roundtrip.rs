@@ -582,3 +582,98 @@ fn bilingual_ilcd_flows_support_entities_and_multi_output_reference_flows_surviv
         .collect();
     assert_eq!(ref_flags, vec![("0", false), ("2", true), ("3", true)]);
 }
+
+#[test]
+fn single_exchange_ilcd_process_imports_validates_and_roundtrips_to_ilcd_xml() {
+    let dir = tempdir().unwrap();
+    let input = dir.path().join("ilcd-single");
+    for category in ["unitgroups", "flowproperties", "flows", "processes"] {
+        fs::create_dir_all(input.join(category)).unwrap();
+    }
+    fs::write(
+        input.join(format!("unitgroups/{UNIT_ID}.xml")),
+        format!(
+            r#"<unitGroupDataSet xmlns:common="http://lca.jrc.it/ILCD/Common"><unitGroupInformation><dataSetInformation><common:UUID>{UNIT_ID}</common:UUID><common:name xml:lang="en">Units of mass</common:name></dataSetInformation><quantitativeReference><referenceToReferenceUnit>0</referenceToReferenceUnit></quantitativeReference></unitGroupInformation><units><unit dataSetInternalID="0"><name>kg</name><meanValue>1</meanValue></unit></units></unitGroupDataSet>"#
+        ),
+    )
+    .unwrap();
+    fs::write(
+        input.join(format!("flowproperties/{PROPERTY_ID}.xml")),
+        format!(
+            r#"<flowPropertyDataSet xmlns:common="http://lca.jrc.it/ILCD/Common"><flowPropertiesInformation><dataSetInformation><common:UUID>{PROPERTY_ID}</common:UUID><common:name xml:lang="en">Mass</common:name></dataSetInformation><quantitativeReference><referenceToReferenceUnitGroup refObjectId="{UNIT_ID}"><common:shortDescription xml:lang="en">Units of mass</common:shortDescription></referenceToReferenceUnitGroup></quantitativeReference></flowPropertiesInformation></flowPropertyDataSet>"#
+        ),
+    )
+    .unwrap();
+    fs::write(
+        input.join(format!("flows/{}.xml", FLOW_IDS[0])),
+        format!(
+            r#"<flowDataSet xmlns:common="http://lca.jrc.it/ILCD/Common"><flowInformation><dataSetInformation><common:UUID>{}</common:UUID><name><baseName xml:lang="en">Single product flow</baseName><treatmentStandardsRoutes xml:lang="en">Standard route</treatmentStandardsRoutes><mixAndLocationTypes xml:lang="en">GLO</mixAndLocationTypes></name></dataSetInformation><quantitativeReference><referenceToReferenceFlowProperty>0</referenceToReferenceFlowProperty></quantitativeReference></flowInformation><modellingAndValidation><LCIMethod><typeOfDataSet>Product flow</typeOfDataSet></LCIMethod></modellingAndValidation><administrativeInformation><publicationAndOwnership><common:dataSetVersion>01.00.000</common:dataSetVersion></publicationAndOwnership></administrativeInformation><flowProperties><flowProperty dataSetInternalID="0"><referenceToFlowPropertyDataSet refObjectId="{PROPERTY_ID}"><common:shortDescription xml:lang="en">Mass</common:shortDescription></referenceToFlowPropertyDataSet><meanValue>1</meanValue></flowProperty></flowProperties></flowDataSet>"#,
+            FLOW_IDS[0]
+        ),
+    )
+    .unwrap();
+    fs::write(
+        input.join(format!("processes/{PROCESS_ID}.xml")),
+        format!(
+            r#"<processDataSet xmlns:common="http://lca.jrc.it/ILCD/Common"><processInformation><dataSetInformation><common:UUID>{PROCESS_ID}</common:UUID><name><baseName xml:lang="en">Single-exchange ILCD process</baseName></name></dataSetInformation><quantitativeReference type="Reference flow(s)"><referenceToReferenceFlow>0</referenceToReferenceFlow></quantitativeReference><time><common:referenceYear>2024</common:referenceYear></time><geography><locationOfOperationSupplyOrProduction location="GLO"/></geography></processInformation><administrativeInformation><publicationAndOwnership><common:dataSetVersion>01.00.000</common:dataSetVersion></publicationAndOwnership></administrativeInformation><exchanges><exchange dataSetInternalID="0"><referenceToFlowDataSet refObjectId="{}"><common:shortDescription xml:lang="en">Single product flow</common:shortDescription></referenceToFlowDataSet><exchangeDirection>Output</exchangeDirection><meanAmount>1</meanAmount><dataDerivationTypeStatus>Calculated</dataDerivationTypeStatus></exchange></exchanges></processDataSet>"#,
+            FLOW_IDS[0]
+        ),
+    )
+    .unwrap();
+
+    let output = dir.path().join("imported");
+    let report = run_import(&ImportRequest {
+        source: input,
+        requested_format: Some(SourceFormat::Ilcd),
+        output_dir: output.clone(),
+        target: ImportTarget::Both,
+        write_mapping: false,
+        write_process_bundles: false,
+        cancellation: CancellationToken::default(),
+        memory_budget: MemoryBudget::new(32 * 1024 * 1024),
+        queue_capacity: 2,
+        max_entry_bytes: 1024 * 1024,
+        max_issue_bytes: 64 * 1024,
+    })
+    .unwrap();
+    assert_eq!(report.error_count, 0);
+    assert_eq!(report.tidas_validation_issue_count, 0);
+    assert_eq!(report.ilcd_validation_issue_count, Some(0));
+
+    let tidas_doc: Value = serde_json::from_slice(
+        &fs::read(output.join(format!("tidas/processes/{PROCESS_ID}.json"))).unwrap(),
+    )
+    .unwrap();
+    let exchanges = tidas_doc["processDataSet"]["exchanges"]["exchange"]
+        .as_array()
+        .unwrap();
+    assert_eq!(exchanges.len(), 1);
+    assert_eq!(exchanges[0]["@dataSetInternalID"], "0");
+
+    let ilcd_xml =
+        fs::read_to_string(output.join(format!("ilcd/data/processes/{PROCESS_ID}.xml"))).unwrap();
+    assert_eq!(ilcd_xml.matches("<exchange ").count(), 1);
+
+    // Reverse the emitted eILCD package back to TIDAS and confirm the single <exchange> remains an array.
+    let reversed = dir.path().join("reversed");
+    convert_directory(&ConversionRequest {
+        input_dir: output.join("ilcd/data"),
+        output_dir: reversed.clone(),
+        direction: ConversionDirection::IlcdToTidas,
+        cancellation: CancellationToken::default(),
+        memory_budget: MemoryBudget::new(32 * 1024 * 1024),
+        queue_capacity: 2,
+        progress: None,
+    })
+    .unwrap();
+    let reversed_doc: Value = serde_json::from_slice(
+        &fs::read(reversed.join(format!("data/processes/{PROCESS_ID}.json"))).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        reversed_doc["processDataSet"]["exchanges"]["exchange"]
+            .as_array()
+            .map(Vec::len),
+        Some(1)
+    );
+}

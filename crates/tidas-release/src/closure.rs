@@ -4,9 +4,9 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use sha2::{Digest, Sha256};
+use tidas_runtime::sha256_hex;
 
-use crate::index::{DatasetEntry, DatasetIndex, contained, hex_digest};
+use crate::index::{DatasetEntry, DatasetIndex, contained};
 use crate::{INLINE_ITEM_LIMIT, ReferenceClosureReportV1, ReleaseError, ReleaseRuntime};
 
 pub const UNIT_PROFILE: &str = "unit-process-full-closure.v1";
@@ -222,7 +222,7 @@ fn reference_dataset_type(value: &str) -> Option<&'static str> {
 
 fn hash_strings(values: &[String]) -> Result<String, ReleaseError> {
     let bytes = serde_json::to_vec(values)?;
-    Ok(hex_digest(Sha256::digest(bytes)))
+    Ok(sha256_hex(bytes))
 }
 
 // Admission uses only frozen members of the selected, exact reference closure.
@@ -320,7 +320,7 @@ fn read_bound_document(
         .ok_or(ReleaseError::SizeOverflow)?;
     let memory = runtime.memory_budget.reserve(estimate)?;
     let bytes = fs::read(&path)?;
-    if hex_digest(Sha256::digest(&bytes)) != entry.sha256 {
+    if sha256_hex(&bytes) != entry.sha256 {
         return Err(ReleaseError::DatasetFileHashMismatch(
             entry.relative_path.clone(),
         ));

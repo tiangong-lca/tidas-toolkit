@@ -1,9 +1,8 @@
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use sha2::{Digest, Sha256};
+use tidas_runtime::sha256_hex;
 
 use crate::ConversionError;
 
@@ -99,12 +98,70 @@ pub(crate) fn restore_process_schema_types(document: &mut Value) {
     {
         *method = Value::Object(Map::new());
     }
+    if let Some(exchange) = document.pointer_mut("/processDataSet/exchanges/exchange")
+        && exchange.is_object()
+    {
+        let single = std::mem::replace(exchange, Value::Null);
+        *exchange = Value::Array(vec![single]);
+    }
+    restore_classification_class_arrays(
+        document,
+        "/processDataSet/processInformation/dataSetInformation/classificationInformation/common:classification",
+    );
+}
+
+/// Apply schema-required `LifeCycleModel` JSON types lost by XML parsing
+/// (integer `referenceToReferenceProcess` and array `common:class`), always
+/// after verifying any recovery sidecar hash.
+pub(crate) fn restore_lifecycle_model_schema_types(document: &mut Value) {
+    if let Some(reference) = document.pointer_mut(
+        "/lifeCycleModelDataSet/lifeCycleModelInformation/quantitativeReference/referenceToReferenceProcess",
+    ) && let Some(parsed) = reference.as_str().and_then(|text| text.parse::<i64>().ok())
+    {
+        *reference = Value::Number(parsed.into());
+    }
+    restore_classification_class_arrays(
+        document,
+        "/lifeCycleModelDataSet/lifeCycleModelInformation/dataSetInformation/classificationInformation/common:classification",
+    );
+}
+
+fn restore_classification_class_arrays(document: &mut Value, pointer: &str) {
+    let Some(classifications) = document.pointer_mut(pointer) else {
+        return;
+    };
+    let wrap = |object: &mut Map<String, Value>| {
+        if let Some(class) = object.get_mut("common:class")
+            && class.is_object()
+        {
+            let single = std::mem::replace(class, Value::Null);
+            *class = Value::Array(vec![single]);
+        }
+    };
+    match classifications {
+        Value::Object(object) => wrap(object),
+        Value::Array(items) => {
+            for item in items.iter_mut().filter_map(Value::as_object_mut) {
+                wrap(item);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Normalizes a TIDAS/eILCD JSON document for cross-format semantic comparison:
+/// sorts object keys, maps empty objects to `null`, unwraps singleton arrays,
+/// stringifies booleans and numbers, and canonicalizes `.xml` `@uri` suffixes
+/// to `.json`.
+#[must_use]
+pub fn normalize_semantic_value(value: Value) -> Value {
+    normalize(value, None)
 }
 
 pub(crate) fn semantic_sha256(document: &Value) -> Result<String, ConversionError> {
-    let normalized = normalize(document.clone(), None);
+    let normalized = normalize_semantic_value(document.clone());
     let bytes = serde_json::to_vec(&normalized)?;
-    Ok(hex_digest(Sha256::digest(bytes)))
+    Ok(sha256_hex(bytes))
 }
 
 #[derive(Default)]
@@ -891,16 +948,6 @@ fn join_pointer(base: &str, segment: &str) -> String {
 
 fn escape_pointer(value: &str) -> String {
     value.replace('~', "~0").replace('/', "~1")
-}
-
-fn hex_digest(bytes: impl AsRef<[u8]>) -> String {
-    bytes.as_ref().iter().fold(
-        String::with_capacity(bytes.as_ref().len() * 2),
-        |mut output, byte| {
-            write!(&mut output, "{byte:02x}").expect("writing to a String cannot fail");
-            output
-        },
-    )
 }
 
 #[cfg(test)]

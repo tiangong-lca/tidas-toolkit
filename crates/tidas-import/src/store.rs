@@ -1,14 +1,13 @@
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
 use std::fs::{self, File};
 use std::io::{BufRead, BufReader, BufWriter, Lines, Write};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use sha2::{Digest, Sha256};
 use tempfile::TempDir;
 use thiserror::Error;
+use tidas_runtime::sha256_hex;
 
 use crate::model::CanonicalEntity;
 
@@ -82,6 +81,18 @@ impl CanonicalStore {
         read_json_optional(&self.entity_path(entity_type, internal_id))
     }
 
+    pub(crate) fn get_required(
+        &self,
+        entity_type: &str,
+        internal_id: &str,
+    ) -> Result<CanonicalEntity, StoreError> {
+        self.get(entity_type, internal_id)?
+            .ok_or_else(|| StoreError::MissingOrderedEntity {
+                entity_type: entity_type.to_owned(),
+                internal_id: internal_id.to_owned(),
+            })
+    }
+
     pub fn get_by_external_id(
         &self,
         entity_type: &str,
@@ -126,7 +137,7 @@ impl CanonicalStore {
         Ok(())
     }
 
-    pub fn iter_type(&self, entity_type: &str) -> Result<EntityIter<'_>, StoreError> {
+    pub fn iter_type_ids(&self, entity_type: &str) -> Result<EntityIdIter, StoreError> {
         validate_file_key("entity_type", entity_type)?;
         let order_path = self.order_path(entity_type);
         let lines = if order_path.is_file() {
@@ -134,10 +145,15 @@ impl CanonicalStore {
         } else {
             None
         };
+        Ok(EntityIdIter { lines })
+    }
+
+    pub fn iter_type(&self, entity_type: &str) -> Result<EntityIter<'_>, StoreError> {
+        let ids = self.iter_type_ids(entity_type)?;
         Ok(EntityIter {
             store: self,
             entity_type: entity_type.to_owned(),
-            lines,
+            ids,
         })
     }
 
@@ -236,28 +252,36 @@ impl CanonicalStore {
     }
 }
 
+pub struct EntityIdIter {
+    lines: Option<Lines<BufReader<File>>>,
+}
+
+impl Iterator for EntityIdIter {
+    type Item = Result<String, StoreError>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        let line = self.lines.as_mut()?.next()?;
+        Some(
+            line.map_err(StoreError::from)
+                .and_then(|line| serde_json::from_str::<String>(&line).map_err(StoreError::from)),
+        )
+    }
+}
+
 pub struct EntityIter<'a> {
     store: &'a CanonicalStore,
     entity_type: String,
-    lines: Option<Lines<BufReader<File>>>,
+    ids: EntityIdIter,
 }
 
 impl Iterator for EntityIter<'_> {
     type Item = Result<CanonicalEntity, StoreError>;
 
     fn next(&mut self) -> Option<Self::Item> {
-        let line = self.lines.as_mut()?.next()?;
+        let internal_id = self.ids.next()?;
         Some(
-            line.map_err(StoreError::from)
-                .and_then(|line| serde_json::from_str::<String>(&line).map_err(StoreError::from))
-                .and_then(|internal_id| {
-                    self.store.get(&self.entity_type, &internal_id)?.ok_or(
-                        StoreError::MissingOrderedEntity {
-                            entity_type: self.entity_type.clone(),
-                            internal_id,
-                        },
-                    )
-                }),
+            internal_id
+                .and_then(|internal_id| self.store.get_required(&self.entity_type, &internal_id)),
         )
     }
 }
@@ -310,12 +334,7 @@ fn validate_file_key(label: &'static str, value: &str) -> Result<(), StoreError>
 }
 
 fn key_hash(value: &str) -> String {
-    let digest = Sha256::digest(value.as_bytes());
-    let mut output = String::with_capacity(digest.len() * 2);
-    for byte in digest {
-        write!(&mut output, "{byte:02x}").expect("writing to a String is infallible");
-    }
-    output
+    sha256_hex(value.as_bytes())
 }
 
 fn write_json_atomic<T: Serialize>(path: &Path, value: &T) -> Result<(), StoreError> {
@@ -558,5 +577,28 @@ mod tests {
                 .is_none()
         );
         assert_eq!(store.iter_type("flows").unwrap().count(), 0);
+    }
+
+    #[test]
+    fn type_ids_stream_in_order_and_allow_in_place_updates() {
+        let mut store = CanonicalStore::create(None).unwrap();
+        store.add(&entity("first", None)).unwrap();
+        store.add(&entity("second", None)).unwrap();
+
+        let mut visited = Vec::new();
+        for id in store.iter_type_ids("flows").unwrap() {
+            let id = id.unwrap();
+            let mut item = store.get_required("flows", &id).unwrap();
+            item.name = Some(format!("Updated {id}"));
+            store.add(&item).unwrap();
+            visited.push(id);
+        }
+        assert_eq!(visited, ["first", "second"]);
+        let names = store
+            .iter_type("flows")
+            .unwrap()
+            .map(|item| item.unwrap().name.unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(names, ["Updated first", "Updated second"]);
     }
 }
