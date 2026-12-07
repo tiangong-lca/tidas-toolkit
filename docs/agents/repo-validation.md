@@ -31,8 +31,8 @@ checkPaths:
   - .githooks/pre-push
   - scripts/**
 lastReviewedAt: 2026-12-07
-lastReviewedCommit: 5b64c5d4e9d5783c286c44586af62ca2e9404b0f
-lastReviewedNote: "Toolkit #311: pinned Rust 1.98.1 in rust-toolchain.toml (wired into CI triggers and native-cache input checks), added import CLI hint contract tests, and added synthetic #307/#309 multi-dataset/multi-entity ZIP regressions in crates/tidas-import."
+lastReviewedCommit: f5e9d4f8ce3b43974c3a1892d3ffdd9a868312f8
+lastReviewedNote: "Toolkit #321: added targeted unit, roundtrip, mock-PostgreSQL, release, semantic, and CLI regression tests covering all seven Tier-2 fixes; canonical validation gates and budgets remain unchanged."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml

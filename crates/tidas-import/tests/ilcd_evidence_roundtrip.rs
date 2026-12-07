@@ -398,3 +398,187 @@ fn local_source_uri_must_point_to_the_referenced_source_uuid() {
     assert_eq!(report.tidas_validation_issue_count, 0);
     assert_eq!(report.ilcd_validation_issue_count, Some(0));
 }
+
+#[test]
+#[allow(clippy::too_many_lines)]
+fn bilingual_ilcd_flows_support_entities_and_multi_output_reference_flows_survive_import() {
+    const CONTACT_ID: &str = "11111111-1111-4111-8111-111111111111";
+    const STEEL_FLOW_ID: &str = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const SLAG_FLOW_ID: &str = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    const CO_PRODUCT_PROCESS_ID: &str = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+
+    let directory = tempdir().unwrap();
+    let source = directory.path().join("source");
+    for category in [
+        "contacts",
+        "sources",
+        "unitgroups",
+        "flowproperties",
+        "flows",
+        "processes",
+    ] {
+        fs::create_dir_all(source.join(category)).unwrap();
+    }
+    fs::write(
+        source.join(format!("contacts/{CONTACT_ID}.xml")),
+        format!(
+            r#"<contactDataSet xmlns:common="http://lca.jrc.it/ILCD/Common"><contactInformation><dataSetInformation><common:UUID>{CONTACT_ID}</common:UUID><common:shortName xml:lang="zh">研究团队</common:shortName><common:shortName xml:lang="en">Research team</common:shortName><common:name xml:lang="zh">钢铁研究团队</common:name><common:name xml:lang="en">Steel research team</common:name></dataSetInformation></contactInformation></contactDataSet>"#
+        ),
+    )
+    .unwrap();
+    fs::write(
+        source.join(format!("unitgroups/{UNIT_ID}.xml")),
+        format!(
+            r#"<unitGroupDataSet xmlns:common="http://lca.jrc.it/ILCD/Common"><unitGroupInformation><dataSetInformation><common:UUID>{UNIT_ID}</common:UUID><common:name xml:lang="zh">质量单位</common:name><common:name xml:lang="en">Units of mass</common:name></dataSetInformation><quantitativeReference><referenceToReferenceUnit>0</referenceToReferenceUnit></quantitativeReference></unitGroupInformation><units><unit dataSetInternalID="0"><name>kg</name><meanValue>1</meanValue></unit></units></unitGroupDataSet>"#
+        ),
+    )
+    .unwrap();
+    fs::write(
+        source.join(format!("flowproperties/{PROPERTY_ID}.xml")),
+        format!(
+            r#"<flowPropertyDataSet xmlns:common="http://lca.jrc.it/ILCD/Common"><flowPropertiesInformation><dataSetInformation><common:UUID>{PROPERTY_ID}</common:UUID><common:name xml:lang="zh">质量</common:name><common:name xml:lang="en">Mass</common:name></dataSetInformation><quantitativeReference><referenceToReferenceUnitGroup refObjectId="{UNIT_ID}"><common:shortDescription xml:lang="zh">质量单位</common:shortDescription><common:shortDescription xml:lang="en">Units of mass</common:shortDescription></referenceToReferenceUnitGroup></quantitativeReference></flowPropertiesInformation></flowPropertyDataSet>"#
+        ),
+    )
+    .unwrap();
+    // Bilingual Elementary flow (zh listed first to verify stable English preference + lossless bilingual write)
+    fs::write(
+        source.join(format!("flows/{}.xml", FLOW_IDS[0])),
+        format!(
+            r#"<flowDataSet xmlns:common="http://lca.jrc.it/ILCD/Common"><flowInformation><dataSetInformation><common:UUID>{}</common:UUID><name><baseName xml:lang="zh">汞</baseName><baseName xml:lang="en">Mercury</baseName></name><classificationInformation><common:elementaryFlowCategorization><common:category level="0">Emissions</common:category><common:category level="1">Emissions to water</common:category><common:category level="2">Emissions to water, unspecified</common:category></common:elementaryFlowCategorization></classificationInformation></dataSetInformation><quantitativeReference><referenceToReferenceFlowProperty>0</referenceToReferenceFlowProperty></quantitativeReference></flowInformation><modellingAndValidation><LCIMethod><typeOfDataSet>Elementary flow</typeOfDataSet></LCIMethod></modellingAndValidation><flowProperties><flowProperty dataSetInternalID="0"><referenceToFlowPropertyDataSet refObjectId="{PROPERTY_ID}"><common:shortDescription xml:lang="zh">质量</common:shortDescription><common:shortDescription xml:lang="en">Mass</common:shortDescription></referenceToFlowPropertyDataSet><meanValue>1</meanValue></flowProperty></flowProperties></flowDataSet>"#,
+            FLOW_IDS[0]
+        ),
+    )
+    .unwrap();
+    // Two bilingual Product flows (co-products)
+    for (id, en_name, zh_name, en_route, zh_route) in [
+        (
+            STEEL_FLOW_ID,
+            "Crude steel",
+            "粗钢",
+            "basic oxygen furnace",
+            "转炉冶炼",
+        ),
+        (
+            SLAG_FLOW_ID,
+            "Blast furnace slag",
+            "高炉矿渣",
+            "granulated co-product",
+            "粒化副产品",
+        ),
+    ] {
+        fs::write(
+            source.join(format!("flows/{id}.xml")),
+            format!(
+                r#"<flowDataSet xmlns:common="http://lca.jrc.it/ILCD/Common"><flowInformation><dataSetInformation><common:UUID>{id}</common:UUID><name><baseName xml:lang="zh">{zh_name}</baseName><baseName xml:lang="en">{en_name}</baseName><treatmentStandardsRoutes xml:lang="zh">{zh_route}</treatmentStandardsRoutes><treatmentStandardsRoutes xml:lang="en">{en_route}</treatmentStandardsRoutes><mixAndLocationTypes xml:lang="zh">生产混合，厂门口</mixAndLocationTypes><mixAndLocationTypes xml:lang="en">production mix, at plant</mixAndLocationTypes><flowProperties xml:lang="zh">工业级</flowProperties><flowProperties xml:lang="en">industrial grade</flowProperties></name></dataSetInformation><quantitativeReference><referenceToReferenceFlowProperty>0</referenceToReferenceFlowProperty></quantitativeReference></flowInformation><modellingAndValidation><LCIMethod><typeOfDataSet>Product flow</typeOfDataSet></LCIMethod></modellingAndValidation><flowProperties><flowProperty dataSetInternalID="0"><referenceToFlowPropertyDataSet refObjectId="{PROPERTY_ID}"><common:shortDescription xml:lang="en">Mass</common:shortDescription></referenceToFlowPropertyDataSet><meanValue>1</meanValue></flowProperty></flowProperties></flowDataSet>"#
+            ),
+        )
+        .unwrap();
+    }
+    // Multi-output co-product process with elementary emission first, then two reference flows (2 and 3)
+    // Intentionally omits @type on quantitativeReference to also prove has_untyped_non_flow_reference handles arrays.
+    fs::write(
+        source.join(format!("processes/{CO_PRODUCT_PROCESS_ID}.xml")),
+        format!(
+            r#"<processDataSet xmlns:common="http://lca.jrc.it/ILCD/Common"><processInformation><dataSetInformation><common:UUID>{CO_PRODUCT_PROCESS_ID}</common:UUID><name><baseName xml:lang="zh">联合炼钢</baseName><baseName xml:lang="en">Integrated steelmaking</baseName></name></dataSetInformation><quantitativeReference><referenceToReferenceFlow>2</referenceToReferenceFlow><referenceToReferenceFlow>3</referenceToReferenceFlow></quantitativeReference></processInformation><exchanges><exchange dataSetInternalID="0"><referenceToFlowDataSet refObjectId="{}" uri="../flows/{}.xml"><common:shortDescription xml:lang="en">Mercury</common:shortDescription></referenceToFlowDataSet><exchangeDirection>Output</exchangeDirection><meanAmount>0.0001</meanAmount></exchange><exchange dataSetInternalID="2"><referenceToFlowDataSet refObjectId="{STEEL_FLOW_ID}" uri="../flows/{STEEL_FLOW_ID}.xml"><common:shortDescription xml:lang="zh">粗钢</common:shortDescription><common:shortDescription xml:lang="en">Crude steel</common:shortDescription></referenceToFlowDataSet><exchangeDirection>Output</exchangeDirection><meanAmount>1.0</meanAmount></exchange><exchange dataSetInternalID="3"><referenceToFlowDataSet refObjectId="{SLAG_FLOW_ID}" uri="../flows/{SLAG_FLOW_ID}.xml"><common:shortDescription xml:lang="zh">高炉矿渣</common:shortDescription><common:shortDescription xml:lang="en">Blast furnace slag</common:shortDescription></referenceToFlowDataSet><exchangeDirection>Output</exchangeDirection><meanAmount>0.25</meanAmount></exchange></exchanges></processDataSet>"#,
+            FLOW_IDS[0], FLOW_IDS[0]
+        ),
+    )
+    .unwrap();
+
+    let output = directory.path().join("output");
+    let report = import_both(&source, &output);
+    assert_eq!(report.tidas_validation_issue_count, 0);
+    assert_eq!(report.ilcd_validation_issue_count, Some(0));
+
+    // Verify bilingual support entities kept their English name instead of falling back to placeholders
+    let unit_group: Value = serde_json::from_slice(
+        &fs::read(output.join(format!("tidas/unitgroups/{UNIT_ID}.json"))).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        unit_group["unitGroupDataSet"]["unitGroupInformation"]["dataSetInformation"]["common:name"]
+            ["#text"],
+        "Units of mass"
+    );
+    let flow_property: Value = serde_json::from_slice(
+        &fs::read(output.join(format!("tidas/flowproperties/{PROPERTY_ID}.json"))).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        flow_property["flowPropertyDataSet"]["flowPropertiesInformation"]["dataSetInformation"]["common:name"]
+            ["#text"],
+        "Mass"
+    );
+    let contact: Value = serde_json::from_slice(
+        &fs::read(output.join(format!("tidas/contacts/{CONTACT_ID}.json"))).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        contact["contactDataSet"]["contactInformation"]["dataSetInformation"]["common:name"]["#text"],
+        "Steel research team"
+    );
+
+    // Verify bilingual Elementary flow kept both en and zh baseName
+    let mercury: Value = serde_json::from_slice(
+        &fs::read(output.join(format!("tidas/flows/{}.json", FLOW_IDS[0]))).unwrap(),
+    )
+    .unwrap();
+    let mercury_name = &mercury["flowDataSet"]["flowInformation"]["dataSetInformation"]["name"];
+    assert_eq!(localized(&mercury_name["baseName"], "en"), "Mercury");
+    assert_eq!(localized(&mercury_name["baseName"], "zh"), "汞");
+
+    // Verify bilingual Product flow kept both en and zh across all name parts
+    let steel: Value = serde_json::from_slice(
+        &fs::read(output.join(format!("tidas/flows/{STEEL_FLOW_ID}.json"))).unwrap(),
+    )
+    .unwrap();
+    let steel_name = &steel["flowDataSet"]["flowInformation"]["dataSetInformation"]["name"];
+    assert_eq!(localized(&steel_name["baseName"], "en"), "Crude steel");
+    assert_eq!(localized(&steel_name["baseName"], "zh"), "粗钢");
+    assert_eq!(
+        localized(&steel_name["treatmentStandardsRoutes"], "en"),
+        "basic oxygen furnace"
+    );
+    assert_eq!(
+        localized(&steel_name["treatmentStandardsRoutes"], "zh"),
+        "转炉冶炼"
+    );
+    assert_eq!(
+        localized(&steel_name["mixAndLocationTypes"], "en"),
+        "production mix, at plant"
+    );
+    assert_eq!(
+        localized(&steel_name["mixAndLocationTypes"], "zh"),
+        "生产混合，厂门口"
+    );
+    assert_eq!(
+        localized(&steel_name["flowProperties"], "en"),
+        "industrial grade"
+    );
+    assert_eq!(localized(&steel_name["flowProperties"], "zh"), "工业级");
+
+    // Verify multi-output process preserved BOTH reference flow markers (2 and 3) and did not fall back to exchange 0
+    let process: Value = serde_json::from_slice(
+        &fs::read(output.join(format!("tidas/processes/{CO_PRODUCT_PROCESS_ID}.json"))).unwrap(),
+    )
+    .unwrap();
+    let qref = &process["processDataSet"]["processInformation"]["quantitativeReference"];
+    assert_eq!(qref["@type"], "Reference flow(s)");
+    assert_eq!(qref["referenceToReferenceFlow"], "2");
+    let exchanges = process["processDataSet"]["exchanges"]["exchange"]
+        .as_array()
+        .unwrap();
+    let ref_flags: Vec<(&str, bool)> = exchanges
+        .iter()
+        .map(|exchange| {
+            (
+                exchange["@dataSetInternalID"].as_str().unwrap(),
+                exchange["common:other"]["tidasimport:sourceTrace"]["payload"]["exchangeMetadata"]
+                    ["isQuantitativeReference"]
+                    .as_bool()
+                    .unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(ref_flags, vec![("0", false), ("2", true), ("3", true)]);
+}

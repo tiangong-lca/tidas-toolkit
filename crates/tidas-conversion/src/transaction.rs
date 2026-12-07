@@ -1,50 +1,33 @@
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use tempfile::{Builder, TempDir};
+use tidas_runtime::{StagedDirectory as RuntimeStagedDirectory, StagedDirectoryError};
 
 use crate::ConversionError;
 
-pub struct StagedDirectory {
-    target: PathBuf,
-    staging: TempDir,
-}
+pub struct StagedDirectory(RuntimeStagedDirectory);
 
 impl StagedDirectory {
     pub fn new(target: &Path) -> Result<Self, ConversionError> {
-        let parent = target.parent().unwrap_or_else(|| Path::new("."));
-        fs::create_dir_all(parent)?;
-        let staging = Builder::new()
-            .prefix(".tidas-conversion-")
-            .tempdir_in(parent)?;
-        Ok(Self {
-            target: target.to_path_buf(),
-            staging,
-        })
+        RuntimeStagedDirectory::new(target, ".tidas-conversion-", ".tidas-conversion-backup-")
+            .map(Self)
+            .map_err(map_staged_error)
     }
 
     pub fn path(&self) -> &Path {
-        self.staging.path()
+        self.0.path()
     }
 
     pub fn commit(self) -> Result<(), ConversionError> {
-        let parent = self.target.parent().unwrap_or_else(|| Path::new("."));
-        if !self.target.exists() {
-            return fs::rename(self.staging.path(), &self.target).map_err(ConversionError::Io);
-        }
+        self.0.commit().map_err(map_staged_error)
+    }
+}
 
-        let backup = Builder::new()
-            .prefix(".tidas-conversion-backup-")
-            .tempdir_in(parent)?;
-        let previous = backup.path().join("previous");
-        fs::rename(&self.target, &previous)?;
-        if let Err(source) = fs::rename(self.staging.path(), &self.target) {
-            let restore = fs::rename(&previous, &self.target);
-            return match restore {
-                Ok(()) => Err(ConversionError::Io(source)),
-                Err(restore) => Err(ConversionError::CommitRollback { source, restore }),
-            };
+fn map_staged_error(error: StagedDirectoryError) -> ConversionError {
+    match error {
+        StagedDirectoryError::OutputNotDirectory(path) => ConversionError::OutputNotDirectory(path),
+        StagedDirectoryError::CommitRollback { source, restore } => {
+            ConversionError::CommitRollback { source, restore }
         }
-        Ok(())
+        StagedDirectoryError::Io(source) => ConversionError::Io(source),
     }
 }

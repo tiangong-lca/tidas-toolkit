@@ -184,7 +184,11 @@ fn dataset_files(root: &Path, runtime: &ReleaseRuntime) -> Result<PathCatalog, R
             return Err(ReleaseError::Symlink(entry.into_path()));
         }
         if entry.file_type().is_file()
-            && entry.path().extension().and_then(|value| value.to_str()) == Some("json")
+            && entry.file_name() != "manifest.json"
+            && entry
+                .path()
+                .extension()
+                .is_some_and(|extension| extension.eq_ignore_ascii_case("json"))
         {
             files.push(entry.into_path());
         }

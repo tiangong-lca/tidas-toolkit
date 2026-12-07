@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
@@ -113,8 +113,7 @@ fn has_untyped_non_flow_reference(document: &Value) -> bool {
                 .is_none_or(|value| value.trim().is_empty())
                 && reference
                     .get("referenceToReferenceFlow")
-                    .and_then(Value::as_str)
-                    .is_none_or(|value| value.trim().is_empty())
+                    .is_none_or(|value| reference_flow_ids(value).is_empty())
         })
 }
 
@@ -236,6 +235,9 @@ fn flow_raw(dataset: &Map<String, Value>) -> Map<String, Value> {
     if let Some(name) = flow_name_facts(data_set_information) {
         raw.insert("flowName".to_owned(), name);
     }
+    if let Some(preserved_name) = preserved_flow_name(data_set_information) {
+        raw.insert("ilcdFlowName".to_owned(), preserved_name);
+    }
     let flow_type = value_at(
         dataset,
         &["modellingAndValidation", "LCIMethod", "typeOfDataSet"],
@@ -326,6 +328,24 @@ fn flow_name_facts(data_set_information: Option<&Value>) -> Option<Value> {
     (!name_parts.is_empty()).then_some(Value::Object(name_parts))
 }
 
+fn preserved_flow_name(data_set_information: Option<&Value>) -> Option<Value> {
+    let name = data_set_information?
+        .get("name")
+        .and_then(Value::as_object)?;
+    let mut preserved = Map::new();
+    for field in [
+        "baseName",
+        "treatmentStandardsRoutes",
+        "mixAndLocationTypes",
+        "flowProperties",
+    ] {
+        if let Some(value) = name.get(field) {
+            preserved.insert(field.to_owned(), value.clone());
+        }
+    }
+    (!preserved.is_empty()).then_some(Value::Object(preserved))
+}
+
 fn flow_property_assignments(dataset: &Map<String, Value>) -> Vec<Value> {
     let reference_internal = value_at(
         dataset,
@@ -383,7 +403,7 @@ fn process_raw(dataset: &Map<String, Value>) -> Map<String, Value> {
     )
     .and_then(localized_text)
     .unwrap_or("Imported from ILCD.");
-    let reference_exchange = value_at(
+    let reference_exchanges = value_at(
         dataset,
         &[
             "processInformation",
@@ -391,13 +411,13 @@ fn process_raw(dataset: &Map<String, Value>) -> Map<String, Value> {
             "referenceToReferenceFlow",
         ],
     )
-    .and_then(scalar_text);
+    .map_or_default(reference_flow_ids);
     let exchanges = value_at(dataset, &["exchanges", "exchange"])
         .map_or_default(items)
         .into_iter()
         .filter_map(Value::as_object)
         .enumerate()
-        .filter_map(|(index, exchange)| process_exchange(exchange, index, reference_exchange))
+        .filter_map(|(index, exchange)| process_exchange(exchange, index, &reference_exchanges))
         .collect();
     let mut raw = Map::from_iter([
         (
@@ -492,7 +512,7 @@ fn preserve_process_evidence(dataset: &Map<String, Value>, raw: &mut Map<String,
 fn process_exchange(
     exchange: &Map<String, Value>,
     index: usize,
-    reference_exchange: Option<&str>,
+    reference_exchanges: &BTreeSet<&str>,
 ) -> Option<Value> {
     let reference = exchange.get("referenceToFlowDataSet")?.as_object()?;
     let flow_id = field_text(reference, "@refObjectId")?;
@@ -521,7 +541,7 @@ fn process_exchange(
         ("amount".to_owned(), Value::String(amount.to_owned())),
         (
             "isQuantitativeReference".to_owned(),
-            Value::Bool(reference_exchange == Some(internal_id.as_str())),
+            Value::Bool(reference_exchanges.contains(internal_id.as_str())),
         ),
     ]);
     if let Some(description) = reference.get("common:shortDescription") {
@@ -679,9 +699,35 @@ fn scalar_text(value: &Value) -> Option<&str> {
 }
 
 fn localized_text(value: &Value) -> Option<&str> {
+    if let Some(entries) = value.as_array() {
+        return entries
+            .iter()
+            .find_map(|item| {
+                item.get("@xml:lang")
+                    .and_then(Value::as_str)
+                    .is_some_and(|language| language.eq_ignore_ascii_case("en"))
+                    .then(|| single_localized_text(item))
+                    .flatten()
+            })
+            .or_else(|| entries.iter().find_map(single_localized_text));
+    }
+    single_localized_text(value)
+}
+
+fn single_localized_text(value: &Value) -> Option<&str> {
     value
         .as_str()
         .or_else(|| value.get("#text").and_then(Value::as_str))
+        .filter(|text| !text.trim().is_empty())
+}
+
+fn reference_flow_ids(value: &Value) -> BTreeSet<&str> {
+    items(value)
+        .into_iter()
+        .filter_map(text_value)
+        .map(str::trim)
+        .filter(|id| !id.is_empty())
+        .collect()
 }
 
 fn text_value(value: &Value) -> Option<&str> {

@@ -4,12 +4,14 @@ use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
-use tempfile::{Builder, TempDir};
 use thiserror::Error;
 use tidas_conversion::{
     ConversionDirection, ConversionError, ConversionReportV1, ConversionRequest, convert_directory,
 };
-use tidas_runtime::{CancellationToken, MemoryBudget, RuntimeError};
+use tidas_runtime::{
+    CancellationToken, MemoryBudget, PathOverlapError, RuntimeError, StagedDirectory,
+    StagedDirectoryError,
+};
 use tidas_validation::{
     ValidationError, ValidationRequest, validate_ilcd_package, validate_tidas_package,
 };
@@ -94,7 +96,7 @@ pub fn run_import(
         return Err(ImportExecutionError::ZeroQueueCapacity);
     }
     reject_nested_output(&request.source, &request.output_dir)?;
-    let staging = StagedDirectory::new(&request.output_dir)?;
+    let staging = staged_import_dir(&request.output_dir)?;
     let issue_writer = BufWriter::new(File::create(staging.path().join("issues.jsonl"))?);
     let core = parse_external_source(
         &ImportCoreRequest {
@@ -185,7 +187,7 @@ pub fn run_import(
         fs::remove_dir_all(tidas_dir)?;
     }
     request.cancellation.check()?;
-    staging.commit()?;
+    staging.commit().map_err(map_staged_error)?;
     Ok(report)
 }
 
@@ -266,54 +268,38 @@ fn write_report(root: &Path, report: &ImportExecutionReportV1) -> Result<(), Imp
 }
 
 fn reject_nested_output(source: &Path, output: &Path) -> Result<(), ImportExecutionError> {
-    if source.is_dir() && output.starts_with(source) {
-        return Err(ImportExecutionError::OutputNestedInSource(
-            output.to_path_buf(),
-        ));
-    }
-    Ok(())
+    tidas_runtime::reject_overlapping_output(source, output).map_err(|error| match error {
+        PathOverlapError::InvalidOutput(path) | PathOverlapError::OverlappingOutput(path) => {
+            ImportExecutionError::OutputNestedInSource(path)
+        }
+        PathOverlapError::Io(source) => ImportExecutionError::Io(source),
+    })
 }
 
-struct StagedDirectory {
-    target: PathBuf,
-    staging: TempDir,
+fn staged_import_dir(target: &Path) -> Result<StagedDirectory, ImportExecutionError> {
+    StagedDirectory::new(
+        target,
+        ".tidas-import-execution-",
+        ".tidas-import-execution-backup-",
+    )
+    .map_err(map_staged_error)
 }
 
-impl StagedDirectory {
-    fn new(target: &Path) -> Result<Self, ImportExecutionError> {
-        let parent = target.parent().unwrap_or_else(|| Path::new("."));
-        fs::create_dir_all(parent)?;
-        Ok(Self {
-            target: target.to_path_buf(),
-            staging: Builder::new()
-                .prefix(".tidas-import-execution-")
-                .tempdir_in(parent)?,
-        })
-    }
-
-    fn path(&self) -> &Path {
-        self.staging.path()
-    }
-
-    fn commit(self) -> Result<(), ImportExecutionError> {
-        let parent = self.target.parent().unwrap_or_else(|| Path::new("."));
-        if !self.target.exists() {
-            fs::rename(self.staging.path(), self.target)?;
-            return Ok(());
+fn map_staged_error(error: StagedDirectoryError) -> ImportExecutionError {
+    match error {
+        StagedDirectoryError::OutputNotDirectory(path) => {
+            ImportExecutionError::Io(std::io::Error::new(
+                std::io::ErrorKind::AlreadyExists,
+                format!(
+                    "output path exists and is not a directory: {}",
+                    path.display()
+                ),
+            ))
         }
-        let backup = Builder::new()
-            .prefix(".tidas-import-execution-backup-")
-            .tempdir_in(parent)?;
-        let previous = backup.path().join("previous");
-        fs::rename(&self.target, &previous)?;
-        if let Err(source) = fs::rename(self.staging.path(), &self.target) {
-            let restore = fs::rename(&previous, &self.target);
-            return match restore {
-                Ok(()) => Err(ImportExecutionError::Io(source)),
-                Err(restore) => Err(ImportExecutionError::CommitRollback { source, restore }),
-            };
+        StagedDirectoryError::CommitRollback { source, restore } => {
+            ImportExecutionError::CommitRollback { source, restore }
         }
-        Ok(())
+        StagedDirectoryError::Io(source) => ImportExecutionError::Io(source),
     }
 }
 
@@ -399,5 +385,59 @@ mod tests {
         let schema: serde_json::Value =
             serde_json::from_str(IMPORT_EXECUTION_REPORT_JSON_SCHEMA_V1).unwrap();
         assert!(validator_for(&schema).unwrap().is_valid(&report_value));
+    }
+
+    #[test]
+    fn import_rejects_output_ancestor_or_nested_overlap_without_deleting_source() {
+        let directory = tempdir().unwrap();
+        let work = directory.path().join("work");
+        let source_dir = work.join("in");
+        fs::create_dir_all(&source_dir).unwrap();
+        let source_file = source_dir.join("source.csv");
+        fs::write(
+            &source_file,
+            b"{SimaPro 9.5}\n\nProcess\n\nProcess name\nSteel\n\nProducts\nSteel | production route | GLO;kg;1\n\nEnd\n",
+        )
+        .unwrap();
+
+        let make_request = |source: PathBuf, output_dir: PathBuf| ImportRequest {
+            source,
+            requested_format: None,
+            output_dir,
+            target: ImportTarget::Tidas,
+            write_mapping: false,
+            write_process_bundles: false,
+            cancellation: CancellationToken::default(),
+            memory_budget: MemoryBudget::new(32 * 1024 * 1024),
+            queue_capacity: 2,
+            max_entry_bytes: 1024 * 1024,
+            max_issue_bytes: 64 * 1024,
+        };
+
+        // Output ancestor of source directory
+        assert!(matches!(
+            run_import(&make_request(source_dir.clone(), work.clone())),
+            Err(ImportExecutionError::OutputNestedInSource(_))
+        ));
+        // Output ancestor of source file
+        assert!(matches!(
+            run_import(&make_request(source_file.clone(), work.clone())),
+            Err(ImportExecutionError::OutputNestedInSource(_))
+        ));
+        // Relative .. path pointing at source parent
+        assert!(matches!(
+            run_import(&make_request(source_dir.clone(), source_dir.join(".."))),
+            Err(ImportExecutionError::OutputNestedInSource(_))
+        ));
+        // Nested non-existent child inside source directory (must not create intermediate dirs)
+        assert!(matches!(
+            run_import(&make_request(
+                source_dir.clone(),
+                source_dir.join("a/b/out")
+            )),
+            Err(ImportExecutionError::OutputNestedInSource(_))
+        ));
+        assert!(!source_dir.join("a").exists());
+        assert!(source_file.is_file());
     }
 }

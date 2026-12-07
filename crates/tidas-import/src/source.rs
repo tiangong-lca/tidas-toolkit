@@ -4,9 +4,11 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
-use tidas_runtime::{CancellationToken, MemoryBudget, RuntimeError};
+use tidas_runtime::{CancellationToken, MemoryBudget, MemoryReservation, RuntimeError};
 use walkdir::WalkDir;
 use zip::ZipArchive;
+
+const READ_CHUNK_BYTES: usize = 16 * 1024;
 
 #[derive(Clone)]
 pub struct SourceReadRequest<'a> {
@@ -117,12 +119,20 @@ where
 {
     let size = path.metadata().map_err(SourceReadError::from)?.len();
     ensure_size(&relative_path, size, request.max_entry_bytes).map_err(E::from)?;
-    let reservation = request
+    let mut reservation = request
         .memory_budget
         .reserve(size)
         .map_err(SourceReadError::from)?;
     let file = File::open(path).map_err(SourceReadError::from)?;
-    let bytes = read_bounded(file, size, request.max_entry_bytes).map_err(E::from)?;
+    let bytes = read_bounded(
+        file,
+        &relative_path,
+        size,
+        request.max_entry_bytes,
+        &mut reservation,
+        request.cancellation,
+    )
+    .map_err(E::from)?;
     visitor(SourceEntry {
         label: path.to_string_lossy().into_owned(),
         stable_key: stable_path_key(&relative_path),
@@ -174,11 +184,19 @@ where
         }
         let size = entry.size();
         ensure_size(&relative_path, size, request.max_entry_bytes).map_err(E::from)?;
-        let reservation = request
+        let mut reservation = request
             .memory_budget
             .reserve(size)
             .map_err(SourceReadError::from)?;
-        let bytes = read_bounded(&mut entry, size, request.max_entry_bytes).map_err(E::from)?;
+        let bytes = read_bounded(
+            &mut entry,
+            &relative_path,
+            size,
+            request.max_entry_bytes,
+            &mut reservation,
+            request.cancellation,
+        )
+        .map_err(E::from)?;
         visitor(SourceEntry {
             label: format!("{}:{}", request.source.display(), relative_path.display()),
             stable_key: stable_path_key(&relative_path),
@@ -198,22 +216,38 @@ where
 
 fn read_bounded(
     mut reader: impl Read,
+    path: &Path,
     declared_size: u64,
     limit: u64,
+    reservation: &mut MemoryReservation,
+    cancellation: &CancellationToken,
 ) -> Result<Vec<u8>, SourceReadError> {
-    let capacity = usize::try_from(declared_size).map_err(|_| SourceReadError::SizeOverflow)?;
-    let mut bytes = Vec::with_capacity(capacity);
-    reader
-        .by_ref()
-        .take(limit.saturating_add(1))
-        .read_to_end(&mut bytes)?;
-    let actual = u64::try_from(bytes.len()).map_err(|_| SourceReadError::SizeOverflow)?;
-    if actual > limit {
-        return Err(SourceReadError::EntryTooLarge {
-            path: PathBuf::from("<stream>"),
-            actual,
-            limit,
-        });
+    let initial_capacity = usize::try_from(declared_size.min(READ_CHUNK_BYTES as u64))
+        .map_err(|_| SourceReadError::SizeOverflow)?;
+    let mut bytes = Vec::with_capacity(initial_capacity);
+    let mut reserved = declared_size;
+    let mut bounded = reader.by_ref().take(limit.saturating_add(1));
+    let mut chunk = [0_u8; READ_CHUNK_BYTES];
+    loop {
+        cancellation.check()?;
+        let read = bounded.read(&mut chunk)?;
+        if read == 0 {
+            break;
+        }
+        let actual = u64::try_from(bytes.len().saturating_add(read))
+            .map_err(|_| SourceReadError::SizeOverflow)?;
+        if actual > limit {
+            return Err(SourceReadError::EntryTooLarge {
+                path: path.to_path_buf(),
+                actual,
+                limit,
+            });
+        }
+        if actual > reserved {
+            reservation.reserve_additional(actual - reserved)?;
+            reserved = actual;
+        }
+        bytes.extend_from_slice(&chunk[..read]);
     }
     Ok(bytes)
 }
@@ -518,5 +552,83 @@ mod tests {
             visit_source_entries(&request, |_| Ok(())),
             Err(SourceReadError::Runtime(RuntimeError::Cancelled))
         ));
+    }
+
+    #[test]
+    fn spoofed_zip_header_size_still_enforces_memory_budget_and_entry_limit() {
+        let directory = tempdir().unwrap();
+        let archive_path = directory.path().join("spoofed.zip");
+        let payload = vec![b'a'; 8192];
+        {
+            let mut archive = zip::ZipWriter::new(File::create(&archive_path).unwrap());
+            let options =
+                SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+            archive.start_file("record.json", options).unwrap();
+            archive.write_all(&payload).unwrap();
+            archive.finish().unwrap();
+        }
+        let mut bytes = std::fs::read(&archive_path).unwrap();
+        let claimed = 1_u32.to_le_bytes();
+        let mut patched = 0;
+        for offset in 0..bytes.len().saturating_sub(30) {
+            if &bytes[offset..offset + 4] == b"PK\x03\x04" {
+                bytes[offset + 22..offset + 26].copy_from_slice(&claimed);
+                patched += 1;
+            }
+            if offset + 46 <= bytes.len() && &bytes[offset..offset + 4] == b"PK\x01\x02" {
+                bytes[offset + 24..offset + 28].copy_from_slice(&claimed);
+                patched += 1;
+            }
+        }
+        assert_eq!(patched, 2);
+        std::fs::write(&archive_path, bytes).unwrap();
+
+        let (cancellation, tight_budget) = controls(256);
+        let budget_request = SourceReadRequest {
+            source: &archive_path,
+            allowed_extensions: &["json"],
+            max_entry_bytes: 65_536,
+            cancellation: &cancellation,
+            memory_budget: &tight_budget,
+        };
+        assert!(visit_source_entries(&budget_request, |_| Ok::<(), SourceReadError>(())).is_err());
+        assert_eq!(tight_budget.used(), 0);
+
+        // Directly verify read_bounded enforces actual bytes against both memory_budget
+        // and max_entry_bytes when declared_size understates the stream length.
+        let mut reservation = tight_budget.reserve(1).unwrap();
+        let error = read_bounded(
+            std::io::Cursor::new(payload.as_slice()),
+            Path::new("record.json"),
+            1,
+            65_536,
+            &mut reservation,
+            &cancellation,
+        )
+        .unwrap_err();
+        drop(reservation);
+        assert!(matches!(
+            error,
+            SourceReadError::Runtime(RuntimeError::BudgetExceeded { .. })
+        ));
+        assert_eq!(tight_budget.used(), 0);
+
+        let (cancellation, ample_budget) = controls(65_536);
+        let mut reservation = ample_budget.reserve(1).unwrap();
+        let error = read_bounded(
+            std::io::Cursor::new(payload.as_slice()),
+            Path::new("record.json"),
+            1,
+            256,
+            &mut reservation,
+            &cancellation,
+        )
+        .unwrap_err();
+        drop(reservation);
+        assert!(matches!(
+            error,
+            SourceReadError::EntryTooLarge { path, .. } if path == Path::new("record.json")
+        ));
+        assert_eq!(ample_budget.used(), 0);
     }
 }

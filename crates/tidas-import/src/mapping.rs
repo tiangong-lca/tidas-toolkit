@@ -72,10 +72,7 @@ pub fn write_mapping_csv_gz(
     request: &MappingCsvRequest<'_>,
 ) -> Result<MappingCsvReportV1, MappingCsvError> {
     request.cancellation.check()?;
-    let parent = request
-        .output_path
-        .parent()
-        .unwrap_or_else(|| Path::new("."));
+    let parent = tidas_runtime::parent_dir_or_current(request.output_path);
     fs::create_dir_all(parent)?;
     let staging = Builder::new()
         .prefix(".tidas-mapping-")
@@ -460,7 +457,7 @@ fn replace_file(source: &Path, target: &Path) -> Result<(), MappingCsvError> {
         fs::rename(source, target)?;
         return Ok(());
     }
-    let parent = target.parent().unwrap_or_else(|| Path::new("."));
+    let parent = tidas_runtime::parent_dir_or_current(target);
     let backup = Builder::new()
         .prefix(".tidas-mapping-backup-")
         .tempdir_in(parent)?;
@@ -470,10 +467,13 @@ fn replace_file(source: &Path, target: &Path) -> Result<(), MappingCsvError> {
         let restore = fs::rename(&previous, target);
         return match restore {
             Ok(()) => Err(MappingCsvError::Io(source_error)),
-            Err(restore_error) => Err(MappingCsvError::CommitRollback {
-                source: source_error,
-                restore: restore_error,
-            }),
+            Err(restore_error) => {
+                let _preserved_backup = backup.keep();
+                Err(MappingCsvError::CommitRollback {
+                    source: source_error,
+                    restore: restore_error,
+                })
+            }
         };
     }
     Ok(())

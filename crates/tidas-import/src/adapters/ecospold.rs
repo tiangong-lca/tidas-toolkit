@@ -1400,4 +1400,72 @@ mod tests {
         assert_eq!(leaf_cat(6), "Land occupation");
         assert_eq!(leaf_cat(7), "Other elementary flows");
     }
+
+    #[test]
+    fn ecospold2_preserves_xml_entities_and_character_references() {
+        let xml = r#"<ecoSpold xmlns="http://www.EcoInvent.org/EcoSpold02">
+          <childActivityDataset>
+            <activityDescription>
+              <activity id="33333333-3333-4333-8333-333333333333">
+                <activityName>Oil &amp; gas R&#38;D extraction</activityName>
+              </activity>
+              <geography><shortname>GLO</shortname></geography>
+            </activityDescription>
+            <flowData>
+              <intermediateExchange id="1" intermediateExchangeId="44444444-4444-4444-8444-444444444444" amount="1" unitId="kg">
+                <name>Oil &amp; gas product</name>
+                <unitName>kg</unitName>
+                <outputGroup>0</outputGroup>
+              </intermediateExchange>
+              <elementaryExchange id="2" elementaryExchangeId="55555555-5555-4555-8555-555555555555" amount="0.01" unitId="kg">
+                <name>Particulates, &lt; 2.5 um</name>
+                <unitName>kg</unitName>
+                <compartment><compartment>air</compartment><subcompartment>unspecified</subcompartment></compartment>
+                <outputGroup>4</outputGroup>
+              </elementaryExchange>
+            </flowData>
+          </childActivityDataset>
+        </ecoSpold>"#;
+        let directory = tempdir().unwrap();
+        let source = directory.path().join("entities.spold");
+        std::fs::write(&source, xml).unwrap();
+        let cancellation = CancellationToken::default();
+        let memory_budget = MemoryBudget::new(16 * 1024 * 1024);
+        let mut store = CanonicalStore::create(Some(directory.path())).unwrap();
+        let mut issues = IssueSpool::new(Vec::new(), 64 * 1024);
+        read_ecospold(
+            &AdapterContext {
+                source: &source,
+                cancellation: &cancellation,
+                memory_budget: &memory_budget,
+                max_entry_bytes: 1024 * 1024,
+            },
+            &mut store,
+            &mut issues,
+            EcoSpoldVersion::Two,
+        )
+        .unwrap();
+        let process = store
+            .iter_type("processes")
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap();
+        assert_eq!(process.name.as_deref(), Some("Oil & gas R&D extraction"));
+        let flow_names: Vec<String> = store
+            .iter_type("flows")
+            .unwrap()
+            .map(|flow| flow.unwrap().name.unwrap())
+            .collect();
+        assert!(
+            flow_names.iter().any(|name| name == "Oil & gas product"),
+            "unexpected flow names: {flow_names:?}"
+        );
+        assert!(
+            flow_names
+                .iter()
+                .any(|name| name == "Particulates, < 2.5 um"),
+            "unexpected flow names: {flow_names:?}"
+        );
+    }
 }

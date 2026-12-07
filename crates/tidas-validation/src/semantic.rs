@@ -101,8 +101,8 @@ impl SemanticCatalog {
                 instance,
                 file_path,
                 &[
-                    "lifecycleModelDataSet",
-                    "lifecycleModelInformation",
+                    "lifeCycleModelDataSet",
+                    "lifeCycleModelInformation",
                     "dataSetInformation",
                     "classificationInformation",
                     "common:classification",
@@ -911,5 +911,78 @@ mod tests {
             .unwrap();
         assert_eq!(issues.len(), 1);
         assert_eq!(issues[0].issue_code, "variable_parameter_reference_missing");
+    }
+
+    #[test]
+    fn lifecycle_model_classification_hierarchy_is_validated_under_canonical_case() {
+        let catalog = SemanticCatalog::load().unwrap();
+        let invalid = serde_json::json!({
+            "lifeCycleModelDataSet": {
+                "lifeCycleModelInformation": {
+                    "dataSetInformation": {
+                        "classificationInformation": {
+                            "common:classification": {
+                                "common:class": [
+                                    {"@level": "0", "@classId": "C", "#text": "Manufacturing"},
+                                    {"@level": "2", "@classId": "01", "#text": "Wrong level and parent"}
+                                ]
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        let mut issues = Vec::new();
+        catalog
+            .validate(
+                &invalid,
+                TidasCategory::Lifecyclemodels,
+                "model.json",
+                &mut |issue| {
+                    issues.push(issue);
+                    Ok(())
+                },
+            )
+            .unwrap();
+        assert_eq!(issues.len(), 2, "issues: {issues:?}");
+        assert!(
+            issues
+                .iter()
+                .all(|issue| issue.issue_code == "classification_hierarchy_error")
+        );
+
+        let valid = serde_json::json!({
+            "lifeCycleModelDataSet": {
+                "lifeCycleModelInformation": {
+                    "dataSetInformation": {
+                        "classificationInformation": {
+                            "common:classification": {
+                                "common:class": [
+                                    {"@level": "0", "@classId": "C", "#text": "Manufacturing"},
+                                    {"@level": "1", "@classId": "24", "#text": "Manufacture of basic metals"},
+                                    {"@level": "2", "@classId": "241", "#text": "Manufacture of basic iron and steel"}
+                                ]
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        let mut valid_issues = Vec::new();
+        catalog
+            .validate(
+                &valid,
+                TidasCategory::Lifecyclemodels,
+                "model.json",
+                &mut |issue| {
+                    valid_issues.push(issue);
+                    Ok(())
+                },
+            )
+            .unwrap();
+        assert!(
+            valid_issues.is_empty(),
+            "unexpected issues: {valid_issues:?}"
+        );
     }
 }

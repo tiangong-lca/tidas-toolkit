@@ -9,13 +9,16 @@ use tidas_runtime::MemoryReservation;
 use uuid::Uuid;
 use zip::ZipArchive;
 
-use super::xml_node::XmlNode;
+use super::xml_node::{XmlNode, resolve_general_ref};
 use super::{AdapterContext, AdapterError, SourceAdapter};
 use crate::detect::SourceFormat;
 use crate::model::CanonicalEntity;
 use crate::report::{ImportIssue, IssueSeverity, IssueSink};
 use crate::source::{SourceReadRequest, visit_source_entries};
 use crate::store::CanonicalStore;
+
+const MAX_XLSX_COLUMNS: usize = 16_384;
+const READ_CHUNK_BYTES: usize = 16 * 1024;
 
 pub struct OpenLcaProcessXlsxAdapter;
 type FlowExchange = (CanonicalEntity, Map<String, Value>);
@@ -253,8 +256,19 @@ fn visit_sheet_rows(
     context.cancellation.check()?;
     let mut file = archive.by_name(path)?;
     validate_zip_entry(&file, context)?;
-    let _reservation = context.memory_budget.reserve(file.size())?;
-    let mut reader = Reader::from_reader(std::io::BufReader::new(&mut file));
+    let declared_size = file.size();
+    let mut reservation = context.memory_budget.reserve(declared_size)?;
+    let mut runtime_error = None;
+    let bounded = BoundedZipReader {
+        inner: &mut file,
+        limit: context.max_entry_bytes,
+        read_bytes: 0,
+        reserved_bytes: declared_size,
+        reservation: &mut reservation,
+        cancellation: context.cancellation,
+        runtime_error: &mut runtime_error,
+    };
+    let mut reader = Reader::from_reader(std::io::BufReader::new(bounded));
     reader.config_mut().check_end_names = true;
     let mut buffer = Vec::new();
     let mut row = None;
@@ -264,7 +278,17 @@ fn visit_sheet_rows(
     let mut in_value = false;
     loop {
         context.cancellation.check()?;
-        match reader.read_event_into(&mut buffer)? {
+        let event = match reader.read_event_into(&mut buffer) {
+            Ok(event) => event,
+            Err(error) => {
+                drop(reader);
+                if let Some(runtime_error) = runtime_error.take() {
+                    return Err(AdapterError::Runtime(runtime_error));
+                }
+                return Err(error.into());
+            }
+        };
+        match event {
             Event::Start(element) => {
                 let name = local_name(element.name().as_ref());
                 match name.as_str() {
@@ -283,7 +307,7 @@ fn visit_sheet_rows(
                                 )?
                                 .into_owned();
                             if key == "r" {
-                                cell_column = column_index(&value);
+                                cell_column = column_index(&value)?;
                             } else if key == "t" {
                                 cell_type = value;
                             }
@@ -295,6 +319,12 @@ fn visit_sheet_rows(
             }
             Event::Text(text) if in_value => {
                 cell_value.push_str(&text.xml_content(XmlVersion::Implicit1_0)?);
+            }
+            Event::CData(text) if in_value => {
+                cell_value.push_str(&text.decode()?);
+            }
+            Event::GeneralRef(reference) if in_value => {
+                cell_value.push_str(&resolve_general_ref(&reference).map_err(xml_node_io)?);
             }
             Event::End(element) => match local_name(element.name().as_ref()).as_str() {
                 "v" | "t" => in_value = false,
@@ -461,6 +491,55 @@ struct BudgetedEntry {
     reservation: MemoryReservation,
 }
 
+struct BoundedZipReader<'a, R> {
+    inner: R,
+    limit: u64,
+    read_bytes: u64,
+    reserved_bytes: u64,
+    reservation: &'a mut MemoryReservation,
+    cancellation: &'a tidas_runtime::CancellationToken,
+    runtime_error: &'a mut Option<tidas_runtime::RuntimeError>,
+}
+
+impl<R: Read> Read for BoundedZipReader<'_, R> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        if let Err(error) = self.cancellation.check() {
+            *self.runtime_error = Some(error);
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::Interrupted,
+                "operation cancelled",
+            ));
+        }
+        let remaining = self.limit.saturating_sub(self.read_bytes);
+        let max_read = usize::try_from(remaining.saturating_add(1))
+            .unwrap_or(buf.len())
+            .min(buf.len());
+        let count = self.inner.read(&mut buf[..max_read])?;
+        let read_u64 = u64::try_from(count).map_err(|_| {
+            std::io::Error::new(std::io::ErrorKind::InvalidData, "XLSX entry size overflow")
+        })?;
+        self.read_bytes = self.read_bytes.saturating_add(read_u64);
+        if self.read_bytes > self.limit {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "XLSX entry exceeds configured size limit",
+            ));
+        }
+        if self.read_bytes > self.reserved_bytes {
+            let delta = self.read_bytes - self.reserved_bytes;
+            if let Err(error) = self.reservation.reserve_additional(delta) {
+                *self.runtime_error = Some(error);
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::OutOfMemory,
+                    "memory budget exceeded",
+                ));
+            }
+            self.reserved_bytes = self.read_bytes;
+        }
+        Ok(count)
+    }
+}
+
 fn read_entry(
     archive: &mut ZipArchive<Cursor<&[u8]>>,
     name: &str,
@@ -468,22 +547,64 @@ fn read_entry(
     multiplier: u64,
 ) -> Result<BudgetedEntry, AdapterError> {
     context.cancellation.check()?;
-    let mut file = archive.by_name(name)?;
+    let file = archive.by_name(name)?;
     validate_zip_entry(&file, context)?;
-    let accounted =
-        file.size()
-            .checked_mul(multiplier)
-            .ok_or(tidas_runtime::RuntimeError::BudgetExceeded {
-                requested: file.size(),
-                used: context.memory_budget.used(),
-                limit: context.memory_budget.limit(),
-            })?;
-    let reservation = context.memory_budget.reserve(accounted)?;
-    let mut bytes = Vec::with_capacity(usize::try_from(file.size()).map_err(|_| {
-        std::io::Error::new(std::io::ErrorKind::InvalidData, "XLSX entry is too large")
-    })?);
-    file.read_to_end(&mut bytes)?;
+    let declared_size = file.size();
+    read_bounded_entry(file, declared_size, context, multiplier)
+}
+
+fn read_bounded_entry(
+    mut reader: impl Read,
+    declared_size: u64,
+    context: &AdapterContext<'_>,
+    multiplier: u64,
+) -> Result<BudgetedEntry, AdapterError> {
+    let declared_accounted = accounted_bytes(declared_size, multiplier, context)?;
+    let mut reservation = context.memory_budget.reserve(declared_accounted)?;
+    let mut reserved = declared_accounted;
+    let initial_capacity =
+        usize::try_from(declared_size.min(READ_CHUNK_BYTES as u64)).unwrap_or(READ_CHUNK_BYTES);
+    let mut bytes = Vec::with_capacity(initial_capacity);
+    let mut bounded = reader
+        .by_ref()
+        .take(context.max_entry_bytes.saturating_add(1));
+    let mut chunk = [0_u8; READ_CHUNK_BYTES];
+    loop {
+        context.cancellation.check()?;
+        let read = bounded.read(&mut chunk)?;
+        if read == 0 {
+            break;
+        }
+        let actual = u64::try_from(bytes.len().saturating_add(read))
+            .map_err(|_| tidas_runtime::RuntimeError::SizeOverflow)?;
+        if actual > context.max_entry_bytes {
+            return Err(AdapterError::Io(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "XLSX entry exceeds configured size limit",
+            )));
+        }
+        let needed = accounted_bytes(actual, multiplier, context)?;
+        if needed > reserved {
+            reservation.reserve_additional(needed - reserved)?;
+            reserved = needed;
+        }
+        bytes.extend_from_slice(&chunk[..read]);
+    }
     Ok(BudgetedEntry { bytes, reservation })
+}
+
+fn accounted_bytes(
+    size: u64,
+    multiplier: u64,
+    context: &AdapterContext<'_>,
+) -> Result<u64, AdapterError> {
+    size.checked_mul(multiplier)
+        .ok_or(tidas_runtime::RuntimeError::BudgetExceeded {
+            requested: size,
+            used: context.memory_budget.used(),
+            limit: context.memory_budget.limit(),
+        })
+        .map_err(AdapterError::from)
 }
 
 fn validate_zip_entry(
@@ -539,16 +660,24 @@ fn resolve_cell(cell_type: &str, value: &str, shared: &[String]) -> Option<Strin
     Some(value.to_owned())
 }
 
-fn column_index(reference: &str) -> usize {
-    reference
-        .chars()
-        .take_while(char::is_ascii_alphabetic)
-        .fold(0_usize, |value, character| {
-            value
-                .saturating_mul(26)
-                .saturating_add((character.to_ascii_uppercase() as usize).saturating_sub(64))
-        })
-        .saturating_sub(1)
+fn column_index(reference: &str) -> Result<usize, AdapterError> {
+    let mut column = 0_usize;
+    for character in reference.bytes().take_while(u8::is_ascii_alphabetic) {
+        let digit = usize::from(character.to_ascii_uppercase() - b'A' + 1);
+        column = column
+            .checked_mul(26)
+            .and_then(|value| value.checked_add(digit))
+            .filter(|&value| value <= MAX_XLSX_COLUMNS)
+            .ok_or_else(|| {
+                AdapterError::Io(std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    format!(
+                        "XLSX cell reference '{reference}' exceeds maximum column limit ({MAX_XLSX_COLUMNS})"
+                    ),
+                ))
+            })?;
+    }
+    Ok(column.saturating_sub(1))
 }
 
 fn local_name(bytes: &[u8]) -> String {
@@ -773,5 +902,350 @@ mod tests {
             index = (index - 1) / 26;
         }
         output
+    }
+
+    fn spoof_zip_entry_size(bytes: &mut [u8], entry_name: &[u8], claimed_size: u32) {
+        let claimed = claimed_size.to_le_bytes();
+        let mut local_patched = 0;
+        let mut central_patched = 0;
+        for offset in 0..bytes.len().saturating_sub(30) {
+            if &bytes[offset..offset + 4] == b"PK\x03\x04" {
+                let name_len =
+                    usize::from(u16::from_le_bytes([bytes[offset + 26], bytes[offset + 27]]));
+                let start = offset + 30;
+                if start + name_len <= bytes.len() && &bytes[start..start + name_len] == entry_name
+                {
+                    bytes[offset + 22..offset + 26].copy_from_slice(&claimed);
+                    local_patched += 1;
+                }
+            }
+            if offset + 46 <= bytes.len() && &bytes[offset..offset + 4] == b"PK\x01\x02" {
+                let name_len =
+                    usize::from(u16::from_le_bytes([bytes[offset + 28], bytes[offset + 29]]));
+                let start = offset + 46;
+                if start + name_len <= bytes.len() && &bytes[start..start + name_len] == entry_name
+                {
+                    bytes[offset + 24..offset + 28].copy_from_slice(&claimed);
+                    central_patched += 1;
+                }
+            }
+        }
+        assert_eq!(local_patched, 1, "expected one local header match");
+        assert_eq!(central_patched, 1, "expected one central header match");
+    }
+
+    #[test]
+    fn xlsx_preserves_xml_entities_char_refs_and_cdata_in_shared_and_inline_cells() {
+        let directory = tempdir().unwrap();
+        let source = directory.path().join("entities.xlsx");
+        let mut archive = zip::ZipWriter::new(File::create(&source).unwrap());
+        let options = SimpleFileOptions::default();
+        write_entry(
+            &mut archive,
+            options,
+            "xl/workbook.xml",
+            r#"<workbook xmlns:r="relationships"><sheets><sheet name="General information" r:id="rId1"/><sheet name="Flows" r:id="rId2"/></sheets></workbook>"#,
+        );
+        write_entry(
+            &mut archive,
+            options,
+            "xl/_rels/workbook.xml.rels",
+            r#"<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Target="worksheets/sheet2.xml"/></Relationships>"#,
+        );
+        write_entry(
+            &mut archive,
+            options,
+            "xl/sharedStrings.xml",
+            "<sst><si><t>Oil &amp; gas R&#38;D</t></si><si><t>Particulates, &lt; 2.5 um</t></si></sst>",
+        );
+        write_entry(
+            &mut archive,
+            options,
+            "xl/worksheets/sheet1.xml",
+            concat!(
+                "<worksheet><sheetData>",
+                r#"<row><c r="A1" t="inlineStr"><is><t>General information</t></is></c></row>"#,
+                r#"<row><c r="A2" t="inlineStr"><is><t>name</t></is></c><c r="B2" t="s"><v>0</v></c></row>"#,
+                r#"<row><c r="A3" t="inlineStr"><is><t>description</t></is></c><c r="B3" t="inlineStr"><is><t><![CDATA[Filter < 2.5 & >= 1.0]]></t></is></c></row>"#,
+                "</sheetData></worksheet>",
+            ),
+        );
+        write_entry(
+            &mut archive,
+            options,
+            "xl/worksheets/sheet2.xml",
+            concat!(
+                "<worksheet><sheetData>",
+                r#"<row><c r="A1" t="inlineStr"><is><t>name</t></is></c><c r="B1" t="inlineStr"><is><t>category</t></is></c><c r="C1" t="inlineStr"><is><t>type</t></is></c></row>"#,
+                r#"<row><c r="A2" t="s"><v>1</v></c><c r="B2" t="inlineStr"><is><t>Emissions/air</t></is></c><c r="C2" t="inlineStr"><is><t>Elementary flow</t></is></c></row>"#,
+                r#"<row><c r="A3" t="inlineStr"><is><t>Dust, &lt; 10 um &amp; &#38;</t></is></c><c r="B3" t="inlineStr"><is><t>Emissions/air</t></is></c><c r="C3" t="inlineStr"><is><t>Elementary flow</t></is></c></row>"#,
+                "</sheetData></worksheet>",
+            ),
+        );
+        archive.finish().unwrap();
+
+        let cancellation = CancellationToken::default();
+        let memory_budget = MemoryBudget::new(16 * 1024 * 1024);
+        let mut store = CanonicalStore::create(Some(directory.path())).unwrap();
+        let mut issues = IssueSpool::new(Vec::new(), 64 * 1024);
+        OpenLcaProcessXlsxAdapter
+            .read(
+                &AdapterContext {
+                    source: &source,
+                    cancellation: &cancellation,
+                    memory_budget: &memory_budget,
+                    max_entry_bytes: 1024 * 1024,
+                },
+                &mut store,
+                &mut issues,
+            )
+            .unwrap();
+        let process = store
+            .iter_type("processes")
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap();
+        assert_eq!(process.name.as_deref(), Some("Oil & gas R&D"));
+        assert_eq!(process.raw["description"], "Filter < 2.5 & >= 1.0");
+        let flow_names: Vec<String> = store
+            .iter_type("flows")
+            .unwrap()
+            .map(|flow| flow.unwrap().name.unwrap())
+            .collect();
+        assert!(
+            flow_names
+                .iter()
+                .any(|name| name == "Particulates, < 2.5 um")
+        );
+        assert!(flow_names.iter().any(|name| name == "Dust, < 10 um & &"));
+    }
+
+    #[test]
+    fn xlsx_rejects_out_of_range_column_indices_without_allocating() {
+        assert_eq!(column_index("A1").unwrap(), 0);
+        assert_eq!(column_index("XFD1").unwrap(), MAX_XLSX_COLUMNS - 1);
+        assert!(column_index("XFE1").is_err());
+        assert!(column_index("ZZZZZZ1").is_err());
+
+        let directory = tempdir().unwrap();
+        let source = directory.path().join("wide.xlsx");
+        let mut archive = zip::ZipWriter::new(File::create(&source).unwrap());
+        let options = SimpleFileOptions::default();
+        write_entry(
+            &mut archive,
+            options,
+            "xl/workbook.xml",
+            r#"<workbook xmlns:r="relationships"><sheets><sheet name="General information" r:id="rId1"/></sheets></workbook>"#,
+        );
+        write_entry(
+            &mut archive,
+            options,
+            "xl/_rels/workbook.xml.rels",
+            r#"<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>"#,
+        );
+        write_entry(
+            &mut archive,
+            options,
+            "xl/worksheets/sheet1.xml",
+            r#"<worksheet><sheetData><row><c r="ZZZZZZ1" t="inlineStr"><is><t>boom</t></is></c></row></sheetData></worksheet>"#,
+        );
+        archive.finish().unwrap();
+
+        let cancellation = CancellationToken::default();
+        let memory_budget = MemoryBudget::new(16 * 1024 * 1024);
+        let mut store = CanonicalStore::create(Some(directory.path())).unwrap();
+        let mut issues = IssueSpool::new(Vec::new(), 64 * 1024);
+        let error = OpenLcaProcessXlsxAdapter
+            .read(
+                &AdapterContext {
+                    source: &source,
+                    cancellation: &cancellation,
+                    memory_budget: &memory_budget,
+                    max_entry_bytes: 1024 * 1024,
+                },
+                &mut store,
+                &mut issues,
+            )
+            .unwrap_err();
+        assert!(error.to_string().contains("maximum column limit"));
+    }
+
+    #[test]
+    #[allow(clippy::too_many_lines)]
+    fn xlsx_rejects_spoofed_zip_header_sizes_for_entries_and_sheets() {
+        let directory = tempdir().unwrap();
+        let payload = "A".repeat(4096);
+
+        // Case 1: spoofed xl/sharedStrings.xml exceeding max_entry_bytes / memory_budget
+        let shared_bomb = directory.path().join("shared_bomb.xlsx");
+        {
+            let mut archive = zip::ZipWriter::new(File::create(&shared_bomb).unwrap());
+            let options =
+                SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+            write_entry(
+                &mut archive,
+                options,
+                "xl/workbook.xml",
+                r#"<workbook xmlns:r="relationships"><sheets><sheet name="General information" r:id="rId1"/></sheets></workbook>"#,
+            );
+            write_entry(
+                &mut archive,
+                options,
+                "xl/_rels/workbook.xml.rels",
+                r#"<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>"#,
+            );
+            write_entry(
+                &mut archive,
+                options,
+                "xl/sharedStrings.xml",
+                &format!("<sst><si><t>{payload}</t></si></sst>"),
+            );
+            write_entry(
+                &mut archive,
+                options,
+                "xl/worksheets/sheet1.xml",
+                r#"<worksheet><sheetData><row><c r="A1" t="inlineStr"><is><t>General information</t></is></c></row></sheetData></worksheet>"#,
+            );
+            archive.finish().unwrap();
+        }
+        let mut bytes = std::fs::read(&shared_bomb).unwrap();
+        spoof_zip_entry_size(&mut bytes, b"xl/sharedStrings.xml", 1);
+        std::fs::write(&shared_bomb, bytes).unwrap();
+
+        let cancellation = CancellationToken::default();
+        let memory_budget = MemoryBudget::new(16 * 1024 * 1024);
+        let mut store = CanonicalStore::create(Some(directory.path())).unwrap();
+        let mut issues = IssueSpool::new(Vec::new(), 64 * 1024);
+        assert!(
+            OpenLcaProcessXlsxAdapter
+                .read(
+                    &AdapterContext {
+                        source: &shared_bomb,
+                        cancellation: &cancellation,
+                        memory_budget: &memory_budget,
+                        max_entry_bytes: 2048,
+                    },
+                    &mut store,
+                    &mut issues,
+                )
+                .is_err()
+        );
+        assert_eq!(memory_budget.used(), 0);
+
+        // Directly verify the bounded stream reader enforces both max_entry_bytes and memory_budget
+        // even when a stream yields more bytes than declared_size without an underlying ZIP error.
+        let raw_payload = vec![b'A'; 4096];
+        let size_error = read_bounded_entry(
+            Cursor::new(raw_payload.as_slice()),
+            1,
+            &AdapterContext {
+                source: &shared_bomb,
+                cancellation: &cancellation,
+                memory_budget: &memory_budget,
+                max_entry_bytes: 2048,
+            },
+            6,
+        )
+        .err()
+        .expect("oversized stream must be rejected");
+        assert!(
+            size_error
+                .to_string()
+                .contains("exceeds configured size limit"),
+            "unexpected error: {size_error}"
+        );
+        assert_eq!(memory_budget.used(), 0);
+
+        let tight_budget = MemoryBudget::new(8 * 1024);
+        let budget_error = read_bounded_entry(
+            Cursor::new(raw_payload.as_slice()),
+            1,
+            &AdapterContext {
+                source: &shared_bomb,
+                cancellation: &cancellation,
+                memory_budget: &tight_budget,
+                max_entry_bytes: 64 * 1024,
+            },
+            6,
+        )
+        .err()
+        .expect("under-declared stream exceeding memory budget must be rejected");
+        assert!(
+            matches!(
+                budget_error,
+                AdapterError::Runtime(tidas_runtime::RuntimeError::BudgetExceeded { .. })
+            ),
+            "unexpected error: {budget_error}"
+        );
+        assert_eq!(tight_budget.used(), 0);
+
+        // Verify BoundedZipReader (used by visit_sheet_rows) enforces both limits as well.
+        {
+            let mut reservation = tight_budget.reserve(1).unwrap();
+            let mut runtime_error = None;
+            let mut reader = BoundedZipReader {
+                inner: Cursor::new(raw_payload.as_slice()),
+                limit: 2048,
+                read_bytes: 0,
+                reserved_bytes: 1,
+                reservation: &mut reservation,
+                cancellation: &cancellation,
+                runtime_error: &mut runtime_error,
+            };
+            let mut out = Vec::new();
+            let err = reader.read_to_end(&mut out).unwrap_err();
+            assert!(err.to_string().contains("exceeds configured size limit"));
+            assert!(runtime_error.is_none());
+        }
+        assert_eq!(tight_budget.used(), 0);
+
+        // Case 2: spoofed worksheet entry in an archive is rejected cleanly
+        let sheet_bomb = directory.path().join("sheet_bomb.xlsx");
+        {
+            let mut archive = zip::ZipWriter::new(File::create(&sheet_bomb).unwrap());
+            let options =
+                SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+            write_entry(
+                &mut archive,
+                options,
+                "xl/workbook.xml",
+                r#"<workbook xmlns:r="relationships"><sheets><sheet name="General information" r:id="rId1"/></sheets></workbook>"#,
+            );
+            write_entry(
+                &mut archive,
+                options,
+                "xl/_rels/workbook.xml.rels",
+                r#"<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>"#,
+            );
+            write_entry(
+                &mut archive,
+                options,
+                "xl/worksheets/sheet1.xml",
+                &format!(
+                    r#"<worksheet><sheetData><row><c r="A1" t="inlineStr"><is><t>{payload}</t></is></c></row></sheetData></worksheet>"#
+                ),
+            );
+            archive.finish().unwrap();
+        }
+        let mut bytes = std::fs::read(&sheet_bomb).unwrap();
+        spoof_zip_entry_size(&mut bytes, b"xl/worksheets/sheet1.xml", 1);
+        std::fs::write(&sheet_bomb, bytes).unwrap();
+
+        assert!(
+            OpenLcaProcessXlsxAdapter
+                .read(
+                    &AdapterContext {
+                        source: &sheet_bomb,
+                        cancellation: &cancellation,
+                        memory_budget: &memory_budget,
+                        max_entry_bytes: 2048,
+                    },
+                    &mut store,
+                    &mut issues,
+                )
+                .is_err()
+        );
+        assert_eq!(memory_budget.used(), 0);
     }
 }
