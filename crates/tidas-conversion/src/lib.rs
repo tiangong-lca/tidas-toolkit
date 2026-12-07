@@ -504,18 +504,15 @@ fn hash_tree(root: &Path, request: &ConversionRequest) -> Result<(u64, String), 
 }
 
 fn reject_nested_output(input: &Path, output: &Path) -> Result<(), ConversionError> {
-    let input = input.canonicalize()?;
-    let output_parent = output.parent().unwrap_or_else(|| Path::new("."));
-    fs::create_dir_all(output_parent)?;
-    let output = output_parent.canonicalize()?.join(
-        output
-            .file_name()
-            .ok_or_else(|| ConversionError::InvalidOutput(output.to_path_buf()))?,
-    );
-    if output.starts_with(input) {
-        return Err(ConversionError::OutputInsideInput(output));
-    }
-    Ok(())
+    tidas_runtime::reject_overlapping_output(input, output).map_err(|error| match error {
+        tidas_runtime::PathOverlapError::InvalidOutput(path) => {
+            ConversionError::InvalidOutput(path)
+        }
+        tidas_runtime::PathOverlapError::OverlappingOutput(path) => {
+            ConversionError::OutputInsideInput(path)
+        }
+        tidas_runtime::PathOverlapError::Io(source) => ConversionError::Io(source),
+    })
 }
 
 fn safe_relative<'a>(root: &Path, path: &'a Path) -> Result<&'a Path, ConversionError> {
@@ -544,7 +541,7 @@ fn safe_relative<'a>(root: &Path, path: &'a Path) -> Result<&'a Path, Conversion
 }
 
 fn ensure_parent(path: &Path) -> Result<(), ConversionError> {
-    fs::create_dir_all(path.parent().unwrap_or_else(|| Path::new(".")))?;
+    fs::create_dir_all(tidas_runtime::parent_dir_or_current(path))?;
     Ok(())
 }
 
@@ -1517,6 +1514,21 @@ mod tests {
             Err(ConversionError::OutputInsideInput(_))
         ));
         assert!(!nested.exists());
+
+        // Output equal to or ancestor of input must also be rejected without touching input.
+        assert!(matches!(
+            convert_directory(&request(&input, &input, ConversionDirection::TidasToIlcd)),
+            Err(ConversionError::OutputInsideInput(_))
+        ));
+        assert!(matches!(
+            convert_directory(&request(
+                &input,
+                directory.path(),
+                ConversionDirection::TidasToIlcd
+            )),
+            Err(ConversionError::OutputInsideInput(_))
+        ));
+        assert!(input.join("document.json").is_file());
     }
 
     #[cfg(unix)]

@@ -1255,3 +1255,94 @@ fn result_only_release_profile_is_explicit_and_discoverable() {
         .unwrap();
     assert_eq!(output.status.code(), Some(64));
 }
+
+#[test]
+fn bare_relative_output_paths_and_ancestor_overlap_checks_work_in_convert_and_release() {
+    let directory = tempfile::tempdir().unwrap();
+    let input = directory.path().join("in");
+    fs::create_dir_all(input.join("flows")).unwrap();
+    fs::write(
+        input.join("flows/doc.json"),
+        b"{\"flowDataSet\":{\"@version\":\"1.1\"}}\n",
+    )
+    .unwrap();
+
+    // Bare relative output in convert
+    let convert_bare = tidas()
+        .current_dir(directory.path())
+        .args([
+            "convert", "./in", "--output", "out", "--to", "ilcd", "--format", "json",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        convert_bare.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&convert_bare.stderr)
+    );
+    assert!(directory.path().join("out/data/flows/doc.xml").is_file());
+
+    // Bare relative and uncreated-parent relative output in release convert-ilcd
+    let release_bare = tidas()
+        .current_dir(directory.path())
+        .args([
+            "release",
+            "convert-ilcd",
+            "--input-dir",
+            "./in",
+            "--output-dir",
+            "out-release",
+            "--format",
+            "json",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        release_bare.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&release_bare.stderr)
+    );
+    assert!(
+        directory
+            .path()
+            .join("out-release/data/flows/doc.xml")
+            .is_file()
+    );
+
+    let release_nested = tidas()
+        .current_dir(directory.path())
+        .args([
+            "release",
+            "convert-ilcd",
+            "--input-dir",
+            "./in",
+            "--output-dir",
+            "dist/v1/out",
+            "--format",
+            "json",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        release_nested.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&release_nested.stderr)
+    );
+    assert!(
+        directory
+            .path()
+            .join("dist/v1/out/data/flows/doc.xml")
+            .is_file()
+    );
+
+    // Output pointing to input's parent directory (".") must fail with usage (64) and preserve input.
+    let overlap = tidas()
+        .current_dir(directory.path())
+        .args([
+            "convert", "./in", "--output", ".", "--to", "ilcd", "--format", "json",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(overlap.status.code(), Some(64));
+    assert!(input.join("flows/doc.json").is_file());
+}

@@ -30,8 +30,8 @@ checkPaths:
   - .githooks/pre-push
   - scripts/**
 lastReviewedAt: 2026-12-07
-lastReviewedCommit: 5b64c5d4e9d5783c286c44586af62ca2e9404b0f
-lastReviewedNote: "Toolkit #311: pinned Rust 1.98.1 in root rust-toolchain.toml, added tidas import CLI usage hints, and added #307/#309 synthetic regression tests; crate ownership and domain architecture remain unchanged."
+lastReviewedCommit: f5e9d4f8ce3b43974c3a1892d3ffdd9a868312f8
+lastReviewedNote: "Toolkit #321: consolidated StagedDirectory and bidirectional path-overlap guards into tidas-runtime, fixed XML entity decoding, XLSX/ZIP stream bounds, DB export 42P01-only category skip, ILCD bilingual Flow/multi-output reference handling, LifecycleModel semantic classification casing, and release manifest.json exclusion; domain boundaries remain unchanged."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml

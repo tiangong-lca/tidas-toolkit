@@ -27,7 +27,7 @@ pub fn write_deterministic_zip(
     memory_budget: &MemoryBudget,
 ) -> Result<ArchiveSummary, ExportError> {
     cancellation.check()?;
-    let parent = output_zip.parent().unwrap_or_else(|| Path::new("."));
+    let parent = tidas_runtime::parent_dir_or_current(output_zip);
     fs::create_dir_all(parent)?;
     let temporary = Builder::new()
         .prefix(".tidas-export-archive-")
@@ -117,7 +117,7 @@ fn publish_atomically(staged: &Path, target: &Path) -> Result<(), ExportError> {
     if !target.exists() {
         return fs::rename(staged, target).map_err(ExportError::Io);
     }
-    let parent = target.parent().unwrap_or_else(|| Path::new("."));
+    let parent = tidas_runtime::parent_dir_or_current(target);
     let backup_dir = Builder::new()
         .prefix(".tidas-export-backup-")
         .tempdir_in(parent)?;

@@ -1,5 +1,12 @@
 //! Bounded execution primitives for large TIDAS data paths.
 
+mod fs_transaction;
+
+pub use fs_transaction::{
+    PathOverlapError, StagedDirectory, StagedDirectoryError, parent_dir_or_current,
+    reject_overlapping_output,
+};
+
 use std::fmt::Write as _;
 use std::io::Write;
 use std::sync::Arc;
@@ -54,6 +61,40 @@ struct BudgetState {
     peak: AtomicU64,
 }
 
+impl BudgetState {
+    fn try_reserve(&self, bytes: u64) -> Result<(), RuntimeError> {
+        let mut used = self.used.load(Ordering::Acquire);
+        loop {
+            let requested = used
+                .checked_add(bytes)
+                .ok_or(RuntimeError::BudgetExceeded {
+                    requested: bytes,
+                    used,
+                    limit: self.limit,
+                })?;
+            if requested > self.limit {
+                return Err(RuntimeError::BudgetExceeded {
+                    requested: bytes,
+                    used,
+                    limit: self.limit,
+                });
+            }
+            match self.used.compare_exchange_weak(
+                used,
+                requested,
+                Ordering::AcqRel,
+                Ordering::Acquire,
+            ) {
+                Ok(_) => {
+                    self.peak.fetch_max(requested, Ordering::AcqRel);
+                    return Ok(());
+                }
+                Err(actual) => used = actual,
+            }
+        }
+    }
+}
+
 impl MemoryBudget {
     #[must_use]
     pub fn new(limit: u64) -> Self {
@@ -67,38 +108,11 @@ impl MemoryBudget {
     }
 
     pub fn reserve(&self, bytes: u64) -> Result<MemoryReservation, RuntimeError> {
-        let mut used = self.inner.used.load(Ordering::Acquire);
-        loop {
-            let requested = used
-                .checked_add(bytes)
-                .ok_or(RuntimeError::BudgetExceeded {
-                    requested: bytes,
-                    used,
-                    limit: self.inner.limit,
-                })?;
-            if requested > self.inner.limit {
-                return Err(RuntimeError::BudgetExceeded {
-                    requested: bytes,
-                    used,
-                    limit: self.inner.limit,
-                });
-            }
-            match self.inner.used.compare_exchange_weak(
-                used,
-                requested,
-                Ordering::AcqRel,
-                Ordering::Acquire,
-            ) {
-                Ok(_) => {
-                    self.inner.peak.fetch_max(requested, Ordering::AcqRel);
-                    return Ok(MemoryReservation {
-                        state: Arc::clone(&self.inner),
-                        bytes,
-                    });
-                }
-                Err(actual) => used = actual,
-            }
-        }
+        self.inner.try_reserve(bytes)?;
+        Ok(MemoryReservation {
+            state: Arc::clone(&self.inner),
+            bytes,
+        })
     }
 
     #[must_use]
@@ -121,6 +135,17 @@ impl MemoryBudget {
 pub struct MemoryReservation {
     state: Arc<BudgetState>,
     bytes: u64,
+}
+
+impl MemoryReservation {
+    pub fn reserve_additional(&mut self, additional: u64) -> Result<(), RuntimeError> {
+        if additional == 0 {
+            return Ok(());
+        }
+        self.state.try_reserve(additional)?;
+        self.bytes = self.bytes.saturating_add(additional);
+        Ok(())
+    }
 }
 
 impl Drop for MemoryReservation {

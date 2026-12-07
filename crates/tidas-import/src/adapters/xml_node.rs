@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 
 use quick_xml::XmlVersion;
-use quick_xml::events::{BytesStart, Event};
+use quick_xml::escape::{EscapeError, resolve_predefined_entity};
+use quick_xml::events::{BytesRef, BytesStart, Event};
 use quick_xml::reader::Reader;
 use serde_json::{Map, Value};
 use thiserror::Error;
@@ -42,6 +43,11 @@ impl XmlNode {
                 Event::CData(text) => {
                     if let Some(node) = stack.last_mut() {
                         node.text.push_str(&text.decode()?);
+                    }
+                }
+                Event::GeneralRef(reference) => {
+                    if let Some(node) = stack.last_mut() {
+                        node.text.push_str(&resolve_general_ref(&reference)?);
                     }
                 }
                 Event::Eof => break,
@@ -166,6 +172,21 @@ fn append(
     Ok(())
 }
 
+pub(super) fn resolve_general_ref(reference: &BytesRef<'_>) -> Result<String, XmlNodeError> {
+    if let Some(character) = reference.resolve_char_ref()? {
+        return Ok(character.to_string());
+    }
+    let name = reference.decode()?;
+    resolve_predefined_entity(&name)
+        .map(ToOwned::to_owned)
+        .ok_or_else(|| {
+            XmlNodeError::Escape(EscapeError::UnrecognizedEntity(
+                0..reference.len(),
+                name.into_owned(),
+            ))
+        })
+}
+
 fn local_name(name: &str) -> String {
     name.rsplit(':').next().unwrap_or(name).to_owned()
 }
@@ -186,4 +207,30 @@ pub enum XmlNodeError {
     Attribute(#[from] quick_xml::events::attributes::AttrError),
     #[error("XML decoding failed: {0}")]
     Encoding(#[from] quick_xml::encoding::EncodingError),
+    #[error("XML entity or character reference failed: {0}")]
+    Escape(#[from] EscapeError),
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_decodes_predefined_entities_and_character_references() {
+        let node = XmlNode::parse(
+            br#"<root label="Oil &amp; gas"><item>Particulates, &lt; 2.5 um &amp; &#38; &#x3E; &quot;quoted&quot; &apos;ok&apos;</item></root>"#,
+        )
+        .unwrap();
+        assert_eq!(node.attr("label"), Some("Oil & gas"));
+        assert_eq!(
+            node.child_text("item"),
+            Some("Particulates, < 2.5 um & & > \"quoted\" 'ok'")
+        );
+    }
+
+    #[test]
+    fn parse_rejects_unrecognized_entity_reference() {
+        let error = XmlNode::parse(b"<root>&unknown;</root>").unwrap_err();
+        assert!(matches!(error, XmlNodeError::Escape(_)));
+    }
 }

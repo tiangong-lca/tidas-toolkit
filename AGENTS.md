@@ -34,8 +34,8 @@ checkPaths:
   - .github/actions/native-xml/**
   - .githooks/pre-push
 lastReviewedAt: 2026-12-07
-lastReviewedCommit: 5b64c5d4e9d5783c286c44586af62ca2e9404b0f
-lastReviewedNote: "Toolkit #311: pinned Rust 1.98.1 in root rust-toolchain.toml (with CI path triggers), added tidas import help/invalid-flag hints, and added #307/#309 synthetic package regression tests; Rust-only contracts, locked assets, and release boundaries remain unchanged."
+lastReviewedCommit: f5e9d4f8ce3b43974c3a1892d3ffdd9a868312f8
+lastReviewedNote: "Toolkit #321: fixed XML entity/char-ref decoding in EcoSpold and openLCA XLSX import, strict 42P01-only DB export category skipping, XLSX column-index and bounded stream limits, shared tidas-runtime StagedDirectory/overlap checks with bare-relative path support, ILCD bilingual Flow and multi-output reference-flow handling, LifecycleModel classification semantic path casing, and tidas-release manifest.json exclusion; crate ownership, contracts, and release boundaries remain unchanged."
 related:
   - .docpact/config.yaml
   - docs/agents/repo-architecture.md

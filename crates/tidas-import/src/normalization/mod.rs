@@ -59,6 +59,7 @@ pub struct CanonicalFlow {
     pub cas_number: Option<String>,
     pub sum_formula: Option<String>,
     pub source_trace: Value,
+    pub(crate) ilcd_flow_name: Option<serde_json::Map<String, Value>>,
 }
 
 pub fn normalize_flow(entity: &CanonicalEntity) -> Result<CanonicalFlow, FlowNormalizationError> {
@@ -89,6 +90,11 @@ pub fn normalize_flow(entity: &CanonicalEntity) -> Result<CanonicalFlow, FlowNor
             .get("sourceTrace")
             .cloned()
             .unwrap_or(Value::Null),
+        ilcd_flow_name: entity
+            .raw
+            .get("ilcdFlowName")
+            .and_then(Value::as_object)
+            .cloned(),
     })
 }
 

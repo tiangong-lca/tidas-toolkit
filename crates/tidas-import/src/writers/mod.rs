@@ -13,12 +13,14 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use tempfile::{Builder, TempDir};
+use tempfile::Builder;
 use thiserror::Error;
 use tidas_conversion::{
     ConversionDirection, ConversionError, ConversionReportV1, ConversionRequest, convert_directory,
 };
-use tidas_runtime::{CancellationToken, MemoryBudget, RuntimeError};
+use tidas_runtime::{
+    CancellationToken, MemoryBudget, RuntimeError, StagedDirectory, StagedDirectoryError,
+};
 use walkdir::WalkDir;
 
 use crate::normalization::{CanonicalFlow, FlowNormalizationError, normalize_flow};
@@ -94,7 +96,12 @@ pub fn write_tidas_package(
     request.cancellation.check()?;
     reject_unsupported_entities(request.store)?;
     let flows = preflight_flows(request.store, request.cancellation)?;
-    let staging = StagedDirectory::new(request.output_dir)?;
+    let staging = StagedDirectory::new(
+        request.output_dir,
+        ".tidas-import-output-",
+        ".tidas-import-backup-",
+    )
+    .map_err(map_staged_error)?;
     for category in CATEGORY_ORDER {
         fs::create_dir_all(staging.path().join(category))?;
     }
@@ -146,7 +153,7 @@ pub fn write_tidas_package(
         peak_accounted_memory_bytes: request.memory_budget.peak(),
     };
     request.cancellation.check()?;
-    staging.commit()?;
+    staging.commit().map_err(map_staged_error)?;
     Ok(report)
 }
 
@@ -182,10 +189,7 @@ pub fn write_ilcd_package(
     request: &IlcdWriteRequest<'_>,
 ) -> Result<IlcdWriteReportV1, PackageWriteError> {
     request.cancellation.check()?;
-    let parent = request
-        .output_dir
-        .parent()
-        .unwrap_or_else(|| Path::new("."));
+    let parent = tidas_runtime::parent_dir_or_current(request.output_dir);
     fs::create_dir_all(parent)?;
     let canonical = Builder::new()
         .prefix(".tidas-import-canonical-")
@@ -571,50 +575,15 @@ fn hash_tree(
     Ok((total, hash))
 }
 
-struct StagedDirectory {
-    target: PathBuf,
-    staging: TempDir,
-}
-
-impl StagedDirectory {
-    fn new(target: &Path) -> Result<Self, PackageWriteError> {
-        let parent = target.parent().unwrap_or_else(|| Path::new("."));
-        fs::create_dir_all(parent)?;
-        let staging = Builder::new()
-            .prefix(".tidas-import-output-")
-            .tempdir_in(parent)?;
-        Ok(Self {
-            target: target.to_path_buf(),
-            staging,
-        })
-    }
-
-    fn path(&self) -> &Path {
-        self.staging.path()
-    }
-
-    fn commit(self) -> Result<(), PackageWriteError> {
-        let parent = self.target.parent().unwrap_or_else(|| Path::new("."));
-        if !self.target.exists() {
-            fs::rename(self.staging.path(), &self.target)?;
-            return Ok(());
+fn map_staged_error(error: StagedDirectoryError) -> PackageWriteError {
+    match error {
+        StagedDirectoryError::OutputNotDirectory(path) => {
+            PackageWriteError::OutputNotDirectory(path)
         }
-        if !self.target.is_dir() {
-            return Err(PackageWriteError::OutputNotDirectory(self.target));
+        StagedDirectoryError::CommitRollback { source, restore } => {
+            PackageWriteError::CommitRollback { source, restore }
         }
-        let backup = Builder::new()
-            .prefix(".tidas-import-backup-")
-            .tempdir_in(parent)?;
-        let previous = backup.path().join("previous");
-        fs::rename(&self.target, &previous)?;
-        if let Err(source) = fs::rename(self.staging.path(), &self.target) {
-            let restore = fs::rename(&previous, &self.target);
-            return match restore {
-                Ok(()) => Err(PackageWriteError::Io(source)),
-                Err(restore) => Err(PackageWriteError::CommitRollback { source, restore }),
-            };
-        }
-        Ok(())
+        StagedDirectoryError::Io(source) => PackageWriteError::Io(source),
     }
 }
 

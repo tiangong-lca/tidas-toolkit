@@ -5,9 +5,10 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use tempfile::{Builder, TempDir};
 use thiserror::Error;
-use tidas_runtime::{CancellationToken, MemoryBudget, RuntimeError};
+use tidas_runtime::{
+    CancellationToken, MemoryBudget, RuntimeError, StagedDirectory, StagedDirectoryError,
+};
 use walkdir::WalkDir;
 
 use crate::store::{CanonicalStore, StoreError};
@@ -46,7 +47,12 @@ pub fn write_process_bundles(
             request.tidas_dir.to_path_buf(),
         ));
     }
-    let staging = StagedDirectory::new(request.output_dir)?;
+    let staging = StagedDirectory::new(
+        request.output_dir,
+        ".tidas-process-bundles-",
+        ".tidas-process-bundles-backup-",
+    )
+    .map_err(map_staged_error)?;
     let aggregate_unresolved = staging.path().join(".unresolved.jsonl");
     let mut aggregate_writer = BufWriter::new(File::create(&aggregate_unresolved)?);
     let index_path = staging.path().join("index.json");
@@ -108,7 +114,7 @@ pub fn write_process_bundles(
     drop(index);
     fs::remove_file(aggregate_unresolved)?;
     request.cancellation.check()?;
-    staging.commit()?;
+    staging.commit().map_err(map_staged_error)?;
     Ok(ProcessBundleReportV1 {
         process_count,
         unresolved_reference_count: unresolved_count,
@@ -352,46 +358,21 @@ fn create_category_dirs(root: &Path) -> Result<(), ProcessBundleError> {
     Ok(())
 }
 
-struct StagedDirectory {
-    target: PathBuf,
-    staging: TempDir,
-}
-
-impl StagedDirectory {
-    fn new(target: &Path) -> Result<Self, ProcessBundleError> {
-        let parent = target.parent().unwrap_or_else(|| Path::new("."));
-        fs::create_dir_all(parent)?;
-        Ok(Self {
-            target: target.to_path_buf(),
-            staging: Builder::new()
-                .prefix(".tidas-process-bundles-")
-                .tempdir_in(parent)?,
-        })
-    }
-
-    fn path(&self) -> &Path {
-        self.staging.path()
-    }
-
-    fn commit(self) -> Result<(), ProcessBundleError> {
-        let parent = self.target.parent().unwrap_or_else(|| Path::new("."));
-        if !self.target.exists() {
-            fs::rename(self.staging.path(), self.target)?;
-            return Ok(());
+fn map_staged_error(error: StagedDirectoryError) -> ProcessBundleError {
+    match error {
+        StagedDirectoryError::OutputNotDirectory(path) => {
+            ProcessBundleError::Io(std::io::Error::new(
+                std::io::ErrorKind::AlreadyExists,
+                format!(
+                    "output path exists and is not a directory: {}",
+                    path.display()
+                ),
+            ))
         }
-        let backup = Builder::new()
-            .prefix(".tidas-process-bundles-backup-")
-            .tempdir_in(parent)?;
-        let previous = backup.path().join("previous");
-        fs::rename(&self.target, &previous)?;
-        if let Err(source) = fs::rename(self.staging.path(), &self.target) {
-            let restore = fs::rename(&previous, &self.target);
-            return match restore {
-                Ok(()) => Err(ProcessBundleError::Io(source)),
-                Err(restore) => Err(ProcessBundleError::CommitRollback { source, restore }),
-            };
+        StagedDirectoryError::CommitRollback { source, restore } => {
+            ProcessBundleError::CommitRollback { source, restore }
         }
-        Ok(())
+        StagedDirectoryError::Io(source) => ProcessBundleError::Io(source),
     }
 }
 

@@ -5,7 +5,7 @@ use crate::normalization::{CanonicalClassification, CanonicalFlow, FlowDatasetTy
 
 use super::common::{
     DEFAULT_VERSION, administrative_for_entity, administrative_version, compliance_declarations,
-    dataset_ref, dataset_ref_version, import_trace, localized, stable_id,
+    dataset_ref, dataset_ref_version, import_trace, localized, localized_from_source, stable_id,
 };
 
 pub fn unit_group(entity: &CanonicalEntity) -> Value {
@@ -230,7 +230,16 @@ pub fn flow(flow: &CanonicalFlow) -> Value {
 }
 
 fn flow_name(flow: &CanonicalFlow) -> Value {
-    let mut name = Map::from_iter([("baseName".to_owned(), localized(&flow.name.base_name))]);
+    let preserved = flow.ilcd_flow_name.as_ref();
+    let localized_field = |field: &str, fallback: &str| {
+        preserved
+            .and_then(|map| map.get(field))
+            .map_or_else(|| localized(fallback), localized_from_source)
+    };
+    let mut name = Map::from_iter([(
+        "baseName".to_owned(),
+        localized_field("baseName", &flow.name.base_name),
+    )]);
     for (field, value) in [
         (
             "treatmentStandardsRoutes",
@@ -243,7 +252,7 @@ fn flow_name(flow: &CanonicalFlow) -> Value {
         ("flowProperties", flow.name.flow_properties.as_deref()),
     ] {
         if let Some(value) = value {
-            name.insert(field.to_owned(), localized(value));
+            name.insert(field.to_owned(), localized_field(field, value));
         }
     }
     Value::Object(name)

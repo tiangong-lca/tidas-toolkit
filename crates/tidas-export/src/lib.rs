@@ -136,10 +136,7 @@ pub fn run_export(request: &ExportRequest) -> Result<ExportReportV1, ExportError
     if request.queue_capacity == 0 {
         return Err(ExportError::ZeroQueueCapacity);
     }
-    let parent = request
-        .output_zip
-        .parent()
-        .unwrap_or_else(|| Path::new("."));
+    let parent = tidas_runtime::parent_dir_or_current(&request.output_zip);
     fs::create_dir_all(parent)?;
     if request.output_zip.exists()
         && !fs::symlink_metadata(&request.output_zip)?

@@ -1036,3 +1036,47 @@ fn generated_result_only_package_scale() {
         previous = Some(report.artifact_set_sha256);
     }
 }
+
+#[test]
+fn release_convert_and_roundtrip_ignore_root_manifest_json_and_allow_uncreated_output_parent() {
+    let temporary = tempfile::tempdir().unwrap();
+    let (tidas, _index) = fixture(temporary.path());
+    let manifest = json!({
+        "format": "tiangong-tidas-package",
+        "version": 2,
+        "total_count": 4
+    });
+    fs::write(
+        tidas.join("manifest.json"),
+        serde_json::to_vec_pretty(&manifest).unwrap(),
+    )
+    .unwrap();
+
+    // Uncreated nested output parent (dist/v1/ilcd) should succeed without pre-existing dist/v1.
+    let ilcd_dir = temporary.path().join("dist/v1/ilcd");
+    let converted = run_release(
+        &ReleaseRequest::ConvertIlcd {
+            input_dir: tidas.clone(),
+            output_dir: ilcd_dir.clone(),
+        },
+        &runtime(),
+    )
+    .unwrap();
+    let conversion_report = converted.conversion.unwrap();
+    assert_eq!(conversion_report.dataset_count, 4);
+    assert!(ilcd_dir.join("data/manifest.json").is_file());
+    assert!(!ilcd_dir.join("data/manifest.xml").exists());
+
+    let roundtrip = run_release(
+        &ReleaseRequest::SemanticRoundtrip {
+            tidas_dir: tidas,
+            ilcd_dir,
+        },
+        &runtime(),
+    )
+    .unwrap();
+    let roundtrip_report = roundtrip.roundtrip.unwrap();
+    assert!(roundtrip.ok, "{roundtrip_report:?}");
+    assert_eq!(roundtrip_report.dataset_count, 4);
+    assert_eq!(roundtrip_report.mismatch_count, 0);
+}

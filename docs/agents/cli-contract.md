@@ -29,8 +29,8 @@ checkPaths:
   - README.md
   - README_CN.md
 lastReviewedAt: 2026-12-07
-lastReviewedCommit: b43de4522c768e60b0938115c1bf29b47434776e
-lastReviewedNote: "Toolkit #311: added concrete openlca-jsonld/ecospold1 invocation examples to tidas import help and invalid-flag stderr hints plus contract tests; command tree, exit classes, and JSON report contracts remain unchanged."
+lastReviewedCommit: f5e9d4f8ce3b43974c3a1892d3ffdd9a868312f8
+lastReviewedNote: "Toolkit #321: enforced bidirectional input/output overlap rejection and bare-relative output path support in convert/import/release, 42P01-only category skip in export, and root manifest.json exclusion in release; command tree, exit classes, and report schemas remain unchanged."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
