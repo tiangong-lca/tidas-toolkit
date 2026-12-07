@@ -1,13 +1,12 @@
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
 
 use jsonschema::error::ValidationErrorKind;
 use jsonschema::{Registry, Validator};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 use thiserror::Error;
 use tidas_assets::{AssetKind, bundled_assets};
+use tidas_runtime::sha256_hex;
 
 use crate::contracts::ValidationIssueV1;
 
@@ -339,15 +338,6 @@ const fn schema_keyword(kind: &ValidationErrorKind) -> &'static str {
         ValidationErrorKind::UniqueItems => "uniqueItems",
         ValidationErrorKind::Referencing(_) => "$ref",
     }
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    let digest = Sha256::digest(bytes);
-    let mut output = String::with_capacity(digest.len() * 2);
-    for byte in digest {
-        write!(&mut output, "{byte:02x}").expect("writing to a String cannot fail");
-    }
-    output
 }
 
 #[must_use]

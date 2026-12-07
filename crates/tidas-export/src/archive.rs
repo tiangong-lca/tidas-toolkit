@@ -1,11 +1,10 @@
-use std::fmt::Write as _;
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
 use tempfile::Builder;
-use tidas_runtime::{CancellationToken, MemoryBudget, RuntimeError};
+use tidas_runtime::{CancellationToken, MemoryBudget, RuntimeError, digest_hex};
 use walkdir::WalkDir;
 use zip::CompressionMethod;
 use zip::write::SimpleFileOptions;
@@ -154,12 +153,7 @@ fn hash_file(
         hasher.update(&buffer[..read]);
     }
     drop(reservation);
-    let digest = hasher.finalize();
-    let mut output = String::with_capacity(64);
-    for byte in digest {
-        write!(&mut output, "{byte:02x}").expect("writing to a String cannot fail");
-    }
-    Ok(output)
+    Ok(digest_hex(hasher.finalize()))
 }
 
 #[cfg(test)]

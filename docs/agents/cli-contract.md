@@ -29,8 +29,8 @@ checkPaths:
   - README.md
   - README_CN.md
 lastReviewedAt: 2026-12-07
-lastReviewedCommit: f5e9d4f8ce3b43974c3a1892d3ffdd9a868312f8
-lastReviewedNote: "Toolkit #321: enforced bidirectional input/output overlap rejection and bare-relative output path support in convert/import/release, 42P01-only category skip in export, and root manifest.json exclusion in release; command tree, exit classes, and report schemas remain unchanged."
+lastReviewedCommit: 9d6d957889f89804770c4ceb0950bf6230a1eb04
+lastReviewedNote: "Toolkit #323: reviewed openLCA streaming/cancellation fixes, internal helper consolidation, reverse-conversion schema-type recovery for single-exchange Processes and LifeCycleModels, and cross-repo golden tests; public command tree, CLI flags, exit classes, and report schemas remain unchanged."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml

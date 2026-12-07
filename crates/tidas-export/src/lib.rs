@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use tempfile::Builder;
 use thiserror::Error;
 use tidas_conversion::{ConversionError, convert_json_to_xml};
-use tidas_runtime::{CancellationToken, MemoryBudget, RuntimeError};
+use tidas_runtime::{CancellationToken, MemoryBudget, RuntimeError, is_portable_component};
 
 pub use versioning::{VersionNormalizationV1, normalize_package_versions};
 
@@ -247,31 +247,7 @@ pub(crate) fn validate_relative_path(path: &Path) -> Result<(), ExportError> {
 }
 
 fn portable_component(value: &std::ffi::OsStr) -> bool {
-    let Some(text) = value.to_str() else {
-        return false;
-    };
-    if text.is_empty()
-        || text == "."
-        || text == ".."
-        || text.ends_with([' ', '.'])
-        || text.chars().any(|character| {
-            character.is_control()
-                || matches!(character, '<' | '>' | ':' | '"' | '\\' | '|' | '?' | '*')
-        })
-    {
-        return false;
-    }
-    let base = text
-        .split_once('.')
-        .map_or(text, |(candidate, _)| candidate)
-        .to_ascii_uppercase();
-    !matches!(base.as_str(), "CON" | "PRN" | "AUX" | "NUL")
-        && !(base.len() == 4
-            && (base.starts_with("COM") || base.starts_with("LPT"))
-            && base
-                .as_bytes()
-                .last()
-                .is_some_and(|digit| matches!(digit, b'1'..=b'9')))
+    value.to_str().is_some_and(is_portable_component)
 }
 
 #[derive(Debug, Error)]

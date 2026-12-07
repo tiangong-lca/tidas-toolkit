@@ -3,10 +3,13 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-use tidas_conversion::{ConversionDirection, ConversionRequest, convert_directory};
+use tidas_conversion::{
+    ConversionDirection, ConversionRequest, convert_directory, normalize_semantic_value,
+};
+use tidas_runtime::{digest_hex, sha256_hex};
 use walkdir::WalkDir;
 
-use crate::index::{hex_digest, safe_relative};
+use crate::index::safe_relative;
 use crate::{
     INLINE_ITEM_LIMIT, IlcdConversionReportV1, ReleaseError, ReleaseRuntime, RoundtripMismatchV1,
     SemanticRoundtripReportV1,
@@ -45,8 +48,8 @@ pub(crate) fn convert_tidas_to_ilcd(
         let bytes = fs::read(source)?;
         let target = output_dir.join("data").join(relative).with_extension("xml");
         let xml = fs::read(&target)?;
-        let source_hash = hex_digest(Sha256::digest(&bytes));
-        let output_hash = hex_digest(Sha256::digest(&xml));
+        let source_hash = sha256_hex(&bytes);
+        let output_hash = sha256_hex(&xml);
         update_record_hash(
             &mut conversion_hasher,
             &[&relative_string, &source_hash, &output_hash],
@@ -59,7 +62,7 @@ pub(crate) fn convert_tidas_to_ilcd(
         dataset_count: u64::try_from(files.paths.len()).map_err(|_| ReleaseError::SizeOverflow)?,
         input_bytes,
         output_bytes: conversion.output_bytes,
-        conversion_set_sha256: hex_digest(conversion_hasher.finalize()),
+        conversion_set_sha256: digest_hex(conversion_hasher.finalize()),
         output_tree_sha256: conversion.output_tree_sha256,
         asset_fingerprint: conversion.asset_fingerprint,
     })
@@ -132,8 +135,8 @@ pub(crate) fn semantic_roundtrip(
                 }
             })?;
         let converted_value: Value = serde_json::from_slice(&fs::read(&restored_path)?)?;
-        let normalized_source = normalize(source_value, None);
-        let normalized_converted = normalize(converted_value, None);
+        let normalized_source = normalize_semantic_value(source_value);
+        let normalized_converted = normalize_semantic_value(converted_value);
         let source_hash = canonical_hash(&normalized_source)?;
         let converted_hash = canonical_hash(&normalized_converted)?;
         update_record_hash(
@@ -159,7 +162,7 @@ pub(crate) fn semantic_roundtrip(
         ok: mismatch_count == 0,
         dataset_count,
         mismatch_count,
-        semantic_set_sha256: hex_digest(semantic_hasher.finalize()),
+        semantic_set_sha256: digest_hex(semantic_hasher.finalize()),
         mismatches_truncated: usize::try_from(mismatch_count)
             .map_or(true, |count| count > mismatches.len()),
         mismatches,
@@ -208,46 +211,6 @@ fn dataset_files(root: &Path, runtime: &ReleaseRuntime) -> Result<PathCatalog, R
     })
 }
 
-fn normalize(value: Value, field_name: Option<&str>) -> Value {
-    match value {
-        Value::Object(object) => {
-            if object.is_empty() {
-                return Value::Null;
-            }
-            let mut entries: Vec<(String, Value)> = object.into_iter().collect();
-            entries.sort_by(|left, right| left.0.cmp(&right.0));
-            let normalized = entries
-                .into_iter()
-                .map(|(key, child)| {
-                    let value = normalize(child, Some(&key));
-                    (key, value)
-                })
-                .collect();
-            Value::Object(normalized)
-        }
-        Value::Array(items) => {
-            let mut normalized: Vec<Value> = items
-                .into_iter()
-                .map(|item| normalize(item, field_name))
-                .collect();
-            if normalized.len() == 1 {
-                normalized.remove(0)
-            } else {
-                Value::Array(normalized)
-            }
-        }
-        Value::Bool(value) => Value::String(if value { "true" } else { "false" }.to_owned()),
-        Value::Number(value) => Value::String(value.to_string()),
-        Value::String(value) if field_name == Some("@uri") => {
-            value.strip_suffix(".xml").map_or_else(
-                || Value::String(value.clone()),
-                |prefix| Value::String(format!("{prefix}.json")),
-            )
-        }
-        other => other,
-    }
-}
-
 fn first_difference(left: &Value, right: &Value, location: &str) -> Option<String> {
     match (left, right) {
         (Value::Object(left), Value::Object(right)) => {
@@ -293,7 +256,7 @@ fn record_mismatch(
 }
 
 fn canonical_hash(value: &Value) -> Result<String, ReleaseError> {
-    Ok(hex_digest(Sha256::digest(serde_json::to_vec(value)?)))
+    Ok(sha256_hex(serde_json::to_vec(value)?))
 }
 
 fn update_record_hash(hasher: &mut Sha256, values: &[&str]) {

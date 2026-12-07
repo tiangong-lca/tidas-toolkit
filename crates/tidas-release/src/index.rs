@@ -1,12 +1,11 @@
 use std::collections::BTreeSet;
-use std::fmt::Write as _;
 use std::fs::{self, File};
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
-use tidas_runtime::MemoryReservation;
+use tidas_runtime::{MemoryReservation, digest_hex, is_portable_component};
 
 use crate::{ReleaseError, ReleaseRuntime};
 
@@ -208,24 +207,6 @@ pub(crate) fn safe_relative(raw: &str) -> Result<String, ReleaseError> {
     Ok(raw.to_owned())
 }
 
-fn is_portable_component(value: &str) -> bool {
-    if value.ends_with([' ', '.'])
-        || value
-            .chars()
-            .any(|character| character.is_control() || r#"<>:"|?*"#.contains(character))
-    {
-        return false;
-    }
-    let stem = value
-        .split_once('.')
-        .map_or(value, |(candidate, _)| candidate)
-        .to_ascii_uppercase();
-    !matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
-        && !(stem.len() == 4
-            && (stem.starts_with("COM") || stem.starts_with("LPT"))
-            && matches!(stem.as_bytes()[3], b'1'..=b'9'))
-}
-
 pub(crate) fn contained(root: &Path, relative: &str) -> Result<PathBuf, ReleaseError> {
     let safe = safe_relative(relative)?;
     let path = root.join(safe);
@@ -249,14 +230,5 @@ pub(crate) fn sha256_file(path: &Path, runtime: &ReleaseRuntime) -> Result<Strin
         }
         hasher.update(&buffer[..read]);
     }
-    Ok(hex_digest(hasher.finalize()))
-}
-
-pub(crate) fn hex_digest(digest: impl AsRef<[u8]>) -> String {
-    let bytes = digest.as_ref();
-    let mut output = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        write!(&mut output, "{byte:02x}").expect("writing to a String cannot fail");
-    }
-    output
+    Ok(digest_hex(hasher.finalize()))
 }

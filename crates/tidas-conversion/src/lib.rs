@@ -5,7 +5,6 @@ mod ordering;
 mod projection;
 mod transaction;
 
-use std::fmt::Write as _;
 use std::fs::{self, File};
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
@@ -16,7 +15,8 @@ use sha2::{Digest, Sha256};
 use thiserror::Error;
 use tidas_assets::{AssetError, asset_fingerprint, bundled_assets};
 use tidas_runtime::{
-    BoundedReceiver, CancellationToken, MemoryBudget, RuntimeError, bounded_queue,
+    BoundedReceiver, CancellationToken, MemoryBudget, RuntimeError, bounded_queue, digest_hex,
+    is_portable_component,
 };
 use walkdir::WalkDir;
 
@@ -27,7 +27,8 @@ pub use ordering::{
 };
 pub use projection::{
     EILCD_PROJECTION_RECOVERY_SCHEMA_V1, EilcdProjectionRecoveryV1, EilcdProjectionV1,
-    ProjectionRestorationV1, project_tidas_to_eilcd, restore_tidas_projection,
+    ProjectionRestorationV1, normalize_semantic_value, project_tidas_to_eilcd,
+    restore_tidas_projection,
 };
 
 pub const CONVERSION_REPORT_SCHEMA_V1: &str = "tidas.conversion-report.v1";
@@ -500,7 +501,7 @@ fn hash_tree(root: &Path, request: &ConversionRequest) -> Result<(u64, String), 
             tree.update(&buffer[..read]);
         }
     }
-    Ok((output_bytes, digest_hex(&tree.finalize())))
+    Ok((output_bytes, digest_hex(tree.finalize())))
 }
 
 fn reject_nested_output(input: &Path, output: &Path) -> Result<(), ConversionError> {
@@ -707,7 +708,7 @@ fn merge_projection_recovery(
 ) -> Result<Vec<u8>, ConversionError> {
     let sidecar_path = projection_recovery_sidecar_path(source);
     let has_recovery = sidecar_path.is_file();
-    if !has_recovery && category != Some("processes") {
+    if !has_recovery && !matches!(category, Some("processes" | "lifecyclemodels")) {
         return Ok(converted);
     }
     let mut document: serde_json::Value = serde_json::from_slice(&converted)?;
@@ -729,8 +730,10 @@ fn merge_projection_recovery(
         checked_add(&mut report.input_bytes, sidecar_len)?;
         checked_increment(&mut report.envelope_sidecar_count)?;
     }
-    if category == Some("processes") {
-        projection::restore_process_schema_types(&mut document);
+    match category {
+        Some("processes") => projection::restore_process_schema_types(&mut document),
+        Some("lifecyclemodels") => projection::restore_lifecycle_model_schema_types(&mut document),
+        _ => {}
     }
     let mut restored = serde_json::to_vec_pretty(&document)?;
     restored.push(b'\n');
@@ -807,34 +810,6 @@ fn normalized_relative(root: &Path, path: &Path) -> Result<String, ConversionErr
         })
         .collect();
     Ok(components?.join("/"))
-}
-
-fn is_portable_component(name: &str) -> bool {
-    if name.is_empty()
-        || name.ends_with(['.', ' '])
-        || name
-            .chars()
-            .any(|character| character.is_control() || r#"<>:"/\|?*"#.contains(character))
-    {
-        return false;
-    }
-    let stem = name
-        .split('.')
-        .next()
-        .unwrap_or_default()
-        .to_ascii_uppercase();
-    !matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
-        && !(stem.len() == 4
-            && (stem.starts_with("COM") || stem.starts_with("LPT"))
-            && matches!(stem.as_bytes()[3], b'1'..=b'9'))
-}
-
-fn digest_hex(bytes: &[u8]) -> String {
-    let mut output = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        write!(&mut output, "{byte:02x}").expect("writing to a String cannot fail");
-    }
-    output
 }
 
 #[derive(Debug, Error)]

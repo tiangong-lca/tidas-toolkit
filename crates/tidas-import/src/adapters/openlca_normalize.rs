@@ -53,13 +53,11 @@ pub(super) fn normalize_exchange_amounts(
     store: &CanonicalStore,
     issues: &mut dyn IssueSink,
 ) -> Result<(), AdapterError> {
-    let indexes = build_indexes(store)?;
-    let processes = store
-        .iter_type("processes")?
-        .collect::<Result<Vec<_>, _>>()?;
+    let indexes = build_indexes(context, store)?;
     let mut stats = Stats::default();
-    for process in processes {
-        let process_id = process.internal_id.clone();
+    for process_id in store.iter_type_ids("processes")? {
+        context.cancellation.check()?;
+        let process_id = process_id?;
         store.rewrite_process_exchanges::<AdapterError>(&process_id, |exchange| {
             context.cancellation.check()?;
             stats.scanned = stats.scanned.saturating_add(1);
@@ -292,16 +290,24 @@ fn exchange_property<'a>(
         .then_some((property.as_str(), unit.group_id.as_str()))
 }
 
-fn build_indexes(store: &CanonicalStore) -> Result<Indexes, AdapterError> {
+fn build_indexes(
+    context: &AdapterContext<'_>,
+    store: &CanonicalStore,
+) -> Result<Indexes, AdapterError> {
     let mut indexes = Indexes::default();
-    add_unit_indexes(store, &mut indexes)?;
-    add_property_indexes(store, &mut indexes)?;
-    add_flow_indexes(store, &mut indexes)?;
+    add_unit_indexes(context, store, &mut indexes)?;
+    add_property_indexes(context, store, &mut indexes)?;
+    add_flow_indexes(context, store, &mut indexes)?;
     Ok(indexes)
 }
 
-fn add_unit_indexes(store: &CanonicalStore, indexes: &mut Indexes) -> Result<(), AdapterError> {
+fn add_unit_indexes(
+    context: &AdapterContext<'_>,
+    store: &CanonicalStore,
+    indexes: &mut Indexes,
+) -> Result<(), AdapterError> {
     for group in store.iter_type("unitgroups")? {
+        context.cancellation.check()?;
         let group = group?;
         let Some(units) = group.raw.get("units").and_then(Value::as_array) else {
             continue;
@@ -351,8 +357,13 @@ fn add_unit_indexes(store: &CanonicalStore, indexes: &mut Indexes) -> Result<(),
     Ok(())
 }
 
-fn add_property_indexes(store: &CanonicalStore, indexes: &mut Indexes) -> Result<(), AdapterError> {
+fn add_property_indexes(
+    context: &AdapterContext<'_>,
+    store: &CanonicalStore,
+    indexes: &mut Indexes,
+) -> Result<(), AdapterError> {
     for property in store.iter_type("flowproperties")? {
+        context.cancellation.check()?;
         let property = property?;
         let Some(group_id) = string(property.raw.get("unitGroupRefId")) else {
             continue;
@@ -369,8 +380,13 @@ fn add_property_indexes(store: &CanonicalStore, indexes: &mut Indexes) -> Result
     Ok(())
 }
 
-fn add_flow_indexes(store: &CanonicalStore, indexes: &mut Indexes) -> Result<(), AdapterError> {
+fn add_flow_indexes(
+    context: &AdapterContext<'_>,
+    store: &CanonicalStore,
+    indexes: &mut Indexes,
+) -> Result<(), AdapterError> {
     for flow in store.iter_type("flows")? {
+        context.cancellation.check()?;
         let flow = flow?;
         let Some(entries) = flow.raw.get("flowProperties").and_then(Value::as_array) else {
             continue;
@@ -517,6 +533,33 @@ mod tests {
         })
         .unwrap();
         assert!(validation.summary.ok);
+    }
+
+    #[test]
+    fn unit_normalization_aborts_cleanly_when_cancelled() {
+        let store = normalization_fixture();
+        let cancellation = CancellationToken::default();
+        cancellation.cancel();
+        let memory_budget = MemoryBudget::new(4 * 1024 * 1024);
+        let context = AdapterContext {
+            source: Path::new("fixture"),
+            cancellation: &cancellation,
+            memory_budget: &memory_budget,
+            max_entry_bytes: 1024,
+        };
+        let mut issues = IssueSpool::new(Vec::new(), 64 * 1024);
+        let error = normalize_exchange_amounts(&context, &store, &mut issues).unwrap_err();
+        assert!(matches!(
+            error,
+            AdapterError::Runtime(tidas_runtime::RuntimeError::Cancelled)
+        ));
+        let values = store
+            .iter_process_exchanges(PROCESS)
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+        assert_eq!(values[1]["amount"], "500");
+        assert!(values[1].get("amountNormalization").is_none());
     }
 
     fn normalization_fixture() -> CanonicalStore {

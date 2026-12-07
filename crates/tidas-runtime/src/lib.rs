@@ -3,8 +3,8 @@
 mod fs_transaction;
 
 pub use fs_transaction::{
-    PathOverlapError, StagedDirectory, StagedDirectoryError, parent_dir_or_current,
-    reject_overlapping_output,
+    PathOverlapError, StagedDirectory, StagedDirectoryError, is_portable_component,
+    parent_dir_or_current, reject_overlapping_output,
 };
 
 use std::fmt::Write as _;
@@ -280,18 +280,25 @@ impl<W: Write> JsonlSpool<W> {
             schema_version: SPOOL_SUMMARY_SCHEMA_V1.to_owned(),
             event_count: self.event_count,
             bytes: self.bytes,
-            sha256: digest_hex(self.hasher.finalize().as_slice()),
+            sha256: digest_hex(self.hasher.finalize()),
         };
         Ok((self.writer, summary))
     }
 }
 
-fn digest_hex(digest: &[u8]) -> String {
-    let mut output = String::with_capacity(digest.len() * 2);
-    for byte in digest {
+#[must_use]
+pub fn digest_hex(digest: impl AsRef<[u8]>) -> String {
+    let bytes = digest.as_ref();
+    let mut output = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
         write!(&mut output, "{byte:02x}").expect("writing to a String cannot fail");
     }
     output
+}
+
+#[must_use]
+pub fn sha256_hex(bytes: impl AsRef<[u8]>) -> String {
+    digest_hex(Sha256::digest(bytes.as_ref()))
 }
 
 #[derive(Debug, Error)]
@@ -384,6 +391,15 @@ mod tests {
             spool.push(&serde_json::json!({"too": "large"})),
             Err(RuntimeError::EventTooLarge { .. })
         ));
+    }
+
+    #[test]
+    fn digest_and_sha256_hex_produce_lowercase_hex() {
+        assert_eq!(digest_hex([0x00, 0x0a, 0xff]), "000aff");
+        assert_eq!(
+            sha256_hex(b""),
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
     }
 
     #[test]

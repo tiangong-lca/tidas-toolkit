@@ -4,12 +4,13 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
+use tidas_runtime::digest_hex;
 use walkdir::WalkDir;
 use zip::CompressionMethod;
 use zip::write::SimpleFileOptions;
 
 use crate::closure::ReleaseProfile;
-use crate::index::{DatasetEntry, contained, hex_digest, safe_relative, sha256_file};
+use crate::index::{DatasetEntry, contained, safe_relative, sha256_file};
 use crate::{
     ReferenceClosureReportV1, ReleaseArtifactV1, ReleaseDataFormat, ReleaseError, ReleasePackageV1,
     ReleaseRuntime,
@@ -109,7 +110,7 @@ pub(crate) fn artifact_set_hash(packages: &[ReleasePackageV1]) -> String {
             hasher.update(value.as_bytes());
         }
     }
-    hex_digest(hasher.finalize())
+    digest_hex(hasher.finalize())
 }
 
 fn package_members(

@@ -1,10 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt::Write as _;
 use std::sync::OnceLock;
 
 use serde::Deserialize;
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
+use tidas_runtime::sha256_hex;
 
 use crate::model::CanonicalEntity;
 
@@ -291,7 +290,7 @@ fn extension_registry() -> &'static ExtensionRegistry {
             "assets/eilcd/stylesheets/ILCDFlowCategorization_Reference.xml",
         )
         .expect("official ILCD taxonomy is a locked executable asset");
-        let official_sha256 = hex_sha256(official.bytes);
+        let official_sha256 = sha256_hex(official.bytes);
         assert_eq!(
             official_sha256, registry.base_taxonomy.sha256,
             "official ILCD taxonomy changed without an extension base-version decision"
@@ -303,15 +302,6 @@ fn extension_registry() -> &'static ExtensionRegistry {
         );
         registry
     })
-}
-
-fn hex_sha256(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .fold(String::with_capacity(64), |mut output, byte| {
-            write!(output, "{byte:02x}").expect("writing to a string cannot fail");
-            output
-        })
 }
 
 pub(crate) fn trace(classification: &CanonicalClassification, source_type: &str) -> Value {
@@ -376,7 +366,7 @@ mod tests {
             "assets/eilcd/stylesheets/ILCDFlowCategorization_Reference.xml",
         )
         .unwrap();
-        let digest = hex_sha256(asset.bytes);
+        let digest = sha256_hex(asset.bytes);
         assert_eq!(digest, extension_registry().base_taxonomy.sha256);
         let official = std::str::from_utf8(asset.bytes).unwrap();
         for extension_id in extension_ids() {

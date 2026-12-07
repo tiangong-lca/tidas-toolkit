@@ -4,12 +4,11 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
-    fmt::Write,
     fs,
     io::Read,
     path::{Path, PathBuf},
 };
-use tidas_runtime::MemoryReservation;
+use tidas_runtime::{MemoryReservation, digest_hex, sha256_hex};
 
 #[derive(Default)]
 pub(crate) struct FlowEvidenceIndex {
@@ -31,7 +30,7 @@ impl FlowEvidenceIndex {
             .ok_or(ValidationError::SizeOverflow)?;
         let _document = request.memory_budget.reserve(estimate)?;
         let bytes = fs::read(path)?;
-        let hash = digest_hex(&Sha256::digest(&bytes));
+        let hash = sha256_hex(&bytes);
         let path_cost =
             u64::try_from(path.as_os_str().len()).map_err(|_| ValidationError::SizeOverflow)?;
         self.reservations
@@ -83,7 +82,7 @@ impl FlowEvidenceIndex {
                 }
                 hash.update(&buffer[..count]);
             }
-            if digest_hex(&hash.finalize()) != *expected {
+            if digest_hex(hash.finalize()) != *expected {
                 return Err(ValidationError::FlowEvidenceDrift(path.clone()));
             }
         }
@@ -131,12 +130,4 @@ impl FlowEvidenceIndex {
             .collect();
         Ok((flows, reservation))
     }
-}
-
-fn digest_hex(digest: &[u8]) -> String {
-    let mut output = String::with_capacity(digest.len() * 2);
-    for byte in digest {
-        write!(&mut output, "{byte:02x}").expect("writing to a String cannot fail");
-    }
-    output
 }

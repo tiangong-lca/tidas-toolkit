@@ -228,6 +228,7 @@ mod tests {
         MissingLciaMethods,
         PermissionDeniedOnFlows,
         MidStreamFailureOnProcesses(&'static str),
+        LifeCycleModelGolden,
     }
 
     fn spawn_mock_pg(behavior: MockBehavior) -> (u16, thread::JoinHandle<()>) {
@@ -399,15 +400,55 @@ mod tests {
                         continue;
                     }
                     if current_query.contains("FROM contacts") {
+                        if matches!(behavior, MockBehavior::LifeCycleModelGolden) {
+                            write_data_row(
+                                stream,
+                                &[
+                                    "66666666-6666-4666-8666-666666666666",
+                                    r#"{"contactDataSet":{"contactInformation":{"dataSetInformation":{"common:UUID":"66666666-6666-4666-8666-666666666666"}}}}"#,
+                                    "01.00.000",
+                                ],
+                            );
+                            write_data_row(
+                                stream,
+                                &[
+                                    "66666666-6666-4666-8666-666666666666",
+                                    r#"{"contactDataSet":{"contactInformation":{"dataSetInformation":{"common:UUID":"66666666-6666-4666-8666-666666666666"}}}}"#,
+                                    "01.00.001",
+                                ],
+                            );
+                            write_pg_message(stream, b'C', b"SELECT 2\0");
+                        } else {
+                            write_data_row(
+                                stream,
+                                &[
+                                    "11111111-1111-4111-8111-111111111111",
+                                    r#"{"contactDataSet":{}}"#,
+                                    "01.00.000",
+                                ],
+                            );
+                            write_pg_message(stream, b'C', b"SELECT 1\0");
+                        }
+                    } else if matches!(behavior, MockBehavior::LifeCycleModelGolden)
+                        && current_query.contains("FROM lifecyclemodels")
+                    {
                         write_data_row(
                             stream,
                             &[
                                 "11111111-1111-4111-8111-111111111111",
-                                r#"{"contactDataSet":{}}"#,
+                                r##"{"lifeCycleModelDataSet":{"@xmlns":"http://eplca.jrc.ec.europa.eu/ILCD/LifeCycleModel/2017","@xmlns:common":"http://lca.jrc.it/ILCD/Common","@version":"1.1","lifeCycleModelInformation":{"dataSetInformation":{"common:UUID":"11111111-1111-4111-8111-111111111111","name":{"baseName":{"@xml:lang":"en","#text":"Golden model v0"}}},"quantitativeReference":{"referenceToReferenceProcess":0}},"administrativeInformation":{"publicationAndOwnership":{"common:dataSetVersion":"01.00.000","common:referenceToOwnershipOfDataSet":{"@type":"contact data set","@refObjectId":"66666666-6666-4666-8666-666666666666","@version":"01.00.000","@uri":"../contacts/66666666-6666-4666-8666-666666666666_01.00.000.xml"}}}}}"##,
                                 "01.00.000",
                             ],
                         );
-                        write_pg_message(stream, b'C', b"SELECT 1\0");
+                        write_data_row(
+                            stream,
+                            &[
+                                "11111111-1111-4111-8111-111111111111",
+                                r##"{"lifeCycleModelDataSet":{"@xmlns":"http://eplca.jrc.ec.europa.eu/ILCD/LifeCycleModel/2017","@xmlns:common":"http://lca.jrc.it/ILCD/Common","@version":"1.1","lifeCycleModelInformation":{"dataSetInformation":{"common:UUID":"11111111-1111-4111-8111-111111111111","name":{"baseName":{"@xml:lang":"en","#text":"Golden model v1"}}},"quantitativeReference":{"referenceToReferenceProcess":0}},"administrativeInformation":{"publicationAndOwnership":{"common:dataSetVersion":"01.00.001","common:referenceToPrecedingDataSetVersion":{"@type":"life cycle model data set","@refObjectId":"11111111-1111-4111-8111-111111111111","@version":"01.00.000","@uri":"../lifecyclemodels/11111111-1111-4111-8111-111111111111_01.00.000.xml"},"common:referenceToOwnershipOfDataSet":{"@type":"contact data set","@refObjectId":"66666666-6666-4666-8666-666666666666","@version":"01.00.000","@uri":"../contacts/66666666-6666-4666-8666-666666666666_01.00.000.xml"}}}}}"##,
+                                "01.00.001",
+                            ],
+                        );
+                        write_pg_message(stream, b'C', b"SELECT 2\0");
                     } else if let MockBehavior::MidStreamFailureOnProcesses(sqlstate) = behavior
                         && current_query.contains("FROM processes")
                     {
@@ -518,5 +559,92 @@ mod tests {
             assert!(matches!(error, ExportError::Database(_)), "got {error:?}");
             assert_eq!(fs::read(&output).unwrap(), b"existing valid archive");
         }
+    }
+
+    #[test]
+    fn lifecycle_model_exact_casing_exports_and_roundtrips_deterministically() {
+        let directory = tempfile::tempdir().unwrap();
+        let tidas_zip_a = directory.path().join("tidas-a.zip");
+        let tidas_zip_b = directory.path().join("tidas-b.zip");
+        let (port_a, handle_a) = spawn_mock_pg(MockBehavior::LifeCycleModelGolden);
+        let report_a = run_export(&export_request(port_a, tidas_zip_a.clone())).unwrap();
+        handle_a.join().unwrap();
+        let (port_b, handle_b) = spawn_mock_pg(MockBehavior::LifeCycleModelGolden);
+        let report_b = run_export(&export_request(port_b, tidas_zip_b)).unwrap();
+        handle_b.join().unwrap();
+
+        assert_eq!(report_a.archive_sha256, report_b.archive_sha256);
+        let normalization = report_a.version_normalization.as_ref().unwrap();
+        assert_eq!(normalization.duplicate_dataset_count, 2);
+        assert_eq!(normalization.removed_records, 2);
+        assert_eq!(normalization.updated_references, 1);
+        assert_eq!(normalization.removed_preceding_references, 1);
+
+        let mut tidas_archive =
+            zip::ZipArchive::new(fs::File::open(&tidas_zip_a).unwrap()).unwrap();
+        assert!(
+            tidas_archive
+                .by_name("lifecyclemodels/11111111-1111-4111-8111-111111111111_01.00.000.json")
+                .is_err()
+        );
+        let mut model_json_bytes = Vec::new();
+        tidas_archive
+            .by_name("lifecyclemodels/11111111-1111-4111-8111-111111111111_01.00.001.json")
+            .unwrap()
+            .read_to_end(&mut model_json_bytes)
+            .unwrap();
+        let exported_json: Value = serde_json::from_slice(&model_json_bytes).unwrap();
+        assert!(exported_json.get("lifeCycleModelDataSet").is_some());
+        assert!(exported_json.get("lifecycleModelDataSet").is_none());
+        assert_eq!(
+            exported_json.pointer(
+                "/lifeCycleModelDataSet/administrativeInformation/publicationAndOwnership/common:referenceToOwnershipOfDataSet/@version"
+            ),
+            Some(&serde_json::json!("01.00.001"))
+        );
+        assert!(
+            exported_json
+                .pointer(
+                    "/lifeCycleModelDataSet/administrativeInformation/publicationAndOwnership/common:referenceToPrecedingDataSetVersion"
+                )
+                .is_none()
+        );
+
+        // Export the same mock DB in ILCD XML format and verify round-trip back to JSON.
+        let ilcd_zip = directory.path().join("ilcd.zip");
+        let (port_ilcd, handle_ilcd) = spawn_mock_pg(MockBehavior::LifeCycleModelGolden);
+        let mut ilcd_req = export_request(port_ilcd, ilcd_zip.clone());
+        ilcd_req.format = ExportFormat::Ilcd;
+        run_export(&ilcd_req).unwrap();
+        handle_ilcd.join().unwrap();
+
+        let mut ilcd_archive = zip::ZipArchive::new(fs::File::open(&ilcd_zip).unwrap()).unwrap();
+        let mut model_xml_bytes = Vec::new();
+        ilcd_archive
+            .by_name("lifecyclemodels/11111111-1111-4111-8111-111111111111_01.00.001.xml")
+            .unwrap()
+            .read_to_end(&mut model_xml_bytes)
+            .unwrap();
+        let xml_text = String::from_utf8(model_xml_bytes.clone()).unwrap();
+        assert!(xml_text.contains("<lifeCycleModelDataSet "));
+        assert!(xml_text.contains("<lifeCycleModelInformation>"));
+
+        let reparsed_bytes =
+            tidas_conversion::convert_xml_to_json(&model_xml_bytes, &CancellationToken::default())
+                .unwrap();
+        let reparsed: Value = serde_json::from_slice(&reparsed_bytes).unwrap();
+        assert!(reparsed.get("lifeCycleModelDataSet").is_some());
+        assert_eq!(
+            reparsed.pointer(
+                "/lifeCycleModelDataSet/lifeCycleModelInformation/dataSetInformation/name/baseName/#text"
+            ),
+            Some(&serde_json::json!("Golden model v1"))
+        );
+        assert_eq!(
+            reparsed.pointer(
+                "/lifeCycleModelDataSet/lifeCycleModelInformation/quantitativeReference/referenceToReferenceProcess"
+            ),
+            Some(&serde_json::json!("0"))
+        );
     }
 }
