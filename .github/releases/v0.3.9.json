@@ -1,0 +1,5 @@
+{
+  "request_schema": "tidas.release-request.v1",
+  "version": "0.3.9",
+  "target": "94cf8591195d27e1d7009c6b244ac7ee066b83a9"
+}
