@@ -1,5 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::str::FromStr;
 
+use bigdecimal::BigDecimal;
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
@@ -104,7 +106,13 @@ fn read_ecospold(
             );
             store.begin_process_exchanges(&process.internal_id)?;
             for (exchange_index, element) in exchange_nodes(dataset, version).enumerate() {
-                let flow = flow_entity(element, &entry.stable_key, exchange_index, version);
+                let mut flow = flow_entity(element, &entry.stable_key, exchange_index, version);
+                if let Some(existing) = store.get("flows", &flow.internal_id)?
+                    && !flow.raw.contains_key("flowName")
+                    && let Some(flow_name) = existing.raw.get("flowName").cloned()
+                {
+                    flow.raw.insert("flowName".to_owned(), flow_name);
+                }
                 super::generated_units::add_for_flow(store, &flow)?;
                 store.add(&flow)?;
                 let exchange = exchange_value(element, &flow, exchange_index, version);
@@ -544,10 +552,18 @@ fn flow_entity(
     if let Some(location) = location {
         raw.insert("location".to_owned(), Value::String(location.to_owned()));
     }
-    if let Some(unit) = element
+    let raw_unit = element
         .attr("unit")
-        .or_else(|| element.child_text("unitName"))
-    {
+        .or_else(|| element.child_text("unitName"));
+    let canonicalize_tech_unit = flow_type != "ELEMENTARY_FLOW" && declared_id.is_none();
+    let canonical_unit = raw_unit.map(|unit| {
+        if canonicalize_tech_unit {
+            canonical_technosphere_unit(unit).0
+        } else {
+            unit
+        }
+    });
+    if let Some(unit) = canonical_unit {
         raw.insert("unitName".to_owned(), Value::String(unit.to_owned()));
     }
     if let Some(cas) = element
@@ -591,7 +607,15 @@ fn flow_entity(
             "exchange": element.trace(&[])
         }),
     );
-    let stable_seed = flow_stable_seed(element, version, flow_type, &name, sub_category, location);
+    let stable_seed = flow_stable_seed(
+        element,
+        version,
+        flow_type,
+        &name,
+        sub_category,
+        location,
+        canonical_unit.unwrap_or_default(),
+    );
     CanonicalEntity {
         entity_type: "flows".to_owned(),
         internal_id: declared_id.map_or_else(|| stable_id(&stable_seed), ToOwned::to_owned),
@@ -607,6 +631,25 @@ fn flow_entity(
     }
 }
 
+fn canonical_technosphere_unit(raw_unit: &str) -> (&str, Option<&'static str>) {
+    let trimmed = raw_unit.trim();
+    match trimmed {
+        "MJ" => return ("MJ", None),
+        "kWh" | "kwh" | "KWH" | "KWh" => return ("MJ", Some("3.6")),
+        "MWh" | "MWH" => return ("MJ", Some("3600")),
+        "Wh" => return ("MJ", Some("0.0036")),
+        "GJ" => return ("MJ", Some("1000")),
+        "kJ" | "KJ" => return ("MJ", Some("0.001")),
+        _ => {}
+    }
+    match trimmed.to_ascii_lowercase().as_str() {
+        "nm3" | "nm^3" | "nm³" | "m3" | "m^3" | "m³" => ("m3", None),
+        "p" | "unit" | "units" | "unit(s)" | "item" | "items" | "item(s)" | "piece" | "pieces"
+        | "pcs" => ("p", None),
+        _ => (trimmed, None),
+    }
+}
+
 fn flow_stable_seed(
     element: &XmlNode,
     version: EcoSpoldVersion,
@@ -614,25 +657,37 @@ fn flow_stable_seed(
     name: &str,
     sub_category: Option<&str>,
     location: Option<&str>,
+    canonical_unit: &str,
 ) -> String {
-    let mut stable_seed = format!(
-        "{}/flow/{flow_type}/{name}/{}/{}/{}/{}",
-        version.format(),
-        element.attr("CASNumber").unwrap_or_default(),
-        element
-            .attr("formula")
-            .or_else(|| element.child_text("sumFormula"))
-            .unwrap_or_default(),
-        element.attr("category").unwrap_or_default(),
-        element
-            .attr("unit")
-            .or_else(|| element.child_text("unitName"))
-            .unwrap_or_default()
-    );
-    if let Some(sub_category) = sub_category {
-        stable_seed.push_str("|sub=");
-        stable_seed.push_str(sub_category);
+    let cas = element.attr("CASNumber").unwrap_or_default();
+    let formula = element
+        .attr("formula")
+        .or_else(|| element.child_text("sumFormula"))
+        .unwrap_or_default();
+    if flow_type == "ELEMENTARY_FLOW" {
+        let mut stable_seed = format!(
+            "{}/flow/{flow_type}/{name}/{cas}/{formula}/{}/{canonical_unit}",
+            version.format(),
+            element.attr("category").unwrap_or_default(),
+        );
+        if let Some(sub_category) = sub_category {
+            stable_seed.push_str("|sub=");
+            stable_seed.push_str(sub_category);
+        }
+        if let Some(location) = location {
+            stable_seed.push_str("|loc=");
+            stable_seed.push_str(location);
+        }
+        return stable_seed;
     }
+    // Product/Waste technosphere identity ignores drifting consumer/provider
+    // `category`/`subCategory` strings and uses the canonicalized unit so
+    // aliases (`Nm3`/`m3`, `p`/`unit`, `kWh`/`MJ`) share one stable UUIDv5.
+    let mut stable_seed = format!(
+        "{}/flow/{flow_type}/{}/{cas}/{formula}/{canonical_unit}",
+        version.format(),
+        name.trim(),
+    );
     if let Some(location) = location {
         stable_seed.push_str("|loc=");
         stable_seed.push_str(location);
@@ -851,9 +906,23 @@ fn exchange_value(
         .or_else(|| element.attr("meanValue"))
         .or_else(|| element.child_text("amount"))
         .unwrap_or("0");
-    let unit = element
+    let raw_unit = element
         .attr("unit")
         .or_else(|| element.child_text("unitName"));
+    let canonicalize_tech_unit = flow
+        .raw
+        .get("flowType")
+        .and_then(Value::as_str)
+        .is_some_and(|flow_type| flow_type != "ELEMENTARY_FLOW")
+        && flow.external_id.is_none();
+    let (canonical_unit, unit_scale_factor) = match raw_unit {
+        Some(unit) if canonicalize_tech_unit => {
+            let (canon, factor) = canonical_technosphere_unit(unit);
+            (Some(canon), factor)
+        }
+        Some(unit) => (Some(unit), None),
+        None => (None, None),
+    };
     let mut value = Map::from_iter([
         ("internalId".to_owned(), json!(index.saturating_add(1))),
         (
@@ -875,8 +944,13 @@ fn exchange_value(
             Value::String(version.format().to_owned()),
         ),
     ]);
-    if let Some(unit) = unit {
+    if let Some(unit) = canonical_unit {
         value.insert("unitName".to_owned(), Value::String(unit.to_owned()));
+        if let Some(raw) = raw_unit.map(str::trim)
+            && raw != unit
+        {
+            value.insert("sourceUnitName".to_owned(), Value::String(raw.to_owned()));
+        }
     }
     if let Some(location) = declared(
         element
@@ -886,7 +960,57 @@ fn exchange_value(
         value.insert("location".to_owned(), Value::String(location.to_owned()));
     }
     apply_exchange_semantics(element, version, &mut value);
+    if let (Some(factor_str), Some(raw), Some(canon)) =
+        (unit_scale_factor, raw_unit.map(str::trim), canonical_unit)
+    {
+        rescale_exchange_for_canonical_unit(&mut value, factor_str, raw, canon);
+    }
     value
+}
+
+fn rescale_exchange_for_canonical_unit(
+    exchange: &mut Map<String, Value>,
+    factor_str: &str,
+    source_unit: &str,
+    target_unit: &str,
+) {
+    let Ok(factor) = BigDecimal::from_str(factor_str) else {
+        return;
+    };
+    let Some(raw_amount) = exchange
+        .get("amount")
+        .and_then(Value::as_str)
+        .map(ToOwned::to_owned)
+    else {
+        return;
+    };
+    let Ok(parsed_amount) = BigDecimal::from_str(raw_amount.trim()) else {
+        return;
+    };
+    exchange.insert("sourceAmount".to_owned(), Value::String(raw_amount));
+    exchange.insert(
+        "amount".to_owned(),
+        Value::String((parsed_amount * &factor).normalized().to_string()),
+    );
+    for key in ["minimumAmount", "maximumAmount", "productionVolumeAmount"] {
+        if let Some(raw_bound) = exchange.get(key).and_then(Value::as_str)
+            && let Ok(parsed_bound) = BigDecimal::from_str(raw_bound.trim())
+        {
+            exchange.insert(
+                key.to_owned(),
+                Value::String((parsed_bound * &factor).normalized().to_string()),
+            );
+        }
+    }
+    exchange.insert(
+        "amountNormalization".to_owned(),
+        json!({
+            "factor": factor_str,
+            "sourceUnit": source_unit,
+            "targetUnit": target_unit,
+            "crossProperty": false,
+        }),
+    );
 }
 
 fn apply_exchange_semantics(
@@ -1467,5 +1591,106 @@ mod tests {
                 .any(|name| name == "Particulates, < 2.5 um"),
             "unexpected flow names: {flow_names:?}"
         );
+    }
+
+    #[test]
+    fn ecospold1_canonicalizes_technosphere_unit_aliases_energy_and_drifting_categories() {
+        let xml = r#"<ecoSpold xmlns="http://www.EcoInvent.org/EcoSpold01">
+          <dataset>
+            <metaInformation>
+              <processInformation>
+                <referenceFunction name="Natural gas, at production" category="natural gas" subCategory="production"/>
+                <geography location="DZ"/>
+              </processInformation>
+            </metaInformation>
+            <flowData>
+              <exchange number="1" name="Natural gas, at production" category="natural gas" subCategory="production" location="DZ" unit="Nm3" meanValue="1" outputGroup="0" treatmentStandardsRoutes="extraction route"/>
+              <exchange number="2" name="Borehole heat exchanger, 300m" category="heating systems" subCategory="infrastructure" location="CH" unit="p" meanValue="1" outputGroup="2" treatmentStandardsRoutes="infrastructure route"/>
+              <exchange number="3" name="Electricity, natural gas, at power plant" category="electricity by fuel" subCategory="gas" location="FI" unit="MJ" meanValue="1" outputGroup="2" treatmentStandardsRoutes="power plant"/>
+            </flowData>
+          </dataset>
+          <dataset>
+            <metaInformation>
+              <processInformation>
+                <referenceFunction name="Downstream consumer" category="energy" subCategory="mix"/>
+                <geography location="RER"/>
+              </processInformation>
+            </metaInformation>
+            <flowData>
+              <exchange number="1" name="Downstream consumer" category="energy" subCategory="mix" location="RER" unit="kg" meanValue="1" outputGroup="0" treatmentStandardsRoutes="consumer route"/>
+              <exchange number="2" name="Natural gas, at production" category="fuels" subCategory="imported gas" location="DZ" unit="m3" meanValue="2.5" inputGroup="5"/>
+              <exchange number="3" name="Borehole heat exchanger, 300m" category="geothermal" subCategory="unspecified" location="CH" unit="unit" meanValue="0.01" inputGroup="5"/>
+              <exchange number="4" name="Borehole heat exchanger, 300m" category="" subCategory="" location="CH" unit="piece" meanValue="0.02" inputGroup="5"/>
+              <exchange number="5" name="Electricity, natural gas, at power plant" category="electricity" subCategory="unspecified" location="FI" unit="kWh" meanValue="0.0156738333179065" minValue="0.01" maxValue="0.02" inputGroup="5"/>
+            </flowData>
+          </dataset>
+        </ecoSpold>"#;
+
+        let directory = tempdir().unwrap();
+        let source = directory.path().join("bafu_unit_splits.xml");
+        std::fs::write(&source, xml).unwrap();
+        let cancellation = CancellationToken::default();
+        let memory_budget = MemoryBudget::new(16 * 1024 * 1024);
+        let mut store = CanonicalStore::create(Some(directory.path())).unwrap();
+        let mut issues = IssueSpool::new(Vec::new(), 64 * 1024);
+        read_ecospold(
+            &AdapterContext {
+                source: &source,
+                cancellation: &cancellation,
+                memory_budget: &memory_budget,
+                max_entry_bytes: 1024 * 1024,
+            },
+            &mut store,
+            &mut issues,
+            EcoSpoldVersion::One,
+        )
+        .unwrap();
+
+        let processes: Vec<CanonicalEntity> = store
+            .iter_type("processes")
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+        assert_eq!(processes.len(), 2);
+        let provider_ex: Vec<Map<String, Value>> = store
+            .iter_process_exchanges(&processes[0].internal_id)
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+        let consumer_ex: Vec<Map<String, Value>> = store
+            .iter_process_exchanges(&processes[1].internal_id)
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+
+        // Nm3 vs m3 + drifting category/subCategory -> identical flow UUID
+        assert_eq!(provider_ex[0]["flowRefId"], consumer_ex[1]["flowRefId"]);
+        assert_eq!(provider_ex[0]["unitName"], "m3");
+        assert_eq!(provider_ex[0]["sourceUnitName"], "Nm3");
+        assert_eq!(consumer_ex[1]["unitName"], "m3");
+        assert_eq!(consumer_ex[1]["amount"], "2.5");
+
+        // p vs unit vs piece + drifting/empty category -> identical flow UUID
+        assert_eq!(provider_ex[1]["flowRefId"], consumer_ex[2]["flowRefId"]);
+        assert_eq!(provider_ex[1]["flowRefId"], consumer_ex[3]["flowRefId"]);
+        assert_eq!(provider_ex[1]["unitName"], "p");
+        assert_eq!(consumer_ex[2]["unitName"], "p");
+        assert_eq!(consumer_ex[2]["sourceUnitName"], "unit");
+        assert_eq!(consumer_ex[3]["sourceUnitName"], "piece");
+
+        // MJ vs kWh -> identical flow UUID + exact 3.6 MJ/kWh scaling on amount and bounds
+        assert_eq!(provider_ex[2]["flowRefId"], consumer_ex[4]["flowRefId"]);
+        assert_eq!(provider_ex[2]["unitName"], "MJ");
+        assert_eq!(provider_ex[2]["amount"], "1");
+        assert_eq!(consumer_ex[4]["unitName"], "MJ");
+        assert_eq!(consumer_ex[4]["sourceUnitName"], "kWh");
+        assert_eq!(consumer_ex[4]["sourceAmount"], "0.0156738333179065");
+        assert_eq!(consumer_ex[4]["amount"], "0.0564257999444634");
+        assert_eq!(consumer_ex[4]["minimumAmount"], "0.036");
+        assert_eq!(consumer_ex[4]["maximumAmount"], "0.072");
+
+        // Millijoule must NOT be confused with megajoule
+        assert_eq!(canonical_technosphere_unit("mJ"), ("mJ", None));
+        assert_eq!(canonical_technosphere_unit("MJ"), ("MJ", None));
     }
 }

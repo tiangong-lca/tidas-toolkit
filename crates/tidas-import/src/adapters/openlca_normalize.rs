@@ -5,6 +5,10 @@ use bigdecimal::BigDecimal;
 use serde_json::{Map, Value, json};
 
 use super::{AdapterContext, AdapterError};
+use crate::normalization::{
+    FlowDatasetType, avoided_canonical_is_input, elementary_root_category,
+    elementary_root_for_path, negate_decimal_text, negate_exchange_bounds,
+};
 use crate::report::{ImportIssue, IssueSeverity, IssueSink};
 use crate::store::CanonicalStore;
 
@@ -98,6 +102,269 @@ pub(super) fn normalize_exchange_amounts(
     }
     emit_issues(&stats, issues)?;
     Ok(())
+}
+
+struct FlowDirectionInfo {
+    flow_type: FlowDatasetType,
+    elementary_root: Option<String>,
+}
+
+#[derive(Default)]
+struct DirectionAvoidedStats {
+    avoided_normalized: u64,
+    avoided_unresolved: u64,
+    avoided_samples: Vec<Value>,
+    elementary_direction_normalized: u64,
+    elementary_direction_unresolved: u64,
+    elementary_samples: Vec<Value>,
+}
+
+pub(super) fn normalize_exchange_directions_and_avoided(
+    context: &AdapterContext<'_>,
+    store: &CanonicalStore,
+    issues: &mut dyn IssueSink,
+) -> Result<(), AdapterError> {
+    let flow_info = build_flow_direction_index(context, store)?;
+    let mut stats = DirectionAvoidedStats::default();
+    for process_id in store.iter_type_ids("processes")? {
+        context.cancellation.check()?;
+        let process_id = process_id?;
+        store.rewrite_process_exchanges::<AdapterError>(&process_id, |exchange| {
+            context.cancellation.check()?;
+            normalize_exchange_direction_and_avoided(&process_id, exchange, &flow_info, &mut stats);
+            Ok(())
+        })?;
+    }
+    emit_direction_and_avoided_issues(&stats, issues)?;
+    Ok(())
+}
+
+fn build_flow_direction_index(
+    context: &AdapterContext<'_>,
+    store: &CanonicalStore,
+) -> Result<BTreeMap<String, FlowDirectionInfo>, AdapterError> {
+    let mut index = BTreeMap::new();
+    for flow in store.iter_type("flows")? {
+        context.cancellation.check()?;
+        let flow = flow?;
+        let flow_type =
+            FlowDatasetType::from_source(flow.raw.get("flowType").and_then(Value::as_str));
+        let elementary_root = if flow_type == FlowDatasetType::Elementary {
+            elementary_root_category(&flow)
+        } else {
+            None
+        };
+        index.insert(
+            flow.internal_id,
+            FlowDirectionInfo {
+                flow_type,
+                elementary_root,
+            },
+        );
+    }
+    Ok(index)
+}
+
+fn normalize_exchange_direction_and_avoided(
+    process_id: &str,
+    exchange: &mut Map<String, Value>,
+    flow_info: &BTreeMap<String, FlowDirectionInfo>,
+    stats: &mut DirectionAvoidedStats,
+) {
+    let flow_record = string(exchange.get("flowRefId")).and_then(|id| flow_info.get(id));
+    let flow_type = flow_record.map_or_else(
+        || {
+            FlowDatasetType::from_source(
+                exchange
+                    .get("flow")
+                    .and_then(Value::as_object)
+                    .and_then(|flow| flow.get("flowType"))
+                    .and_then(Value::as_str),
+            )
+        },
+        |info| info.flow_type,
+    );
+    let is_avoided = exchange
+        .get("isAvoidedProduct")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    if is_avoided && flow_type != FlowDatasetType::Elementary {
+        apply_avoided_normalization(process_id, exchange, flow_type, stats);
+        return;
+    }
+    if flow_type == FlowDatasetType::Elementary {
+        let root_id = flow_record
+            .and_then(|info| info.elementary_root.clone())
+            .or_else(|| inline_elementary_root(exchange));
+        if let Some(root_id) = root_id {
+            apply_elementary_direction_normalization(process_id, exchange, &root_id, stats);
+        }
+    }
+}
+
+fn inline_elementary_root(exchange: &Map<String, Value>) -> Option<String> {
+    let flow = exchange.get("flow")?.as_object()?;
+    let segments = super::openlca_jsonld::extract_category_path(flow.get("category"));
+    if segments.is_empty() {
+        return None;
+    }
+    let name = flow.get("name").and_then(Value::as_str);
+    elementary_root_for_path(&segments, name)
+}
+
+fn apply_avoided_normalization(
+    process_id: &str,
+    exchange: &mut Map<String, Value>,
+    flow_type: FlowDatasetType,
+    stats: &mut DirectionAvoidedStats,
+) {
+    if exchange
+        .get("avoidedProductApplied")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+    {
+        return;
+    }
+    let Some(raw_amount) = amount_string(exchange.get("amount")) else {
+        stats.avoided_unresolved = stats.avoided_unresolved.saturating_add(1);
+        return;
+    };
+    let Some(negated) = negate_decimal_text(&raw_amount) else {
+        stats.avoided_unresolved = stats.avoided_unresolved.saturating_add(1);
+        return;
+    };
+    let source_is_input = exchange
+        .get("isInput")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let canonical_is_input = avoided_canonical_is_input(flow_type);
+    if !exchange.contains_key("sourceAmount") {
+        exchange.insert("sourceAmount".to_owned(), Value::String(raw_amount));
+    }
+    exchange.insert("sourceIsInput".to_owned(), Value::Bool(source_is_input));
+    exchange.insert("isInput".to_owned(), Value::Bool(canonical_is_input));
+    exchange.insert("amount".to_owned(), Value::String(negated));
+    negate_exchange_bounds(exchange);
+    exchange.insert("avoidedProductApplied".to_owned(), Value::Bool(true));
+    exchange.insert(
+        "avoidedProductNormalization".to_owned(),
+        json!({
+            "sourceDirection": direction_label(source_is_input),
+            "canonicalDirection": direction_label(canonical_is_input),
+            "flowType": flow_type.as_tidas(),
+            "amountNegated": true,
+        }),
+    );
+    stats.avoided_normalized = stats.avoided_normalized.saturating_add(1);
+    if stats.avoided_samples.len() < 20 {
+        stats.avoided_samples.push(json!({
+            "process_id": process_id,
+            "internalId": exchange.get("internalId").cloned().unwrap_or(Value::Null),
+            "flowRefId": exchange.get("flowRefId").cloned().unwrap_or(Value::Null),
+            "canonicalDirection": direction_label(canonical_is_input),
+        }));
+    }
+}
+
+fn apply_elementary_direction_normalization(
+    process_id: &str,
+    exchange: &mut Map<String, Value>,
+    root_id: &str,
+    stats: &mut DirectionAvoidedStats,
+) {
+    let canonical_is_input = match root_id {
+        "1" => false,
+        "2" => true,
+        _ => return,
+    };
+    let source_is_input = exchange
+        .get("isInput")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    if source_is_input == canonical_is_input {
+        return;
+    }
+    let Some(raw_amount) = amount_string(exchange.get("amount")) else {
+        stats.elementary_direction_unresolved =
+            stats.elementary_direction_unresolved.saturating_add(1);
+        return;
+    };
+    let Some(negated) = negate_decimal_text(&raw_amount) else {
+        stats.elementary_direction_unresolved =
+            stats.elementary_direction_unresolved.saturating_add(1);
+        return;
+    };
+    if !exchange.contains_key("sourceAmount") {
+        exchange.insert("sourceAmount".to_owned(), Value::String(raw_amount));
+    }
+    exchange.insert("sourceIsInput".to_owned(), Value::Bool(source_is_input));
+    exchange.insert("isInput".to_owned(), Value::Bool(canonical_is_input));
+    exchange.insert("amount".to_owned(), Value::String(negated));
+    negate_exchange_bounds(exchange);
+    exchange.insert(
+        "elementaryDirectionNormalization".to_owned(),
+        json!({
+            "sourceDirection": direction_label(source_is_input),
+            "canonicalDirection": direction_label(canonical_is_input),
+            "elementaryRootCategoryId": root_id,
+            "amountNegated": true,
+        }),
+    );
+    stats.elementary_direction_normalized = stats.elementary_direction_normalized.saturating_add(1);
+    if stats.elementary_samples.len() < 20 {
+        stats.elementary_samples.push(json!({
+            "process_id": process_id,
+            "internalId": exchange.get("internalId").cloned().unwrap_or(Value::Null),
+            "flowRefId": exchange.get("flowRefId").cloned().unwrap_or(Value::Null),
+            "sourceDirection": direction_label(source_is_input),
+            "canonicalDirection": direction_label(canonical_is_input),
+        }));
+    }
+}
+
+fn emit_direction_and_avoided_issues(
+    stats: &DirectionAvoidedStats,
+    issues: &mut dyn IssueSink,
+) -> Result<(), AdapterError> {
+    if stats.avoided_normalized > 0 || stats.avoided_unresolved > 0 {
+        issues.push(&ImportIssue {
+            severity: IssueSeverity::Warning,
+            code: "openlca_avoided_exchanges_normalized".to_owned(),
+            message: "Normalized openLCA avoided product/waste exchanges onto canonical signed avoided-burden semantics.".to_owned(),
+            source_object: None,
+            context: BTreeMap::from([
+                ("normalized".to_owned(), json!(stats.avoided_normalized)),
+                ("unresolved".to_owned(), json!(stats.avoided_unresolved)),
+                ("samples".to_owned(), Value::Array(stats.avoided_samples.clone())),
+            ]),
+        })?;
+    }
+    if stats.elementary_direction_normalized > 0 || stats.elementary_direction_unresolved > 0 {
+        issues.push(&ImportIssue {
+            severity: IssueSeverity::Warning,
+            code: "openlca_elementary_direction_normalized".to_owned(),
+            message: "Normalized direction-flipped openLCA elementary exchanges onto canonical ILCD/EF direction with negated amounts.".to_owned(),
+            source_object: None,
+            context: BTreeMap::from([
+                ("normalized".to_owned(), json!(stats.elementary_direction_normalized)),
+                ("unresolved".to_owned(), json!(stats.elementary_direction_unresolved)),
+                ("samples".to_owned(), Value::Array(stats.elementary_samples.clone())),
+            ]),
+        })?;
+    }
+    Ok(())
+}
+
+const fn direction_label(is_input: bool) -> &'static str {
+    if is_input { "Input" } else { "Output" }
+}
+
+fn amount_string(value: Option<&Value>) -> Option<String> {
+    match value? {
+        Value::String(text) => Some(text.clone()),
+        Value::Number(number) => Some(number.to_string()),
+        _ => None,
+    }
 }
 
 fn emit_issues(stats: &Stats, issues: &mut dyn IssueSink) -> Result<(), AdapterError> {
@@ -560,6 +827,27 @@ mod tests {
             .unwrap();
         assert_eq!(values[1]["amount"], "500");
         assert!(values[1].get("amountNormalization").is_none());
+    }
+
+    #[test]
+    fn direction_and_avoided_normalization_aborts_cleanly_when_cancelled() {
+        let store = normalization_fixture();
+        let cancellation = CancellationToken::default();
+        cancellation.cancel();
+        let memory_budget = MemoryBudget::new(4 * 1024 * 1024);
+        let context = AdapterContext {
+            source: Path::new("fixture"),
+            cancellation: &cancellation,
+            memory_budget: &memory_budget,
+            max_entry_bytes: 1024,
+        };
+        let mut issues = IssueSpool::new(Vec::new(), 64 * 1024);
+        let error =
+            normalize_exchange_directions_and_avoided(&context, &store, &mut issues).unwrap_err();
+        assert!(matches!(
+            error,
+            AdapterError::Runtime(tidas_runtime::RuntimeError::Cancelled)
+        ));
     }
 
     fn normalization_fixture() -> CanonicalStore {

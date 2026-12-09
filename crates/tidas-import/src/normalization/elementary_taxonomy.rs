@@ -7,7 +7,7 @@ use tidas_runtime::sha256_hex;
 
 use crate::model::CanonicalEntity;
 
-use super::FlowDatasetType;
+use super::{FlowDatasetType, FlowNormalizationError};
 
 const BASE_TAXONOMY_ID: &str = "ilcd-flow-categorization";
 const BASE_TAXONOMY_VERSION: &str = "1.1";
@@ -33,9 +33,10 @@ pub struct CanonicalClassification {
 pub(super) fn normalize(
     entity: &CanonicalEntity,
     dataset_type: FlowDatasetType,
-) -> CanonicalClassification {
+    source_object: &str,
+) -> Result<CanonicalClassification, FlowNormalizationError> {
     if dataset_type != FlowDatasetType::Elementary {
-        return CanonicalClassification {
+        return Ok(CanonicalClassification {
             categories: Vec::new(),
             taxonomy_id: "cpc".to_owned(),
             taxonomy_version: "2.1".to_owned(),
@@ -43,66 +44,33 @@ pub(super) fn normalize(
             source_path: entity.category_path.clone(),
             source_evidence: json!({"categoryPath": entity.category_path}),
             match_kind: "non-elementary".to_owned(),
-        };
+        });
     }
     let source_evidence = entity
         .raw
         .get("elementaryCategorization")
         .cloned()
         .unwrap_or_else(|| json!({"categoryPath": entity.category_path}));
-    let source_categories = entity
-        .raw
-        .get("elementaryCategorization")
-        .and_then(Value::as_array)
-        .map(|items| {
-            items
-                .iter()
-                .filter_map(|item| item.get("text").and_then(Value::as_str))
-                .map(ToOwned::to_owned)
-                .collect::<Vec<_>>()
-        })
-        .filter(|items| !items.is_empty())
-        .unwrap_or_else(|| entity.category_path.clone());
-    if let Some(categories) = exact_path(&source_categories) {
-        let extension = extension_ids();
-        let extension_node_id = categories
-            .iter()
-            .rev()
-            .find(|category| extension.contains(&category.category_id))
-            .map(|category| category.category_id.clone());
-        return CanonicalClassification {
+    let source_categories = source_categories_for(entity);
+    if let Some((categories, match_kind)) =
+        classify_elementary_path(&source_categories, entity.name.as_deref())
+    {
+        return Ok(classification_from_categories(
             categories,
-            taxonomy_id: if extension_node_id.is_some() {
-                extension_registry().taxonomy_id.clone()
-            } else {
-                BASE_TAXONOMY_ID.to_owned()
-            },
-            taxonomy_version: if extension_node_id.is_some() {
-                extension_registry().taxonomy_version.to_string()
-            } else {
-                BASE_TAXONOMY_VERSION.to_owned()
-            },
-            extension_node_id,
-            source_path: source_categories,
+            source_categories,
             source_evidence,
-            match_kind: "exact-path".to_owned(),
-        };
+            match_kind,
+        ));
     }
-    if let Some(categories) = deterministic_match(&source_categories) {
-        let extension_node_id = categories
-            .last()
-            .map(|category| category.category_id.clone());
-        return CanonicalClassification {
-            categories,
-            taxonomy_id: extension_registry().taxonomy_id.clone(),
-            taxonomy_version: extension_registry().taxonomy_version.to_string(),
-            extension_node_id,
+    if has_non_air_medium_indicator(&source_categories) {
+        return Err(FlowNormalizationError::UnmappedElementaryTaxonomy {
+            flow_id: entity.internal_id.clone(),
+            source_object: source_object.to_owned(),
             source_path: source_categories,
-            source_evidence,
-            match_kind: "deterministic-compartment".to_owned(),
-        };
+            reason: "source path contains non-air compartment/resource/land indicators and cannot fall back to air-unspecified",
+        });
     }
-    CanonicalClassification {
+    Ok(CanonicalClassification {
         categories: categories(&[
             "Emissions",
             "Emissions to air",
@@ -114,7 +82,93 @@ pub(super) fn normalize(
         source_path: source_categories,
         source_evidence,
         match_kind: "fallback-air-unspecified".to_owned(),
+    })
+}
+
+pub(super) fn elementary_root_category(entity: &CanonicalEntity) -> Option<String> {
+    let source_categories = source_categories_for(entity);
+    elementary_root_for_path(&source_categories, entity.name.as_deref())
+}
+
+pub(crate) fn elementary_root_for_path(
+    source_categories: &[String],
+    flow_name: Option<&str>,
+) -> Option<String> {
+    classify_elementary_path(source_categories, flow_name)
+        .and_then(|(categories, _)| categories.first().map(|cat| cat.category_id.clone()))
+}
+
+fn source_categories_for(entity: &CanonicalEntity) -> Vec<String> {
+    entity
+        .raw
+        .get("elementaryCategorization")
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|item| item.get("text").and_then(Value::as_str))
+                .map(ToOwned::to_owned)
+                .collect::<Vec<_>>()
+        })
+        .filter(|items| !items.is_empty())
+        .unwrap_or_else(|| entity.category_path.clone())
+}
+
+fn classification_from_categories(
+    categories: Vec<CanonicalCategory>,
+    source_path: Vec<String>,
+    source_evidence: Value,
+    match_kind: &str,
+) -> CanonicalClassification {
+    let extension = extension_ids();
+    let extension_node_id = categories
+        .iter()
+        .rev()
+        .find(|category| extension.contains(&category.category_id))
+        .map(|category| category.category_id.clone());
+    CanonicalClassification {
+        categories,
+        taxonomy_id: if extension_node_id.is_some() {
+            extension_registry().taxonomy_id.clone()
+        } else {
+            BASE_TAXONOMY_ID.to_owned()
+        },
+        taxonomy_version: if extension_node_id.is_some() {
+            extension_registry().taxonomy_version.to_string()
+        } else {
+            BASE_TAXONOMY_VERSION.to_owned()
+        },
+        extension_node_id,
+        source_path,
+        source_evidence,
+        match_kind: match_kind.to_owned(),
     }
+}
+
+fn classify_elementary_path(
+    source_categories: &[String],
+    flow_name: Option<&str>,
+) -> Option<(Vec<CanonicalCategory>, &'static str)> {
+    if let Some(categories) = exact_path(source_categories) {
+        return Some((categories, "exact-path"));
+    }
+    if let Some(categories) = deterministic_compartment_match(source_categories, flow_name) {
+        return Some((categories, "deterministic-compartment"));
+    }
+    let allow_legacy_extension_match = !has_non_air_medium_indicator(source_categories)
+        || (source_categories
+            .join(" ")
+            .to_ascii_lowercase()
+            .contains("industrial soil")
+            && !source_categories.iter().any(|segment| {
+                let lower = segment.to_ascii_lowercase();
+                lower.contains("resource") || lower.contains("water") || lower.contains("land")
+            }));
+    if allow_legacy_extension_match && let Some(categories) = deterministic_match(source_categories)
+    {
+        return Some((categories, "deterministic-compartment"));
+    }
+    None
 }
 
 fn exact_path(source: &[String]) -> Option<Vec<CanonicalCategory>> {
@@ -177,6 +231,353 @@ fn deterministic_match(source: &[String]) -> Option<Vec<CanonicalCategory>> {
         &["Emissions", "Emissions to air", leaf]
     };
     Some(categories(path))
+}
+
+fn deterministic_compartment_match(
+    source: &[String],
+    flow_name: Option<&str>,
+) -> Option<Vec<CanonicalCategory>> {
+    let segments: Vec<String> = source
+        .iter()
+        .map(|segment| segment.trim().to_ascii_lowercase())
+        .filter(|segment| !segment.is_empty())
+        .collect();
+    let body = match segments.first().map(String::as_str) {
+        Some("elementary flows" | "elementary flow") => &segments[1..],
+        Some(_) => &segments[..],
+        None => return None,
+    };
+    let head = body.first()?.as_str();
+    let tail = &body[1..];
+    if matches!(
+        head,
+        "ecosystem services" | "land use" | "land occupation" | "land transformation" | "land"
+    ) {
+        return Some(classify_land(body, flow_name));
+    }
+    if matches!(
+        head,
+        "economic issues"
+            | "social issues"
+            | "non material emissions"
+            | "non-material emissions"
+            | "other elementary flows"
+            | "economic"
+            | "social"
+    ) {
+        return Some(categories(&["Other elementary flows"]));
+    }
+    if head == "resource"
+        || head == "resources"
+        || head.starts_with("resource ")
+        || head.starts_with("resources ")
+    {
+        return classify_resource(head, tail, flow_name);
+    }
+    classify_emission(head, tail)
+}
+
+fn strip_non_fedefl(segments: &[String]) -> &[String] {
+    match segments.first().map(String::as_str) {
+        Some("non-fedefl" | "non fedefl") => &segments[1..],
+        _ => segments,
+    }
+}
+
+fn is_land_flow(segments: &[String], flow_name: Option<&str>) -> bool {
+    let segment_is_land = segments.iter().any(|segment| {
+        matches!(
+            segment.as_str(),
+            "land" | "in land" | "land use" | "land occupation" | "land transformation"
+        ) || segment.starts_with("land ")
+    });
+    if segment_is_land {
+        return true;
+    }
+    let Some(name) = flow_name.map(|value| value.trim().to_ascii_lowercase()) else {
+        return false;
+    };
+    name == "land use"
+        || name.starts_with("land use,")
+        || name.starts_with("land use ")
+        || name.starts_with("occupation,")
+        || name.starts_with("occupation ")
+        || name.starts_with("transformation,")
+        || name.starts_with("transformation ")
+        || name.contains("land occupation")
+        || name.contains("land transformation")
+}
+
+fn classify_land(segments: &[String], flow_name: Option<&str>) -> Vec<CanonicalCategory> {
+    let path_text = segments.join(" ");
+    let name_text = flow_name.map_or_else(String::new, |value| value.trim().to_ascii_lowercase());
+    if path_text.contains("occupation")
+        || name_text.starts_with("occupation")
+        || name_text.contains("land occupation")
+    {
+        categories(&["Land use", "Land occupation"])
+    } else if path_text.contains("transformation")
+        || name_text.starts_with("transformation")
+        || name_text.contains("land transformation")
+    {
+        categories(&["Land use", "Land transformation"])
+    } else {
+        categories(&["Land use"])
+    }
+}
+
+fn classify_resource(
+    head: &str,
+    tail: &[String],
+    flow_name: Option<&str>,
+) -> Option<Vec<CanonicalCategory>> {
+    let rest = strip_non_fedefl(tail);
+    if is_land_flow(rest, flow_name) {
+        return Some(classify_land(rest, flow_name));
+    }
+    if rest.is_empty() || (rest.len() == 1 && rest[0] == "unspecified") {
+        let path: &[&str] = if head.contains("water") {
+            &["Resources", "Resources from water"]
+        } else if head.contains("air") {
+            &["Resources", "Resources from air"]
+        } else if head.contains("biotic") || head.contains("biosphere") || head.contains("biomass")
+        {
+            &["Resources", "Resources from biosphere"]
+        } else if head.contains("ground") || head.contains("soil") || head.contains("subterranean")
+        {
+            &["Resources", "Resources from ground"]
+        } else {
+            &["Resources"]
+        };
+        return Some(categories(path));
+    }
+    let medium = rest[0].as_str();
+    let sub = &rest[1..];
+    let path: &[&str] = match medium {
+        "water" | "in water" | "from water" | "water body" | "fresh water" | "freshwater"
+        | "saline water" | "sea water" | "ocean" | "surface water" | "ground water"
+        | "groundwater" => &["Resources", "Resources from water"],
+        "air" | "in air" | "from air" | "atmosphere" | "troposphere" => {
+            // FEDEFL classifies underground gas reservoirs (e.g., natural gas, shale gas,
+            // methane, helium) under `resource/air/subterranean`; in ILCD these originate
+            // from ground rather than atmospheric air.
+            if sub
+                .iter()
+                .any(|segment| matches!(segment.as_str(), "subterranean" | "ground" | "in ground"))
+            {
+                &["Resources", "Resources from ground"]
+            } else {
+                &["Resources", "Resources from air"]
+            }
+        }
+        "biotic" | "biosphere" | "in biosphere" | "from biosphere" | "biomass" => {
+            &["Resources", "Resources from biosphere"]
+        }
+        "ground" | "in ground" | "from ground" | "soil" | "in soil" | "subterranean"
+        | "terrestrial" | "human-dominated" | "abiotic" => &["Resources", "Resources from ground"],
+        _ => return None,
+    };
+    Some(categories(path))
+}
+
+fn classify_emission(head: &str, tail: &[String]) -> Option<Vec<CanonicalCategory>> {
+    let (medium, sub) = if matches!(head, "emission" | "emissions") {
+        let rest = strip_non_fedefl(tail);
+        let Some(first) = rest.first().map(String::as_str) else {
+            return Some(categories(&["Emissions"]));
+        };
+        if matches!(
+            first,
+            "economic" | "social" | "non-material" | "non material"
+        ) {
+            return Some(categories(&["Other elementary flows"]));
+        }
+        let medium = emission_medium_from_segment(first)?;
+        (medium, &rest[1..])
+    } else if let Some(rest_head) = head
+        .strip_prefix("emissions to ")
+        .or_else(|| head.strip_prefix("emission to "))
+    {
+        let medium = emission_medium_from_segment(rest_head)?;
+        (medium, tail)
+    } else {
+        let medium = emission_medium_from_segment(head)?;
+        (medium, tail)
+    };
+    match medium {
+        EmissionMedium::Air => Some(classify_air_emission(sub)),
+        EmissionMedium::Water => Some(classify_water_emission(sub)),
+        EmissionMedium::Soil => Some(classify_soil_emission(sub)),
+        EmissionMedium::IndustrialSoil => Some(categories(&[
+            "Emissions",
+            "Emissions to industrial soil",
+            "Other emissions to industrial soil",
+        ])),
+    }
+}
+
+#[derive(Clone, Copy)]
+enum EmissionMedium {
+    Air,
+    Water,
+    Soil,
+    IndustrialSoil,
+}
+
+fn emission_medium_from_segment(segment: &str) -> Option<EmissionMedium> {
+    match segment {
+        "air" | "emission to air" | "emissions to air" => Some(EmissionMedium::Air),
+        "water" | "emission to water" | "emissions to water" => Some(EmissionMedium::Water),
+        "soil"
+        | "ground"
+        | "emission to soil"
+        | "emissions to soil"
+        | "emission to ground"
+        | "emissions to ground" => Some(EmissionMedium::Soil),
+        "industrial soil" => Some(EmissionMedium::IndustrialSoil),
+        _ => None,
+    }
+}
+
+fn classify_air_emission(sub: &[String]) -> Vec<CanonicalCategory> {
+    let text = sub.join(" ");
+    let leaf = if text.contains("indoor") {
+        "Emissions to air, indoor"
+    } else if text.contains("stratosphere") || text.contains("upper troposphere") {
+        "Emissions to lower stratosphere and upper troposphere"
+    } else if text.contains("long-term") || text.contains("long term") {
+        "Emissions to air, unspecified (long-term)"
+    } else if text.contains("rural") || text.contains("non-urban") || text.contains("non urban") {
+        if text.contains("very high") {
+            "Emissions to non-urban air very high stack"
+        } else if text.contains("high")
+            && !text.contains("high. pop")
+            && !text.contains("high population")
+        {
+            "Emissions to non-urban air high stack"
+        } else if text.contains("low")
+            && !text.contains("low. pop")
+            && !text.contains("low population")
+        {
+            "Emissions to non-urban air low stack"
+        } else if text.contains("ground-level") || text.contains("close to ground") {
+            "Emissions to non-urban air close to ground"
+        } else {
+            "Emissions to non-urban air or from high stacks"
+        }
+    } else if text.contains("urban") {
+        if text.contains("very high") {
+            "Emissions to urban air very high stack"
+        } else if text.contains("high")
+            && !text.contains("high. pop")
+            && !text.contains("high population")
+        {
+            "Emissions to urban air high stack"
+        } else if text.contains("low") {
+            "Emissions to urban air low stack"
+        } else {
+            "Emissions to urban air close to ground"
+        }
+    } else if text.contains("high. pop") || text.contains("high population") {
+        "Emissions to urban air close to ground"
+    } else if text.contains("low. pop")
+        || text.contains("low population")
+        || text.contains("very high")
+        || text.contains("high")
+    {
+        "Emissions to non-urban air or from high stacks"
+    } else {
+        "Emissions to air, unspecified"
+    };
+    categories(&["Emissions", "Emissions to air", leaf])
+}
+
+fn classify_water_emission(sub: &[String]) -> Vec<CanonicalCategory> {
+    let text = sub.join(" ");
+    let leaf = if text.contains("long-term") || text.contains("long term") {
+        "Emissions to water, unspecified (long-term)"
+    } else if text.contains("ocean")
+        || text.contains("sea")
+        || text.contains("saline")
+        || text.contains("salt")
+        || text.contains("marine")
+    {
+        "Emissions to sea water"
+    } else if text.contains("brackish") {
+        "Emissions to water, unspecified"
+    } else if text.contains("fresh")
+        || text.contains("river")
+        || text.contains("lake")
+        || text.contains("surface")
+        || text.contains("groundwater")
+        || text.contains("ground water")
+        || text.contains("aquifer")
+        || text.contains("fossilwater")
+        || text.contains("fossil water")
+    {
+        "Emissions to fresh water"
+    } else {
+        "Emissions to water, unspecified"
+    };
+    categories(&["Emissions", "Emissions to water", leaf])
+}
+
+fn classify_soil_emission(sub: &[String]) -> Vec<CanonicalCategory> {
+    let text = sub.join(" ");
+    if text.contains("industrial") {
+        return categories(&[
+            "Emissions",
+            "Emissions to industrial soil",
+            "Other emissions to industrial soil",
+        ]);
+    }
+    let leaf = if text.contains("long-term") || text.contains("long term") {
+        "Emissions to soil, unspecified (long-term)"
+    } else if text.contains("non-agricultural")
+        || text.contains("non agricultural")
+        || text.contains("forestry")
+        || text.contains("forest")
+        || text.contains("terrestrial")
+    {
+        "Emissions to non-agricultural soil"
+    } else if text.contains("agricultural") {
+        "Emissions to agricultural soil"
+    } else {
+        "Emissions to soil, unspecified"
+    };
+    categories(&["Emissions", "Emissions to soil", leaf])
+}
+
+fn has_non_air_medium_indicator(source: &[String]) -> bool {
+    const INDICATORS: &[&str] = &[
+        "water",
+        "ground",
+        "soil",
+        "resource",
+        "land",
+        "ocean",
+        "sea",
+        "river",
+        "lake",
+        "aquifer",
+        "saline",
+        "brackish",
+        "freshwater",
+        "groundwater",
+        "biotic",
+        "biosphere",
+        "biomass",
+        "forest",
+        "agricult",
+        "terrestrial",
+        "subterranean",
+        "ecosystem",
+        "sediment",
+        "economic",
+        "social",
+    ];
+    let text = source.join(" ").to_ascii_lowercase();
+    INDICATORS.iter().any(|indicator| text.contains(indicator))
 }
 
 fn categories(labels: &[&str]) -> Vec<CanonicalCategory> {
@@ -375,5 +776,431 @@ mod tests {
                 "official-only taxonomy unexpectedly contains {extension_id}"
             );
         }
+    }
+
+    fn elem_entity(name: &str, category_path: &[&str]) -> CanonicalEntity {
+        CanonicalEntity {
+            entity_type: "flows".to_owned(),
+            internal_id: "11111111-1111-4111-8111-111111111111".to_owned(),
+            external_id: None,
+            name: Some(name.to_owned()),
+            category_path: category_path.iter().map(|s| (*s).to_owned()).collect(),
+            raw: serde_json::Map::from_iter([(
+                "flowType".to_owned(),
+                Value::String("ELEMENTARY_FLOW".to_owned()),
+            )]),
+        }
+    }
+
+    struct CompartmentCase {
+        flow_name: &'static str,
+        path: &'static [&'static str],
+        expected_cat: &'static str,
+        expected_tax: &'static str,
+        expected_ext: Option<&'static str>,
+    }
+
+    const FEDEFL_CASES: &[CompartmentCase] = &[
+        CompartmentCase {
+            flow_name: "Carbon dioxide",
+            path: &["Elementary flows", "emission", "air"],
+            expected_cat: "1.3.4",
+            expected_tax: BASE_TAXONOMY_ID,
+            expected_ext: None,
+        },
+        CompartmentCase {
+            flow_name: "Radon",
+            path: &["Elementary flows", "emission", "air", "indoor"],
+            expected_cat: "1.3.6",
+            expected_tax: "tidas-ef-extension",
+            expected_ext: Some("1.3.6"),
+        },
+        CompartmentCase {
+            flow_name: "NOx",
+            path: &["Elementary flows", "emission", "air", "stratosphere"],
+            expected_cat: "1.3.3",
+            expected_tax: BASE_TAXONOMY_ID,
+            expected_ext: None,
+        },
+        CompartmentCase {
+            flow_name: "SO2",
+            path: &["Elementary flows", "emission", "air", "troposphere", "high"],
+            expected_cat: "1.3.2",
+            expected_tax: BASE_TAXONOMY_ID,
+            expected_ext: None,
+        },
+        CompartmentCase {
+            flow_name: "SO2",
+            path: &[
+                "Elementary flows",
+                "emission",
+                "air",
+                "troposphere",
+                "very high",
+            ],
+            expected_cat: "1.3.2",
+            expected_tax: BASE_TAXONOMY_ID,
+            expected_ext: None,
+        },
+        CompartmentCase {
+            flow_name: "PM2.5",
+            path: &[
+                "Elementary flows",
+                "emission",
+                "air",
+                "troposphere",
+                "rural",
+            ],
+            expected_cat: "1.3.2",
+            expected_tax: BASE_TAXONOMY_ID,
+            expected_ext: None,
+        },
+        CompartmentCase {
+            flow_name: "Methyl bromide",
+            path: &[
+                "Elementary flows",
+                "emission",
+                "air",
+                "troposphere",
+                "rural",
+                "ground-level",
+            ],
+            expected_cat: "1.3.10",
+            expected_tax: "tidas-ef-extension",
+            expected_ext: Some("1.3.10"),
+        },
+        CompartmentCase {
+            flow_name: "Mercaptans",
+            path: &[
+                "Elementary flows",
+                "emission",
+                "air",
+                "troposphere",
+                "rural",
+                "low",
+            ],
+            expected_cat: "1.3.11",
+            expected_tax: "tidas-ef-extension",
+            expected_ext: Some("1.3.11"),
+        },
+        CompartmentCase {
+            flow_name: "PM2.5",
+            path: &[
+                "Elementary flows",
+                "emission",
+                "air",
+                "troposphere",
+                "urban",
+            ],
+            expected_cat: "1.3.1",
+            expected_tax: BASE_TAXONOMY_ID,
+            expected_ext: None,
+        },
+        CompartmentCase {
+            flow_name: "Isobutene",
+            path: &[
+                "Elementary flows",
+                "emission",
+                "air",
+                "troposphere",
+                "urban",
+                "low",
+            ],
+            expected_cat: "1.3.7",
+            expected_tax: "tidas-ef-extension",
+            expected_ext: Some("1.3.7"),
+        },
+        CompartmentCase {
+            flow_name: "CO2",
+            path: &[
+                "Elementary flows",
+                "Emission to air",
+                "low population density, long-term",
+            ],
+            expected_cat: "1.3.5",
+            expected_tax: BASE_TAXONOMY_ID,
+            expected_ext: None,
+        },
+        CompartmentCase {
+            flow_name: "Nitrate",
+            path: &["Elementary flows", "emission", "water"],
+            expected_cat: "1.1.3",
+            expected_tax: BASE_TAXONOMY_ID,
+            expected_ext: None,
+        },
+        CompartmentCase {
+            flow_name: "Nitrate",
+            path: &["Elementary flows", "emission", "water", "fresh water body"],
+            expected_cat: "1.1.1",
+            expected_tax: BASE_TAXONOMY_ID,
+            expected_ext: None,
+        },
+        CompartmentCase {
+            flow_name: "Nitrate",
+            path: &[
+                "Elementary flows",
+                "emission",
+                "water",
+                "fresh water body",
+                "lake",
+                "urban",
+            ],
+            expected_cat: "1.1.1",
+            expected_tax: BASE_TAXONOMY_ID,
+            expected_ext: None,
+        },
+        CompartmentCase {
+            flow_name: "Chloride",
+            path: &[
+                "Elementary flows",
+                "emission",
+                "water",
+                "saline water body",
+                "ocean",
+            ],
+            expected_cat: "1.1.2",
+            expected_tax: BASE_TAXONOMY_ID,
+            expected_ext: None,
+        },
+        CompartmentCase {
+            flow_name: "Crude oil",
+            path: &[
+                "Elementary flows",
+                "emission",
+                "water",
+                "brackish water body",
+            ],
+            expected_cat: "1.1.3",
+            expected_tax: BASE_TAXONOMY_ID,
+            expected_ext: None,
+        },
+        CompartmentCase {
+            flow_name: "Arsenic",
+            path: &["Elementary flows", "emission", "water", "subterranean"],
+            expected_cat: "1.1.3",
+            expected_tax: BASE_TAXONOMY_ID,
+            expected_ext: None,
+        },
+        CompartmentCase {
+            flow_name: "Arsenic",
+            path: &[
+                "Elementary flows",
+                "emission",
+                "water",
+                "subterranean",
+                "fresh water body",
+                "unconfined aquifer",
+            ],
+            expected_cat: "1.1.1",
+            expected_tax: BASE_TAXONOMY_ID,
+            expected_ext: None,
+        },
+        CompartmentCase {
+            flow_name: "Chromium",
+            path: &[
+                "Elementary flows",
+                "Emission to water",
+                "ground water, long-term",
+            ],
+            expected_cat: "1.1.4",
+            expected_tax: BASE_TAXONOMY_ID,
+            expected_ext: None,
+        },
+        CompartmentCase {
+            flow_name: "Zinc",
+            path: &["Elementary flows", "emission", "ground"],
+            expected_cat: "1.2.3",
+            expected_tax: BASE_TAXONOMY_ID,
+            expected_ext: None,
+        },
+        CompartmentCase {
+            flow_name: "Atrazine",
+            path: &[
+                "Elementary flows",
+                "emission",
+                "ground",
+                "human-dominated",
+                "agricultural",
+            ],
+            expected_cat: "1.2.1",
+            expected_tax: BASE_TAXONOMY_ID,
+            expected_ext: None,
+        },
+        CompartmentCase {
+            flow_name: "Lead",
+            path: &[
+                "Elementary flows",
+                "emission",
+                "ground",
+                "human-dominated",
+                "industrial",
+            ],
+            expected_cat: "1.4.1",
+            expected_tax: "tidas-ef-extension",
+            expected_ext: Some("1.4.1"),
+        },
+        CompartmentCase {
+            flow_name: "Glyphosate",
+            path: &[
+                "Elementary flows",
+                "emission",
+                "ground",
+                "terrestrial",
+                "forest",
+            ],
+            expected_cat: "1.2.2",
+            expected_tax: BASE_TAXONOMY_ID,
+            expected_ext: None,
+        },
+        CompartmentCase {
+            flow_name: "Coal",
+            path: &["Elementary flows", "resource", "ground", "subterranean"],
+            expected_cat: "2.1",
+            expected_tax: BASE_TAXONOMY_ID,
+            expected_ext: None,
+        },
+        CompartmentCase {
+            flow_name: "Natural gas",
+            path: &["Elementary flows", "resource", "air", "subterranean"],
+            expected_cat: "2.1",
+            expected_tax: BASE_TAXONOMY_ID,
+            expected_ext: None,
+        },
+        CompartmentCase {
+            flow_name: "Carbon dioxide",
+            path: &["Elementary flows", "resource", "air", "troposphere"],
+            expected_cat: "2.3",
+            expected_tax: BASE_TAXONOMY_ID,
+            expected_ext: None,
+        },
+        CompartmentCase {
+            flow_name: "Water",
+            path: &[
+                "Elementary flows",
+                "resource",
+                "water",
+                "subterranean",
+                "fresh water body",
+            ],
+            expected_cat: "2.2",
+            expected_tax: BASE_TAXONOMY_ID,
+            expected_ext: None,
+        },
+        CompartmentCase {
+            flow_name: "Wood",
+            path: &["Elementary flows", "resource", "biotic"],
+            expected_cat: "2.4",
+            expected_tax: BASE_TAXONOMY_ID,
+            expected_ext: None,
+        },
+        CompartmentCase {
+            flow_name: "Land use",
+            path: &[
+                "Elementary flows",
+                "resource",
+                "ground",
+                "human-dominated",
+                "industrial",
+                "urban",
+            ],
+            expected_cat: "3",
+            expected_tax: BASE_TAXONOMY_ID,
+            expected_ext: None,
+        },
+        CompartmentCase {
+            flow_name: "Land Transformation",
+            path: &["Elementary flows", "resource", "non-FEDEFL"],
+            expected_cat: "3.2",
+            expected_tax: BASE_TAXONOMY_ID,
+            expected_ext: None,
+        },
+        CompartmentCase {
+            flow_name: "Transformation, from agriculture",
+            path: &["Ecosystem Services"],
+            expected_cat: "3.2",
+            expected_tax: BASE_TAXONOMY_ID,
+            expected_ext: None,
+        },
+        CompartmentCase {
+            flow_name: "Occupation, forest",
+            path: &["Elementary flows", "Resource", "land"],
+            expected_cat: "3.1",
+            expected_tax: BASE_TAXONOMY_ID,
+            expected_ext: None,
+        },
+        CompartmentCase {
+            flow_name: "Wages",
+            path: &["Elementary flows", "emission", "non-FEDEFL", "economic"],
+            expected_cat: "4",
+            expected_tax: BASE_TAXONOMY_ID,
+            expected_ext: None,
+        },
+        CompartmentCase {
+            flow_name: "Steam",
+            path: &["Elementary flows", "emission", "non-FEDEFL"],
+            expected_cat: "1",
+            expected_tax: BASE_TAXONOMY_ID,
+            expected_ext: None,
+        },
+    ];
+
+    #[test]
+    fn fedefl_and_openlca_compartments_map_deterministically_with_exact_taxonomy_attribution() {
+        for case in FEDEFL_CASES {
+            let entity = elem_entity(case.flow_name, case.path);
+            let result = normalize(&entity, FlowDatasetType::Elementary, "test").unwrap();
+            assert_eq!(
+                result.categories.last().unwrap().category_id,
+                case.expected_cat,
+                "path={:?} flow={}",
+                case.path,
+                case.flow_name
+            );
+            assert_eq!(
+                result.taxonomy_id, case.expected_tax,
+                "path={:?} flow={}",
+                case.path, case.flow_name
+            );
+            assert_eq!(
+                result.extension_node_id.as_deref(),
+                case.expected_ext,
+                "path={:?} flow={}",
+                case.path,
+                case.flow_name
+            );
+            assert_ne!(
+                result.match_kind, "fallback-air-unspecified",
+                "path={:?} unexpectedly hit air fallback",
+                case.path
+            );
+        }
+    }
+
+    #[test]
+    fn unrecognized_non_air_paths_fail_closed_while_empty_paths_keep_air_fallback() {
+        for bad_path in [
+            &["Custom schema", "water-discharge"][..],
+            &["Legacy", "soil-emissions"][..],
+            &["Unknown", "ground-compartment"][..],
+            &["Elementary flows", "resource", "extraterrestrial"][..],
+            &["Custom", "land-cover"][..],
+            &["Custom", "water", "indoor"][..],
+            &["Custom", "ocean-outfall"][..],
+        ] {
+            let entity = elem_entity("Pollutant", bad_path);
+            let err = normalize(&entity, FlowDatasetType::Elementary, "test").unwrap_err();
+            assert!(
+                matches!(
+                    err,
+                    FlowNormalizationError::UnmappedElementaryTaxonomy { .. }
+                ),
+                "expected fail-closed error for {bad_path:?}, got {err:?}"
+            );
+        }
+
+        let empty = elem_entity("Carbon dioxide", &[]);
+        let fallback = normalize(&empty, FlowDatasetType::Elementary, "test").unwrap();
+        assert_eq!(fallback.match_kind, "fallback-air-unspecified");
+        assert_eq!(fallback.categories.last().unwrap().category_id, "1.3.4");
     }
 }
