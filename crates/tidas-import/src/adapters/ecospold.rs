@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::str::FromStr;
 
-use bigdecimal::BigDecimal;
+use bigdecimal::{BigDecimal, RoundingMode};
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
@@ -107,11 +107,14 @@ fn read_ecospold(
             store.begin_process_exchanges(&process.internal_id)?;
             for (exchange_index, element) in exchange_nodes(dataset, version).enumerate() {
                 let mut flow = flow_entity(element, &entry.stable_key, exchange_index, version);
-                if let Some(existing) = store.get("flows", &flow.internal_id)?
-                    && !flow.raw.contains_key("flowName")
-                    && let Some(flow_name) = existing.raw.get("flowName").cloned()
-                {
-                    flow.raw.insert("flowName".to_owned(), flow_name);
+                if let Some(existing) = store.get("flows", &flow.internal_id)? {
+                    for field in ["flowName", "synonyms", "CASNumber", "sumFormula"] {
+                        if !flow.raw.contains_key(field)
+                            && let Some(value) = existing.raw.get(field).cloned()
+                        {
+                            flow.raw.insert(field.to_owned(), value);
+                        }
+                    }
                 }
                 super::generated_units::add_for_flow(store, &flow)?;
                 store.add(&flow)?;
@@ -555,7 +558,9 @@ fn flow_entity(
     let raw_unit = element
         .attr("unit")
         .or_else(|| element.child_text("unitName"));
-    let canonicalize_tech_unit = flow_type != "ELEMENTARY_FLOW" && declared_id.is_none();
+    let canonicalize_tech_unit = matches!(version, EcoSpoldVersion::One)
+        && flow_type != "ELEMENTARY_FLOW"
+        && declared_id.is_none();
     let canonical_unit = raw_unit.map(|unit| {
         if canonicalize_tech_unit {
             canonical_technosphere_unit(unit).0
@@ -664,7 +669,7 @@ fn flow_stable_seed(
         .attr("formula")
         .or_else(|| element.child_text("sumFormula"))
         .unwrap_or_default();
-    if flow_type == "ELEMENTARY_FLOW" {
+    if flow_type == "ELEMENTARY_FLOW" || !matches!(version, EcoSpoldVersion::One) {
         let mut stable_seed = format!(
             "{}/flow/{flow_type}/{name}/{cas}/{formula}/{}/{canonical_unit}",
             version.format(),
@@ -909,11 +914,12 @@ fn exchange_value(
     let raw_unit = element
         .attr("unit")
         .or_else(|| element.child_text("unitName"));
-    let canonicalize_tech_unit = flow
-        .raw
-        .get("flowType")
-        .and_then(Value::as_str)
-        .is_some_and(|flow_type| flow_type != "ELEMENTARY_FLOW")
+    let canonicalize_tech_unit = matches!(version, EcoSpoldVersion::One)
+        && flow
+            .raw
+            .get("flowType")
+            .and_then(Value::as_str)
+            .is_some_and(|flow_type| flow_type != "ELEMENTARY_FLOW")
         && flow.external_id.is_none();
     let (canonical_unit, unit_scale_factor) = match raw_unit {
         Some(unit) if canonicalize_tech_unit => {
@@ -992,6 +998,9 @@ fn rescale_exchange_for_canonical_unit(
         "amount".to_owned(),
         Value::String((parsed_amount * &factor).normalized().to_string()),
     );
+    if let Some(source_unit_id) = exchange.remove("unitId") {
+        exchange.insert("sourceUnitId".to_owned(), source_unit_id);
+    }
     for key in ["minimumAmount", "maximumAmount", "productionVolumeAmount"] {
         if let Some(raw_bound) = exchange.get(key).and_then(Value::as_str)
             && let Ok(parsed_bound) = BigDecimal::from_str(raw_bound.trim())
@@ -1001,6 +1010,27 @@ fn rescale_exchange_for_canonical_unit(
                 Value::String((parsed_bound * &factor).normalized().to_string()),
             );
         }
+    }
+    // For ILCD normal distributions, `relativeStandardDeviation95In` stores `2*SD`
+    // in the same physical unit as the mean and must scale linearly with the unit
+    // conversion factor; log-normal `SDg^2` is dimensionless and must remain unchanged.
+    if exchange
+        .get("uncertaintyDistributionType")
+        .and_then(Value::as_str)
+        == Some("normal")
+        && let Some(raw_sd95) = exchange
+            .get("relativeStandardDeviation95In")
+            .and_then(Value::as_str)
+        && let Ok(parsed_sd95) = BigDecimal::from_str(raw_sd95.trim())
+    {
+        let scaled_sd95 = (parsed_sd95 * &factor)
+            .with_scale_round(3, RoundingMode::HalfEven)
+            .normalized()
+            .to_plain_string();
+        exchange.insert(
+            "relativeStandardDeviation95In".to_owned(),
+            Value::String(scaled_sd95),
+        );
     }
     exchange.insert(
         "amountNormalization".to_owned(),
@@ -1692,5 +1722,113 @@ mod tests {
         // Millijoule must NOT be confused with megajoule
         assert_eq!(canonical_technosphere_unit("mJ"), ("mJ", None));
         assert_eq!(canonical_technosphere_unit("MJ"), ("MJ", None));
+    }
+
+    #[test]
+    fn ecospold2_non_uuid_exchange_keeps_source_units_and_ecospold1_preserves_metadata_and_normal_sd95()
+     {
+        let es2_xml = r#"<ecoSpold xmlns="http://www.EcoInvent.org/EcoSpold02">
+          <childActivityDataset>
+            <activityDescription>
+              <activity id="33333333-3333-4333-8333-333333333333"><activityName>Power</activityName></activity>
+              <geography><shortname>CH</shortname></geography>
+            </activityDescription>
+            <flowData>
+              <intermediateExchange id="1" intermediateExchangeId="44444444-4444-4444-8444-444444444444" amount="10" unitId="77777777-7777-4777-8777-777777777777" treatmentStandardsRoutes="grid" mixAndLocationTypes="CH">
+                <name>Electricity</name><unitName>kWh</unitName><outputGroup>0</outputGroup>
+              </intermediateExchange>
+            </flowData>
+          </childActivityDataset>
+        </ecoSpold>"#;
+        let dir = tempdir().unwrap();
+        let es2_path = dir.path().join("es2.spold");
+        std::fs::write(&es2_path, es2_xml).unwrap();
+        let cancellation = CancellationToken::default();
+        let memory_budget = MemoryBudget::new(16 * 1024 * 1024);
+        let mut es2_store = CanonicalStore::create(Some(dir.path())).unwrap();
+        let mut es2_issues = IssueSpool::new(Vec::new(), 64 * 1024);
+        read_ecospold(
+            &AdapterContext {
+                source: &es2_path,
+                cancellation: &cancellation,
+                memory_budget: &memory_budget,
+                max_entry_bytes: 1024 * 1024,
+            },
+            &mut es2_store,
+            &mut es2_issues,
+            EcoSpoldVersion::Two,
+        )
+        .unwrap();
+        let es2_ex = es2_store
+            .iter_process_exchanges("33333333-3333-4333-8333-333333333333")
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap();
+        assert_eq!(es2_ex["amount"], "10");
+        assert_eq!(es2_ex["unitName"], "kWh");
+        assert_eq!(es2_ex["unitId"], "77777777-7777-4777-8777-777777777777");
+        assert!(es2_ex.get("sourceUnitName").is_none());
+
+        let es1_xml = r#"<ecoSpold xmlns="http://www.EcoInvent.org/EcoSpold01">
+          <dataset>
+            <metaInformation><processInformation><referenceFunction name="Elec"/><geography location="FI"/></processInformation></metaInformation>
+            <flowData>
+              <exchange number="1" name="Elec" location="FI" unit="MJ" meanValue="1" localName="Strom lokal" outputGroup="0" treatmentStandardsRoutes="grid"/>
+            </flowData>
+          </dataset>
+          <dataset>
+            <metaInformation><processInformation><referenceFunction name="Use"/><geography location="FI"/></processInformation></metaInformation>
+            <flowData>
+              <exchange number="1" name="Use" location="FI" unit="kg" meanValue="1" outputGroup="0" treatmentStandardsRoutes="use"/>
+              <exchange number="2" name="Elec" location="FI" unit="kWh" meanValue="10" uncertaintyType="2" standardDeviation95="1.5" inputGroup="5"/>
+              <exchange number="3" name="Elec" location="FI" unit="kWh" meanValue="10" uncertaintyType="1" standardDeviation95="1.25" inputGroup="5"/>
+              <exchange number="4" name="Elec" location="FI" unit="GJ" meanValue="1" uncertaintyType="2" standardDeviation95="0.01" inputGroup="5"/>
+            </flowData>
+          </dataset>
+        </ecoSpold>"#;
+        let es1_path = dir.path().join("es1.xml");
+        std::fs::write(&es1_path, es1_xml).unwrap();
+        let mut es1_store = CanonicalStore::create(Some(dir.path())).unwrap();
+        let mut es1_issues = IssueSpool::new(Vec::new(), 64 * 1024);
+        read_ecospold(
+            &AdapterContext {
+                source: &es1_path,
+                cancellation: &cancellation,
+                memory_budget: &memory_budget,
+                max_entry_bytes: 1024 * 1024,
+            },
+            &mut es1_store,
+            &mut es1_issues,
+            EcoSpoldVersion::One,
+        )
+        .unwrap();
+        let elec_flow = es1_store
+            .iter_type("flows")
+            .unwrap()
+            .filter_map(Result::ok)
+            .find(|flow| flow.name.as_deref() == Some("Elec"))
+            .unwrap();
+        assert_eq!(elec_flow.raw["synonyms"], "Strom lokal");
+        assert!(elec_flow.raw.contains_key("flowName"));
+
+        let processes: Vec<CanonicalEntity> = es1_store
+            .iter_type("processes")
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+        let use_ex: Vec<Map<String, Value>> = es1_store
+            .iter_process_exchanges(&processes[1].internal_id)
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+        // Normal uncertainty 2*SD rescales linearly (1.5 kWh -> 5.4 MJ)
+        assert_eq!(use_ex[1]["amount"], "36");
+        assert_eq!(use_ex[1]["relativeStandardDeviation95In"], "5.4");
+        // Log-normal uncertainty SDg^2 is dimensionless and stays unchanged
+        assert_eq!(use_ex[2]["amount"], "36");
+        assert_eq!(use_ex[2]["relativeStandardDeviation95In"], "1.25");
+        // GJ normal uncertainty 0.01 * 1000 formats as plain decimal "10" (valid Perc, not "1E+1")
+        assert_eq!(use_ex[3]["relativeStandardDeviation95In"], "10");
     }
 }

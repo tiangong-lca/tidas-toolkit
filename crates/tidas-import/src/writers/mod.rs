@@ -23,7 +23,9 @@ use tidas_runtime::{
 };
 use walkdir::WalkDir;
 
-use crate::normalization::{CanonicalFlow, FlowNormalizationError, normalize_flow};
+use crate::normalization::{
+    CanonicalFlow, FlowDatasetType, FlowNormalizationError, normalize_flow,
+};
 use crate::store::{CanonicalStore, StoreError};
 
 use self::process::ProcessWriteError;
@@ -134,7 +136,11 @@ pub fn write_tidas_package(
         |entity| Ok(unit_flow::flow_property(entity)),
     )?;
     write_flow_entities(request, staging.path(), &flows, &mut counts)?;
-    write_process_entities(request, staging.path(), &mut counts)?;
+    let flow_types: BTreeMap<&str, FlowDatasetType> = flows
+        .iter()
+        .map(|flow| (flow.id.as_str(), flow.dataset_type))
+        .collect();
+    write_process_entities(request, staging.path(), &flow_types, &mut counts)?;
     write_entities(
         request,
         staging.path(),
@@ -236,6 +242,7 @@ fn write_entities(
 fn write_process_entities(
     request: &TidasWriteRequest<'_>,
     root: &Path,
+    flow_types: &BTreeMap<&str, FlowDatasetType>,
     counts: &mut BTreeMap<String, u64>,
 ) -> Result<(), PackageWriteError> {
     for entity in request.store.iter_type("processes")? {
@@ -262,6 +269,7 @@ fn write_process_entities(
             == Some("ilcd");
         let mut declared_reference = None;
         let mut output_reference = None;
+        let mut first_non_avoided_reference = None;
         let mut first_reference = None;
         for (index, exchange) in request
             .store
@@ -270,11 +278,18 @@ fn write_process_entities(
         {
             request.cancellation.check()?;
             let exchange = exchange?;
+            let is_avoided = exchange
+                .get("isAvoidedProduct")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
             let reference = (
                 process_exchange_id(&exchange, index, preserve_ilcd_ids),
                 process::functional_unit(&exchange),
             );
             first_reference.get_or_insert_with(|| reference.clone());
+            if !is_avoided {
+                first_non_avoided_reference.get_or_insert_with(|| reference.clone());
+            }
             if declared_reference.is_none()
                 && exchange
                     .get("isQuantitativeReference")
@@ -288,10 +303,7 @@ fn write_process_entities(
                     .get("isInput")
                     .and_then(Value::as_bool)
                     .unwrap_or(false)
-                && !exchange
-                    .get("isAvoidedProduct")
-                    .and_then(Value::as_bool)
-                    .unwrap_or(false)
+                && !is_avoided
             {
                 output_reference = Some(reference);
             }
@@ -302,6 +314,7 @@ fn write_process_entities(
         } else {
             let (reference, functional_unit) = declared_reference
                 .or(output_reference)
+                .or(first_non_avoided_reference)
                 .or(first_reference)
                 .ok_or_else(|| PackageWriteError::ProcessNoExchanges(entity.internal_id.clone()))?;
             json!({
@@ -311,7 +324,14 @@ fn write_process_entities(
             })
         };
         let base = process::process_base(&entity, &quantitative_reference)?;
-        write_process_dataset(root, &entity.internal_id, &base, request, preserve_ilcd_ids)?;
+        write_process_dataset(
+            root,
+            &entity.internal_id,
+            &base,
+            request,
+            preserve_ilcd_ids,
+            flow_types,
+        )?;
         *counts.entry("processes".to_owned()).or_default() += 1;
     }
     Ok(())
@@ -450,6 +470,7 @@ fn write_process_dataset(
     base: &Value,
     request: &TidasWriteRequest<'_>,
     preserve_ilcd_ids: bool,
+    flow_types: &BTreeMap<&str, FlowDatasetType>,
 ) -> Result<(), PackageWriteError> {
     let dataset = base
         .get("processDataSet")
@@ -475,7 +496,11 @@ fn write_process_dataset(
         request.cancellation.check()?;
         let exchange = exchange?;
         let internal_id = process_exchange_id(&exchange, index, preserve_ilcd_ids);
-        let item = process::exchange_item(&exchange, &internal_id)?;
+        let store_flow_type = exchange
+            .get("flowRefId")
+            .and_then(Value::as_str)
+            .and_then(|id| flow_types.get(id).copied());
+        let item = process::exchange_item(&exchange, &internal_id, store_flow_type)?;
         let bytes = serde_json::to_vec(&item)?;
         let accounted = u64::try_from(bytes.len()).map_err(|_| PackageWriteError::SizeOverflow)?;
         let _reservation = request.memory_budget.reserve(accounted)?;
@@ -891,5 +916,111 @@ mod tests {
             normalized.classification.categories.last().unwrap().label,
             "Emissions to non-urban air high stack"
         );
+    }
+
+    fn seed_avoided_direct_writer_store(
+        directory: &Path,
+        product_flow_id: &str,
+        waste_flow_id: &str,
+        process_id: &str,
+    ) -> CanonicalStore {
+        let mut store = CanonicalStore::create(Some(directory)).unwrap();
+        for (id, name, flow_type, unit, route) in [
+            (product_flow_id, "Electricity", "PRODUCT_FLOW", "MJ", "grid"),
+            (waste_flow_id, "MSW", "WASTE_FLOW", "kg", "treatment"),
+        ] {
+            store
+                .add(&crate::model::CanonicalEntity {
+                    entity_type: "flows".to_owned(),
+                    internal_id: id.to_owned(),
+                    external_id: None,
+                    name: Some(name.to_owned()),
+                    category_path: Vec::new(),
+                    raw: serde_json::Map::from_iter([
+                        ("flowType".to_owned(), Value::String(flow_type.to_owned())),
+                        ("unitName".to_owned(), Value::String(unit.to_owned())),
+                        (
+                            "flowName".to_owned(),
+                            json!({"treatmentStandardsRoutes": route, "mixAndLocationTypes": "US"}),
+                        ),
+                    ]),
+                })
+                .unwrap();
+        }
+        store.begin_process_exchanges(process_id).unwrap();
+        for exchange in [
+            json!({
+                "internalId": 1, "flowRefId": product_flow_id, "flowName": "Electricity",
+                "flow": {"@id": product_flow_id, "name": "Electricity"},
+                "isInput": true, "isAvoidedProduct": true, "amount": 100.0, "unitName": "MJ"
+            }),
+            json!({
+                "internalId": 2, "flowRefId": waste_flow_id, "flowName": "MSW",
+                "flow": {"@id": waste_flow_id, "name": "MSW"},
+                "isInput": false, "isAvoidedProduct": true, "amount": 5.5, "unitName": "kg"
+            }),
+            json!({
+                "internalId": 3, "flowRefId": waste_flow_id, "flowName": "MSW",
+                "flow": {"@id": waste_flow_id, "name": "MSW"},
+                "isInput": true, "amount": "1", "unitName": "kg"
+            }),
+        ] {
+            store
+                .add_process_exchange(process_id, exchange.as_object().unwrap())
+                .unwrap();
+        }
+        store
+            .add(&crate::model::CanonicalEntity {
+                entity_type: "processes".to_owned(),
+                internal_id: process_id.to_owned(),
+                external_id: None,
+                name: Some("Waste treatment".to_owned()),
+                category_path: Vec::new(),
+                raw: serde_json::Map::new(),
+            })
+            .unwrap();
+        store
+    }
+
+    #[test]
+    fn direct_writer_uses_store_flow_type_for_avoided_waste_and_skips_avoided_qref() {
+        let directory = tempdir().unwrap();
+        let product_flow_id = "11111111-1111-4111-8111-111111111111";
+        let waste_flow_id = "22222222-2222-4222-8222-222222222222";
+        let process_id = "33333333-3333-4333-8333-333333333333";
+        let store = seed_avoided_direct_writer_store(
+            directory.path(),
+            product_flow_id,
+            waste_flow_id,
+            process_id,
+        );
+        let cancellation = CancellationToken::default();
+        let memory_budget = MemoryBudget::new(16 * 1024 * 1024);
+        let output = directory.path().join("tidas");
+        write_tidas_package(&TidasWriteRequest {
+            store: &store,
+            output_dir: &output,
+            cancellation: &cancellation,
+            memory_budget: &memory_budget,
+        })
+        .unwrap();
+
+        let proc_doc: Value = serde_json::from_slice(
+            &fs::read(output.join(format!("processes/{process_id}.json"))).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            proc_doc["processDataSet"]["processInformation"]["quantitativeReference"]["referenceToReferenceFlow"],
+            "3"
+        );
+        let exchanges = proc_doc["processDataSet"]["exchanges"]["exchange"]
+            .as_array()
+            .unwrap();
+        assert_eq!(exchanges[0]["exchangeDirection"], "Input");
+        assert_eq!(exchanges[0]["meanAmount"], "-100.0");
+        assert_eq!(exchanges[1]["exchangeDirection"], "Output");
+        assert_eq!(exchanges[1]["meanAmount"], "-5.5");
+        assert_eq!(exchanges[2]["exchangeDirection"], "Input");
+        assert_eq!(exchanges[2]["meanAmount"], "1");
     }
 }

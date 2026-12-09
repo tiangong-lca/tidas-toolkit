@@ -494,6 +494,7 @@ fn review(entity: &CanonicalEntity) -> Value {
 pub fn exchange_item(
     exchange: &Map<String, Value>,
     internal_id: &str,
+    store_flow_type: Option<FlowDatasetType>,
 ) -> Result<Value, ProcessWriteError> {
     let flow_id = exchange
         .get("flowRefId")
@@ -503,10 +504,7 @@ pub fn exchange_item(
         .get("flowName")
         .and_then(Value::as_str)
         .unwrap_or("Flow");
-    let raw_amount = exchange
-        .get("amount")
-        .and_then(Value::as_str)
-        .unwrap_or("0");
+    let raw_amount = amount_text(exchange.get("amount")).unwrap_or_else(|| "0".to_owned());
     let is_avoided = exchange
         .get("isAvoidedProduct")
         .and_then(Value::as_bool)
@@ -515,27 +513,30 @@ pub fn exchange_item(
         .get("avoidedProductApplied")
         .and_then(Value::as_bool)
         .unwrap_or(false);
-    let flow_type = FlowDatasetType::from_source(
-        exchange
-            .get("flow")
-            .and_then(Value::as_object)
-            .and_then(|flow| flow.get("flowType"))
-            .and_then(Value::as_str),
-    );
+    let flow_type = store_flow_type.unwrap_or_else(|| {
+        FlowDatasetType::from_source(
+            exchange
+                .get("flow")
+                .and_then(Value::as_object)
+                .and_then(|flow| flow.get("flowType"))
+                .and_then(Value::as_str),
+        )
+    });
     let apply_avoided_here =
         is_avoided && !avoided_applied && flow_type != FlowDatasetType::Elementary;
+    let source_is_input = exchange
+        .get("isInput")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
     let amount = if apply_avoided_here {
-        negate_decimal_text(raw_amount).unwrap_or_else(|| raw_amount.to_owned())
+        negate_decimal_text(&raw_amount).unwrap_or_else(|| raw_amount.clone())
     } else {
-        raw_amount.to_owned()
+        raw_amount.clone()
     };
     let is_input = if apply_avoided_here {
         avoided_canonical_is_input(flow_type)
     } else {
-        exchange
-            .get("isInput")
-            .and_then(Value::as_bool)
-            .unwrap_or(false)
+        source_is_input
     };
     let direction = if is_input { "Input" } else { "Output" };
     let mut reference = dataset_ref("flow data set", flow_id, flow_name, "flows");
@@ -563,8 +564,36 @@ pub fn exchange_item(
             localized_from_source,
         ),
     );
-    item.insert("common:other".to_owned(), exchange_metadata(exchange));
+    let metadata = if apply_avoided_here {
+        let mut enriched = exchange.clone();
+        if !enriched.contains_key("sourceAmount") {
+            enriched.insert("sourceAmount".to_owned(), Value::String(raw_amount));
+        }
+        enriched.insert("sourceIsInput".to_owned(), Value::Bool(source_is_input));
+        enriched.insert("avoidedProductApplied".to_owned(), Value::Bool(true));
+        enriched.insert(
+            "avoidedProductNormalization".to_owned(),
+            json!({
+                "sourceDirection": if source_is_input { "Input" } else { "Output" },
+                "canonicalDirection": direction,
+                "flowType": flow_type.as_tidas(),
+                "amountNegated": true,
+            }),
+        );
+        exchange_metadata(&enriched)
+    } else {
+        exchange_metadata(exchange)
+    };
+    item.insert("common:other".to_owned(), metadata);
     Ok(Value::Object(item))
+}
+
+fn amount_text(value: Option<&Value>) -> Option<String> {
+    match value? {
+        Value::String(text) => Some(text.clone()),
+        Value::Number(number) => Some(number.to_string()),
+        _ => None,
+    }
 }
 
 fn apply_exchange_details(
@@ -732,7 +761,7 @@ mod tests {
             ("minimumAmount".to_owned(), Value::String("1500".to_owned())),
             ("maximumAmount".to_owned(), Value::String("2100".to_owned())),
         ]);
-        let item = exchange_item(&avoided_product, "1").unwrap();
+        let item = exchange_item(&avoided_product, "1", None).unwrap();
         assert_eq!(item["exchangeDirection"], "Input");
         assert_eq!(item["meanAmount"], "-1881.5");
         assert_eq!(item["resultingAmount"], "-1881.5");
@@ -753,7 +782,7 @@ mod tests {
             ("isAvoidedProduct".to_owned(), Value::Bool(true)),
             ("amount".to_owned(), Value::String("10".to_owned())),
         ]);
-        let ui_item = exchange_item(&avoided_ui_output, "2").unwrap();
+        let ui_item = exchange_item(&avoided_ui_output, "2", None).unwrap();
         assert_eq!(ui_item["exchangeDirection"], "Input");
         assert_eq!(ui_item["meanAmount"], "-10");
 
@@ -768,7 +797,7 @@ mod tests {
             ("isAvoidedProduct".to_owned(), Value::Bool(true)),
             ("amount".to_owned(), Value::String("4.25".to_owned())),
         ]);
-        let waste_item = exchange_item(&avoided_waste, "3").unwrap();
+        let waste_item = exchange_item(&avoided_waste, "3", None).unwrap();
         assert_eq!(waste_item["exchangeDirection"], "Output");
         assert_eq!(waste_item["meanAmount"], "-4.25");
 
@@ -786,7 +815,7 @@ mod tests {
             ("isAvoidedProduct".to_owned(), Value::Bool(true)),
             ("amount".to_owned(), Value::String("0.0".to_owned())),
         ]);
-        let zero_item = exchange_item(&zero_avoided, "4").unwrap();
+        let zero_item = exchange_item(&zero_avoided, "4", None).unwrap();
         assert_eq!(zero_item["meanAmount"], "0");
 
         let already_applied = Map::from_iter([
@@ -804,8 +833,31 @@ mod tests {
             ("avoidedProductApplied".to_owned(), Value::Bool(true)),
             ("amount".to_owned(), Value::String("-1881.5".to_owned())),
         ]);
-        let applied_item = exchange_item(&already_applied, "5").unwrap();
+        let applied_item = exchange_item(&already_applied, "5", None).unwrap();
         assert_eq!(applied_item["exchangeDirection"], "Input");
         assert_eq!(applied_item["meanAmount"], "-1881.5");
+    }
+
+    #[test]
+    fn exchange_item_uses_store_flow_type_and_numeric_amount_for_avoided_waste() {
+        let avoided_waste_no_inline = Map::from_iter([
+            (
+                "flowRefId".to_owned(),
+                Value::String("22222222-2222-4222-8222-222222222222".to_owned()),
+            ),
+            ("flowName".to_owned(), Value::String("MSW".to_owned())),
+            ("isInput".to_owned(), Value::Bool(false)),
+            ("isAvoidedProduct".to_owned(), Value::Bool(true)),
+            ("amount".to_owned(), json!(7.5)),
+        ]);
+        let item =
+            exchange_item(&avoided_waste_no_inline, "3b", Some(FlowDatasetType::Waste)).unwrap();
+        assert_eq!(item["exchangeDirection"], "Output");
+        assert_eq!(item["meanAmount"], "-7.5");
+        assert_eq!(item["resultingAmount"], "-7.5");
+        let meta = &item["common:other"]["tidasimport:sourceTrace"]["payload"]["exchangeMetadata"];
+        assert_eq!(meta["avoidedProductApplied"], true);
+        assert_eq!(meta["sourceAmount"], "7.5");
+        assert_eq!(meta["sourceIsInput"], false);
     }
 }

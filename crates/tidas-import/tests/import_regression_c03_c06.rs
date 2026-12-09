@@ -50,6 +50,8 @@ const FLOW_AIR_RURAL_LOW: &str = "66000000-0000-4000-8000-000000000008";
 const FLOW_WATER_OCEAN: &str = "66000000-0000-4000-8000-000000000009";
 const FLOW_BIOTIC_RES: &str = "66000000-0000-4000-8000-000000000010";
 const FLOW_ECON: &str = "66000000-0000-4000-8000-000000000011";
+const FLOW_ILCD_COAL_RES: &str = "66000000-0000-4000-8000-000000000012";
+const FLOW_ILCD_AIR_NONURBAN: &str = "66000000-0000-4000-8000-000000000013";
 
 const PROC_ELEC_BRIDGE: &str = "77000000-0000-4000-8000-000000000001";
 const PROC_MSW_COMB: &str = "77000000-0000-4000-8000-000000000002";
@@ -246,6 +248,26 @@ const FLOW_FIXTURES: &[FlowFixture] = &[
         name: "Wages",
         flow_type: "ELEMENTARY_FLOW",
         category: "Elementary flows/emission/non-FEDEFL/economic",
+        unit: "kg",
+        fp_id: FP_MASS,
+        fp_name: "Mass",
+    },
+    FlowFixture {
+        path: "flows/ilcd_coal_res.json",
+        id: FLOW_ILCD_COAL_RES,
+        name: "Hard coal",
+        flow_type: "ELEMENTARY_FLOW",
+        category: "Elementary flows/Resources/Resources from ground/Non-renewable energy resources from ground",
+        unit: "kg",
+        fp_id: FP_MASS,
+        fp_name: "Mass",
+    },
+    FlowFixture {
+        path: "flows/ilcd_air_nonurban.json",
+        id: FLOW_ILCD_AIR_NONURBAN,
+        name: "Sulfur dioxide",
+        flow_type: "ELEMENTARY_FLOW",
+        category: "Elementary flows/Emissions/Emissions to air/Emissions to non-urban air or from high stacks",
         unit: "kg",
         fp_id: FP_MASS,
         fp_name: "Mass",
@@ -632,7 +654,9 @@ fn proc_zinc_entry() -> (&'static str, String) {
                 elem(8, false, FLOW_AIR_RURAL_LOW, "Mercaptans", 0.003),
                 elem(9, false, FLOW_WATER_OCEAN, "Chloride", 0.004),
                 elem(10, false, FLOW_BIOTIC_RES, "Biomass", 0.005),
-                elem(11, false, FLOW_ECON, "Wages", 10.0)
+                elem(11, false, FLOW_ECON, "Wages", 10.0),
+                elem(12, false, FLOW_ILCD_COAL_RES, "Hard coal", 3.5),
+                elem(13, false, FLOW_ILCD_AIR_NONURBAN, "Sulfur dioxide", 0.01)
             ]
         })
         .to_string(),
@@ -663,6 +687,8 @@ fn assert_c04_fedefl_categories(tidas: &Path) {
     assert_eq!(leaf_cat_id(tidas, FLOW_BIOTIC_RES), "2.4");
     assert_eq!(leaf_cat_id(tidas, FLOW_TRANS_TO_AG), "3.2");
     assert_eq!(leaf_cat_id(tidas, FLOW_ECON), "4");
+    assert_eq!(leaf_cat_id(tidas, FLOW_ILCD_COAL_RES), "2.1.3");
+    assert_eq!(leaf_cat_id(tidas, FLOW_ILCD_AIR_NONURBAN), "1.3.2");
 }
 
 fn assert_c03_avoided_processes(tidas: &Path) {
@@ -729,6 +755,10 @@ fn assert_c06_elementary_directions(tidas: &Path) {
     assert_eq!(zinc_ex[9]["meanAmount"], "-0.005");
     assert_eq!(zinc_ex[10]["exchangeDirection"], "Output");
     assert_eq!(zinc_ex[10]["meanAmount"], "10.0");
+    assert_eq!(zinc_ex[11]["exchangeDirection"], "Input");
+    assert_eq!(zinc_ex[11]["meanAmount"], "-3.5");
+    assert_eq!(zinc_ex[12]["exchangeDirection"], "Output");
+    assert_eq!(zinc_ex[12]["meanAmount"], "0.01");
 }
 
 #[test]

@@ -2,8 +2,8 @@ version: 1
 layout: repo
 # Review note, 2026-09-07: #187 adds the immutable v0.3.0 request for exact bbccee6; source, runtime, platform and ownership invariants are unchanged.
 lastReviewedAt: "2026-12-10"
-lastReviewedCommit: "ddaf95ee4ecabd5901fad3e5c7e6adc69e7d9b54"
-lastReviewedNote: "Toolkit #328: reviewed openLCA avoided-product/waste signed normalization (C-03), deterministic FEDEFL/openLCA elementary taxonomy mapping with fail-closed non-air rejection (C-04), EcoSpold1 technosphere unit-alias/energy/drifting-category UUIDv5 convergence (C-05), and openLCA direction-flipped elementary normalization (C-06) plus updated cli-contract/repo-validation docs; ownership domains, coverage globs, routing, and rules remain unchanged."
+lastReviewedCommit: "fc85462a3b1637f633eff0fbc8b3c473cf1dcc10"
+lastReviewedNote: "Toolkit #330: reviewed tidas-import C-03..C-06 hardening (prefixed ILCD/extension elementary paths, non-urban air base preservation, expanded fail-closed non-air indicators, EcoSpold1-only technosphere unit/seed scoping with converged metadata preservation and normal SD95 rescaling, and store-backed avoided-waste/fallback-QRef Process writing); ownership domains, coverage globs, routing, and rules remain unchanged."
 # Reviewed for Issue #177: macOS Intel is retired from the required native
 # matrix; Linux x86_64/ARM64, macOS Apple Silicon, and Windows x86_64 remain,
 # and ownership/routing/validation governance is otherwise unchanged.
