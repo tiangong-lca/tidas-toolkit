@@ -30,8 +30,8 @@ checkPaths:
   - .githooks/pre-push
   - scripts/**
 lastReviewedAt: 2026-12-10
-lastReviewedCommit: ddaf95ee4ecabd5901fad3e5c7e6adc69e7d9b54
-lastReviewedNote: "Toolkit #328: reviewed tidas-import normalization and adapter updates for openLCA avoided-burden (C-03), FEDEFL/openLCA elementary taxonomy mapping and fail-closed non-air preflight (C-04), EcoSpold1 technosphere unit-alias/energy/category seed convergence (C-05), and direction-flipped elementary exchange normalization (C-06); crate boundaries, asset locations, and release architecture remain unchanged."
+lastReviewedCommit: fc85462a3b1637f633eff0fbc8b3c473cf1dcc10
+lastReviewedNote: "Toolkit #330: reviewed tidas-import hardening for prefixed ILCD/extension elementary matching, EcoSpold1-only technosphere unit/seed convergence with metadata preservation and normal SD95 scaling, and store-backed avoided-waste/QRef handling in Process writes; crate boundaries, asset locations, and release architecture remain unchanged."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml

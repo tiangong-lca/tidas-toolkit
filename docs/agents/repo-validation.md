@@ -31,8 +31,8 @@ checkPaths:
   - .githooks/pre-push
   - scripts/**
 lastReviewedAt: 2026-12-10
-lastReviewedCommit: ddaf95ee4ecabd5901fad3e5c7e6adc69e7d9b54
-lastReviewedNote: "Toolkit #328: added import_regression_c03_c06 (openLCA avoided-product/waste, FEDEFL/openLCA taxonomy + fail-closed non-air, direction-flipped elementary exchanges, and EcoSpold1 unit-alias/energy/drifting-category convergence with target=Both) to the import validation matrix row; canonical baseline gates and budgets remain unchanged."
+lastReviewedCommit: fc85462a3b1637f633eff0fbc8b3c473cf1dcc10
+lastReviewedNote: "Toolkit #330: expanded import_regression_c03_c06 and crate unit suites to cover prefixed ILCD/extension elementary paths, non-urban air base preservation, expanded fail-closed non-air cues, EcoSpold2 non-UUID unit preservation, EcoSpold1 converged metadata + normal SD95 scaling, and store-backed avoided-waste/fallback-QRef Process writes; canonical baseline gates and budgets remain unchanged."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml

@@ -29,8 +29,8 @@ checkPaths:
   - README.md
   - README_CN.md
 lastReviewedAt: 2026-12-10
-lastReviewedCommit: ddaf95ee4ecabd5901fad3e5c7e6adc69e7d9b54
-lastReviewedNote: "Toolkit #328: documented fail-closed non-air elementary taxonomy preflight alongside empty/unspecified air fallback, openLCA avoided-burden and direction-flipped elementary normalization, and EcoSpold1 technosphere unit-alias/energy/category canonicalization under Native import surface; command tree, flags, exit classes, and report schemas remain unchanged."
+lastReviewedCommit: fc85462a3b1637f633eff0fbc8b3c473cf1dcc10
+lastReviewedNote: "Toolkit #330: clarified prefix-stripped ILCD/extension elementary matching, expanded fail-closed non-air cues, EcoSpold1-only unit/seed scoping with normal-distribution SD95 scaling, and store-backed avoided-waste/fallback-QRef Process writing; command tree, flags, exit classes, and report schemas remain unchanged."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
@@ -247,11 +247,12 @@ may contain only source-backed `baseName`; Product, Waste, and Other Flow names
 must also have source-backed `treatmentStandardsRoutes` and
 `mixAndLocationTypes`. Missing or placeholder facts return a data issue naming
 the source object and canonical field, and no output directory is published.
-Deterministic elementary taxonomy normalization covers FEDEFL, openLCA, and
-ecoinvent compartments across air, water, soil, resource, land-use, and other
-elementary paths; unrecognized paths carrying explicit non-air medium
-indicators (such as water, soil, ground, resource, or land cues) fail closed
-during preflight without publishing an output directory, while empty or
+Deterministic elementary taxonomy normalization covers FEDEFL, openLCA,
+prefix-wrapped ILCD/extension, and ecoinvent compartments across air, water,
+soil, resource, land-use, and other elementary paths; unrecognized paths
+carrying explicit non-air medium indicators (such as water, marine, coastal,
+estuary, soil, ground, subsoil, mineral, fossil, resource, or land cues) fail
+closed during preflight without publishing an output directory, while empty or
 compartment-unspecified paths retain the documented air-unspecified fallback
 and add `elementary_taxonomy_fallback` to `issues.jsonl`. OpenLCA JSON-LD
 import normalizes `isAvoidedProduct = true` exchanges onto canonical signed
@@ -260,11 +261,15 @@ avoided-burden semantics (negative `Input` for Product/Other flows, negative
 direction-flipped `Emissions` (`isInput = true`) and `Resources`
 (`isInput = false`) elementary exchanges onto canonical ILCD/EF directions with
 negated amounts while leaving `Land use` and `Other` unchanged; both emit
-bounded summary warnings in `issues.jsonl`. EcoSpold1 technosphere Product and
-Waste flows canonicalize unit aliases (`Nm3` -> `m3`, `unit`/`item`/`piece` ->
-`p`, and `kWh`/`MWh`/`Wh`/`GJ`/`kJ` -> `MJ` with exact amount/bound rescaling)
-and exclude drifting `category`/`subCategory` labels from generated UUIDv5 flow
-seeds.
+bounded summary warnings in `issues.jsonl`, and direct Process writes enforce
+the same avoided-burden semantics using store-backed flow types while avoiding
+avoided exchanges as fallback quantitative references. EcoSpold1 (not
+EcoSpold2) technosphere Product and Waste flows canonicalize unit aliases
+(`Nm3` -> `m3`, `unit`/`item`/`piece` -> `p`, and `kWh`/`MWh`/`Wh`/`GJ`/`kJ` ->
+`MJ` with exact amount/bound and normal-distribution `2*SD` rescaling while
+leaving dimensionless log-normal dispersion unchanged), preserve merged flow
+metadata across datasets, and exclude drifting `category`/`subCategory` labels
+from generated UUIDv5 flow seeds.
 
 The operation report summary contains one `import` member conforming to
 `tidas.import-execution-report.v1`. Artifacts carry directory/file hashes and

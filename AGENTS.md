@@ -34,8 +34,8 @@ checkPaths:
   - .github/actions/native-xml/**
   - .githooks/pre-push
 lastReviewedAt: 2026-12-10
-lastReviewedCommit: ddaf95ee4ecabd5901fad3e5c7e6adc69e7d9b54
-lastReviewedNote: "Toolkit #328: fixed openLCA avoided-product/waste signed normalization (C-03), added complete deterministic FEDEFL/openLCA elementary taxonomy mapping with fail-closed non-air preflight rejection (C-04), canonicalized EcoSpold1 technosphere unit aliases/energy/drifting categories in UUIDv5 flow seeds (C-05), and normalized direction-flipped openLCA Emissions/Resources elementary exchanges (C-06), with end-to-end TIDAS/ILCD regression coverage; crate ownership, public CLI commands, asset pins, and release contracts remain unchanged."
+lastReviewedCommit: fc85462a3b1637f633eff0fbc8b3c473cf1dcc10
+lastReviewedNote: "Toolkit #330: hardened C-03..C-06 tidas-import edge cases (prefix-stripped ILCD/extension exact elementary matching, resource subpaths, non-urban air base preservation, expanded fail-closed non-air indicators, EcoSpold1-only unit/seed scoping with converged metadata preservation and normal SD95 scaling, and store-backed avoided-waste/QRef handling in direct Process writes); crate ownership, public CLI commands, asset pins, and release contracts remain unchanged."
 related:
   - .docpact/config.yaml
   - docs/agents/repo-architecture.md
