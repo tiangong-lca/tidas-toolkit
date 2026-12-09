@@ -80,6 +80,9 @@ impl SourceAdapter for OpenLcaJsonLdAdapter {
         resolve_flow_name_locations(context, store)?;
         resolve_process_data_quality(context, store)?;
         super::openlca_normalize::normalize_exchange_amounts(context, store, issues)?;
+        super::openlca_normalize::normalize_exchange_directions_and_avoided(
+            context, store, issues,
+        )?;
         if let Some(model) = provider_graph_lifecycle_model(context, store)? {
             store.add(&model)?;
             supported = supported.saturating_add(1);
@@ -149,7 +152,7 @@ fn to_entity(object: &Map<String, Value>, source: &str) -> Option<CanonicalEntit
         internal_id: id,
         external_id,
         name: Some(entity_name),
-        category_path: text(object.get("category")).map_or_default(split_path),
+        category_path: extract_category_path(object.get("category")),
         raw,
     })
 }
@@ -303,9 +306,9 @@ fn derive_flow_name_parts(
         }
     }
     if !name_parts.contains_key("treatmentStandardsRoutes")
-        && let Some(leaf_category) = text(object.get("category"))
-            .map(split_path)
-            .and_then(|path| path.into_iter().last())
+        && let Some(leaf_category) = extract_category_path(object.get("category"))
+            .into_iter()
+            .last()
             .filter(|value| !value.is_empty())
     {
         name_parts.insert(
@@ -641,14 +644,22 @@ fn index_exchanges_for_allocation(exchanges: &[Value]) -> AllocationExchangeInde
             .get("isInput")
             .and_then(Value::as_bool)
             .unwrap_or(false);
+        let is_avoided = exchange
+            .get("isAvoidedProduct")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
         let flow_type = exchange
             .get("flow")
             .and_then(Value::as_object)
             .and_then(|flow| text(flow.get("flowType")));
-        let is_coproduct = match flow_type {
-            Some("ELEMENTARY_FLOW") => false,
-            Some("WASTE_FLOW") => is_input,
-            _ => !is_input,
+        let is_coproduct = if is_avoided {
+            false
+        } else {
+            match flow_type {
+                Some("ELEMENTARY_FLOW") => false,
+                Some("WASTE_FLOW") => is_input,
+                _ => !is_input,
+            }
         };
         if is_coproduct && let Some(flow_id) = text(exchange.get("flowRefId")) {
             coproduct_flows
@@ -1004,6 +1015,39 @@ fn number_text(value: &Value) -> String {
     }
 }
 
+pub(super) fn extract_category_path(value: Option<&Value>) -> Vec<String> {
+    let Some(value) = value else {
+        return Vec::new();
+    };
+    if let Some(path) = value.as_str() {
+        return split_path(path);
+    }
+    let Some(object) = value.as_object() else {
+        return Vec::new();
+    };
+    let mut segments: Vec<String> = object
+        .get("categoryPath")
+        .and_then(Value::as_array)
+        .map_or_default(|items| {
+            items
+                .iter()
+                .filter_map(Value::as_str)
+                .flat_map(split_path)
+                .collect()
+        });
+    if let Some(name) = text(object.get("name")) {
+        for segment in split_path(name) {
+            if segments
+                .last()
+                .is_none_or(|last| !last.eq_ignore_ascii_case(&segment))
+            {
+                segments.push(segment);
+            }
+        }
+    }
+    segments
+}
+
 fn split_path(value: &str) -> Vec<String> {
     value
         .split('/')
@@ -1079,7 +1123,11 @@ fn collect_flow_process_locations(
                 .get("isQuantitativeReference")
                 .and_then(Value::as_bool)
                 .unwrap_or(false);
-            let target = if is_ref || !is_input {
+            let is_avoided = exchange
+                .get("isAvoidedProduct")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let target = if !is_avoided && (is_ref || !is_input) {
                 provider_locs.entry(flow_id.to_owned()).or_default()
             } else {
                 consumer_locs.entry(flow_id.to_owned()).or_default()
@@ -2225,6 +2273,16 @@ mod tests {
             ))
         ));
         assert!(matches!(
+            super::super::openlca_normalize::normalize_exchange_directions_and_avoided(
+                &context,
+                &store,
+                &mut issues
+            ),
+            Err(AdapterError::Runtime(
+                tidas_runtime::RuntimeError::Cancelled
+            ))
+        ));
+        assert!(matches!(
             provider_graph_lifecycle_model(&context, &store),
             Err(AdapterError::Runtime(
                 tidas_runtime::RuntimeError::Cancelled
@@ -2239,5 +2297,71 @@ mod tests {
         assert!(!provider.raw.contains_key("location"));
         assert!(!provider.raw.contains_key("dataQualityIndicators"));
         assert_eq!(store.counts().get("dqsystems"), Some(&1));
+    }
+
+    #[test]
+    fn avoided_exchanges_are_excluded_from_allocation_coproducts() {
+        let raw = process_raw(
+            json!({
+                "@type": "Process",
+                "@id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                "name": "allocation avoided fixture",
+                "defaultAllocationMethod": "PHYSICAL_ALLOCATION",
+                "exchanges": [
+                    {"internalId": 1, "isInput": false, "flow": {"@id": "prod-a", "name": "A", "flowType": "PRODUCT_FLOW"}, "amount": 1},
+                    {"internalId": 2, "isInput": false, "flow": {"@id": "prod-b", "name": "B", "flowType": "PRODUCT_FLOW"}, "amount": 1},
+                    {"internalId": 3, "isInput": false, "isAvoidedProduct": true, "flow": {"@id": "avoided-p", "name": "Avoided electricity", "flowType": "PRODUCT_FLOW"}, "amount": 5},
+                    {"internalId": 4, "isInput": true, "isAvoidedProduct": true, "flow": {"@id": "avoided-w", "name": "Avoided waste", "flowType": "WASTE_FLOW"}, "amount": 2}
+                ],
+                "allocationFactors": [
+                    {"allocationType": "PHYSICAL_ALLOCATION", "product": {"@id": "prod-a"}, "value": 0.6},
+                    {"allocationType": "PHYSICAL_ALLOCATION", "product": {"@id": "prod-b"}, "value": 0.4},
+                    {"allocationType": "PHYSICAL_ALLOCATION", "product": {"@id": "avoided-p"}, "value": 0.5}
+                ]
+            })
+            .as_object()
+            .unwrap(),
+        );
+        // Co-products have no allocations; both avoided exchanges receive the 60/40 co-product allocation.
+        assert!(raw["exchanges"][0].get("allocations").is_none());
+        assert!(raw["exchanges"][1].get("allocations").is_none());
+        let expected = json!([
+            {"internalReferenceToCoProduct": "1", "allocatedFraction": "60"},
+            {"internalReferenceToCoProduct": "2", "allocatedFraction": "40"}
+        ]);
+        assert_eq!(raw["exchanges"][2]["allocations"], expected);
+        assert_eq!(raw["exchanges"][3]["allocations"], expected);
+    }
+
+    #[test]
+    fn extract_category_path_supports_v2_strings_and_v1_category_objects() {
+        assert_eq!(
+            extract_category_path(Some(&json!(
+                "Elementary flows/emission/water/fresh water body/river"
+            ))),
+            vec![
+                "Elementary flows",
+                "emission",
+                "water",
+                "fresh water body",
+                "river"
+            ]
+        );
+        assert_eq!(
+            extract_category_path(Some(&json!({
+                "@type": "Category",
+                "categoryPath": ["Elementary flows", "Emission to water"],
+                "name": "river"
+            }))),
+            vec!["Elementary flows", "Emission to water", "river"]
+        );
+        assert_eq!(
+            extract_category_path(Some(&json!({
+                "@type": "Category",
+                "categoryPath": ["Elementary flows", "Emission to water", "river"],
+                "name": "river"
+            }))),
+            vec!["Elementary flows", "Emission to water", "river"]
+        );
     }
 }

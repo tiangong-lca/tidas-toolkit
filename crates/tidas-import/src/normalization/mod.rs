@@ -2,13 +2,16 @@ mod elementary_taxonomy;
 mod flow_name;
 mod flow_properties;
 
-use serde_json::Value;
+use std::str::FromStr;
+
+use bigdecimal::BigDecimal;
+use serde_json::{Map, Value};
 use thiserror::Error;
 
 use crate::model::CanonicalEntity;
 
-pub(crate) use elementary_taxonomy::trace as classification_trace;
 pub use elementary_taxonomy::{CanonicalCategory, CanonicalClassification};
+pub(crate) use elementary_taxonomy::{elementary_root_for_path, trace as classification_trace};
 pub use flow_name::CanonicalFlowName;
 pub use flow_properties::CanonicalFlowPropertyAssignment;
 
@@ -67,7 +70,7 @@ pub fn normalize_flow(entity: &CanonicalEntity) -> Result<CanonicalFlow, FlowNor
         FlowDatasetType::from_source(entity.raw.get("flowType").and_then(Value::as_str));
     let source_object = source_object(entity);
     let name = flow_name::normalize(entity, dataset_type, &source_object)?;
-    let classification = elementary_taxonomy::normalize(entity, dataset_type);
+    let classification = elementary_taxonomy::normalize(entity, dataset_type, &source_object)?;
     let flow_properties = flow_properties::normalize(entity, &source_object)?;
     let reference_index = flow_properties
         .iter()
@@ -149,4 +152,61 @@ pub enum FlowNormalizationError {
         source_order: usize,
         reason: &'static str,
     },
+    #[error(
+        "flow import preflight failed for {flow_id} ({source_object}): unmapped non-air elementary taxonomy path {source_path:?}: {reason}"
+    )]
+    UnmappedElementaryTaxonomy {
+        flow_id: String,
+        source_object: String,
+        source_path: Vec<String>,
+        reason: &'static str,
+    },
+}
+
+pub(crate) fn elementary_root_category(entity: &CanonicalEntity) -> Option<String> {
+    elementary_taxonomy::elementary_root_category(entity)
+}
+
+pub(crate) const fn avoided_canonical_is_input(flow_type: FlowDatasetType) -> bool {
+    !matches!(flow_type, FlowDatasetType::Waste)
+}
+
+pub(crate) fn negate_decimal_text(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    let parsed = BigDecimal::from_str(trimmed).ok()?;
+    if parsed == 0 {
+        return Some("0".to_owned());
+    }
+    if let Some(unsigned) = trimmed.strip_prefix('-') {
+        Some(unsigned.to_owned())
+    } else if let Some(unsigned) = trimmed.strip_prefix('+') {
+        Some(format!("-{unsigned}"))
+    } else {
+        Some(format!("-{trimmed}"))
+    }
+}
+
+fn value_decimal_text(value: &Value) -> Option<String> {
+    match value {
+        Value::String(text) => Some(text.clone()),
+        Value::Number(number) => Some(number.to_string()),
+        _ => None,
+    }
+}
+
+pub(crate) fn negate_exchange_bounds(exchange: &mut Map<String, Value>) {
+    let old_min = exchange
+        .remove("minimumAmount")
+        .and_then(|value| value_decimal_text(&value));
+    let old_max = exchange
+        .remove("maximumAmount")
+        .and_then(|value| value_decimal_text(&value));
+    if let Some(max) = old_max {
+        let negated = negate_decimal_text(&max).unwrap_or(max);
+        exchange.insert("minimumAmount".to_owned(), Value::String(negated));
+    }
+    if let Some(min) = old_min {
+        let negated = negate_decimal_text(&min).unwrap_or(min);
+        exchange.insert("maximumAmount".to_owned(), Value::String(negated));
+    }
 }

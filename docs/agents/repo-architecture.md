@@ -29,9 +29,9 @@ checkPaths:
   - .github/actions/native-xml/**
   - .githooks/pre-push
   - scripts/**
-lastReviewedAt: 2026-12-07
-lastReviewedCommit: 9d6d957889f89804770c4ceb0950bf6230a1eb04
-lastReviewedNote: "Toolkit #323: bounded openLCA JSON-LD process trace and post-processing streaming with per-loop cancellation, consolidated shared hex/path/semantic-normalization helpers into tidas-runtime and tidas-conversion, extended post-recovery reverse schema-type restoration to single-exchange Process arrays and LifeCycleModel integer referenceToReferenceProcess, and added cross-repo golden tests; crate ownership and public contracts remain unchanged."
+lastReviewedAt: 2026-12-10
+lastReviewedCommit: ddaf95ee4ecabd5901fad3e5c7e6adc69e7d9b54
+lastReviewedNote: "Toolkit #328: reviewed tidas-import normalization and adapter updates for openLCA avoided-burden (C-03), FEDEFL/openLCA elementary taxonomy mapping and fail-closed non-air preflight (C-04), EcoSpold1 technosphere unit-alias/energy/category seed convergence (C-05), and direction-flipped elementary exchange normalization (C-06); crate boundaries, asset locations, and release architecture remain unchanged."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml

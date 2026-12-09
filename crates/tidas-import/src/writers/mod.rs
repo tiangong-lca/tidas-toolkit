@@ -288,6 +288,10 @@ fn write_process_entities(
                     .get("isInput")
                     .and_then(Value::as_bool)
                     .unwrap_or(false)
+                && !exchange
+                    .get("isAvoidedProduct")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false)
             {
                 output_reference = Some(reference);
             }

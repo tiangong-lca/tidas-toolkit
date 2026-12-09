@@ -33,9 +33,9 @@ checkPaths:
   - .github/workflows/**
   - .github/actions/native-xml/**
   - .githooks/pre-push
-lastReviewedAt: 2026-12-07
-lastReviewedCommit: 9d6d957889f89804770c4ceb0950bf6230a1eb04
-lastReviewedNote: "Toolkit #323: bounded openLCA JSON-LD import memory by stripping raw exchanges from process sourceTrace and replacing the five full-table process/flow collects with streaming ID/per-record iteration plus per-loop cancellation checks; consolidated shared digest_hex/sha256_hex, is_portable_component, and normalize_semantic_value helpers across tidas-runtime, tidas-conversion, tidas-release, tidas-validation, tidas-import, and tidas-export; restored single-exchange Process array and LifeCycleModel referenceToReferenceProcess integer types during eILCD reverse conversion; added cross-repo golden regression tests. Public CLI, libxslt compatibility, crate ownership, and release contracts remain unchanged."
+lastReviewedAt: 2026-12-10
+lastReviewedCommit: ddaf95ee4ecabd5901fad3e5c7e6adc69e7d9b54
+lastReviewedNote: "Toolkit #328: fixed openLCA avoided-product/waste signed normalization (C-03), added complete deterministic FEDEFL/openLCA elementary taxonomy mapping with fail-closed non-air preflight rejection (C-04), canonicalized EcoSpold1 technosphere unit aliases/energy/drifting categories in UUIDv5 flow seeds (C-05), and normalized direction-flipped openLCA Emissions/Resources elementary exchanges (C-06), with end-to-end TIDAS/ILCD regression coverage; crate ownership, public CLI commands, asset pins, and release contracts remain unchanged."
 related:
   - .docpact/config.yaml
   - docs/agents/repo-architecture.md

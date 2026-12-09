@@ -5,6 +5,9 @@ use serde_json::{Map, Value, json};
 use thiserror::Error;
 
 use crate::model::CanonicalEntity;
+use crate::normalization::{
+    FlowDatasetType, avoided_canonical_is_input, negate_decimal_text, negate_exchange_bounds,
+};
 
 use super::common::{
     CONTACT_NAME, administrative_for_entity, compliance_declarations, contact_id, dataset_ref,
@@ -500,19 +503,41 @@ pub fn exchange_item(
         .get("flowName")
         .and_then(Value::as_str)
         .unwrap_or("Flow");
-    let amount = exchange
+    let raw_amount = exchange
         .get("amount")
         .and_then(Value::as_str)
         .unwrap_or("0");
-    let direction = if exchange
-        .get("isInput")
+    let is_avoided = exchange
+        .get("isAvoidedProduct")
         .and_then(Value::as_bool)
-        .unwrap_or(false)
-    {
-        "Input"
+        .unwrap_or(false);
+    let avoided_applied = exchange
+        .get("avoidedProductApplied")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let flow_type = FlowDatasetType::from_source(
+        exchange
+            .get("flow")
+            .and_then(Value::as_object)
+            .and_then(|flow| flow.get("flowType"))
+            .and_then(Value::as_str),
+    );
+    let apply_avoided_here =
+        is_avoided && !avoided_applied && flow_type != FlowDatasetType::Elementary;
+    let amount = if apply_avoided_here {
+        negate_decimal_text(raw_amount).unwrap_or_else(|| raw_amount.to_owned())
     } else {
-        "Output"
+        raw_amount.to_owned()
     };
+    let is_input = if apply_avoided_here {
+        avoided_canonical_is_input(flow_type)
+    } else {
+        exchange
+            .get("isInput")
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+    };
+    let direction = if is_input { "Input" } else { "Output" };
     let mut reference = dataset_ref("flow data set", flow_id, flow_name, "flows");
     if let Some(description) = exchange.get("ilcdFlowShortDescription") {
         reference["common:shortDescription"] = localized_from_source(description);
@@ -527,13 +552,10 @@ pub fn exchange_item(
             "exchangeDirection".to_owned(),
             Value::String(direction.to_owned()),
         ),
-        ("meanAmount".to_owned(), Value::String(amount.to_owned())),
-        (
-            "resultingAmount".to_owned(),
-            Value::String(amount.to_owned()),
-        ),
+        ("meanAmount".to_owned(), Value::String(amount.clone())),
+        ("resultingAmount".to_owned(), Value::String(amount)),
     ]);
-    apply_exchange_details(exchange, &mut item);
+    apply_exchange_details(exchange, apply_avoided_here, &mut item);
     item.insert(
         "generalComment".to_owned(),
         exchange.get("ilcdGeneralComment").map_or_else(
@@ -545,7 +567,11 @@ pub fn exchange_item(
     Ok(Value::Object(item))
 }
 
-fn apply_exchange_details(exchange: &Map<String, Value>, item: &mut Map<String, Value>) {
+fn apply_exchange_details(
+    exchange: &Map<String, Value>,
+    negate_bounds: bool,
+    item: &mut Map<String, Value>,
+) {
     if let Some(location) = exchange.get("location").cloned() {
         item.insert("location".to_owned(), location);
     }
@@ -557,6 +583,9 @@ fn apply_exchange_details(exchange: &Map<String, Value>, item: &mut Map<String, 
         if let Some(value) = exchange.get(field).cloned() {
             item.insert(field.to_owned(), value);
         }
+    }
+    if negate_bounds {
+        negate_exchange_bounds(item);
     }
     if let Some(value) = exchange
         .get("relativeStandardDeviation95In")
@@ -679,4 +708,104 @@ pub enum ProcessWriteError {
     MissingFlowReference(String),
     #[error("internal administrative dataset shape is invalid")]
     AdministrativeShape,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn exchange_item_applies_avoided_product_and_waste_semantics_without_double_negation() {
+        let avoided_product = Map::from_iter([
+            (
+                "flowRefId".to_owned(),
+                Value::String("11111111-1111-4111-8111-111111111111".to_owned()),
+            ),
+            (
+                "flowName".to_owned(),
+                Value::String("Electricity".to_owned()),
+            ),
+            ("flow".to_owned(), json!({"flowType": "PRODUCT_FLOW"})),
+            ("isInput".to_owned(), Value::Bool(true)),
+            ("isAvoidedProduct".to_owned(), Value::Bool(true)),
+            ("amount".to_owned(), Value::String("1881.5".to_owned())),
+            ("minimumAmount".to_owned(), Value::String("1500".to_owned())),
+            ("maximumAmount".to_owned(), Value::String("2100".to_owned())),
+        ]);
+        let item = exchange_item(&avoided_product, "1").unwrap();
+        assert_eq!(item["exchangeDirection"], "Input");
+        assert_eq!(item["meanAmount"], "-1881.5");
+        assert_eq!(item["resultingAmount"], "-1881.5");
+        assert_eq!(item["minimumAmount"], "-2100");
+        assert_eq!(item["maximumAmount"], "-1500");
+
+        let avoided_ui_output = Map::from_iter([
+            (
+                "flowRefId".to_owned(),
+                Value::String("11111111-1111-4111-8111-111111111111".to_owned()),
+            ),
+            (
+                "flowName".to_owned(),
+                Value::String("Electricity".to_owned()),
+            ),
+            ("flow".to_owned(), json!({"flowType": "PRODUCT_FLOW"})),
+            ("isInput".to_owned(), Value::Bool(false)),
+            ("isAvoidedProduct".to_owned(), Value::Bool(true)),
+            ("amount".to_owned(), Value::String("10".to_owned())),
+        ]);
+        let ui_item = exchange_item(&avoided_ui_output, "2").unwrap();
+        assert_eq!(ui_item["exchangeDirection"], "Input");
+        assert_eq!(ui_item["meanAmount"], "-10");
+
+        let avoided_waste = Map::from_iter([
+            (
+                "flowRefId".to_owned(),
+                Value::String("22222222-2222-4222-8222-222222222222".to_owned()),
+            ),
+            ("flowName".to_owned(), Value::String("MSW".to_owned())),
+            ("flow".to_owned(), json!({"flowType": "WASTE_FLOW"})),
+            ("isInput".to_owned(), Value::Bool(false)),
+            ("isAvoidedProduct".to_owned(), Value::Bool(true)),
+            ("amount".to_owned(), Value::String("4.25".to_owned())),
+        ]);
+        let waste_item = exchange_item(&avoided_waste, "3").unwrap();
+        assert_eq!(waste_item["exchangeDirection"], "Output");
+        assert_eq!(waste_item["meanAmount"], "-4.25");
+
+        let zero_avoided = Map::from_iter([
+            (
+                "flowRefId".to_owned(),
+                Value::String("11111111-1111-4111-8111-111111111111".to_owned()),
+            ),
+            (
+                "flowName".to_owned(),
+                Value::String("Electricity".to_owned()),
+            ),
+            ("flow".to_owned(), json!({"flowType": "PRODUCT_FLOW"})),
+            ("isInput".to_owned(), Value::Bool(true)),
+            ("isAvoidedProduct".to_owned(), Value::Bool(true)),
+            ("amount".to_owned(), Value::String("0.0".to_owned())),
+        ]);
+        let zero_item = exchange_item(&zero_avoided, "4").unwrap();
+        assert_eq!(zero_item["meanAmount"], "0");
+
+        let already_applied = Map::from_iter([
+            (
+                "flowRefId".to_owned(),
+                Value::String("11111111-1111-4111-8111-111111111111".to_owned()),
+            ),
+            (
+                "flowName".to_owned(),
+                Value::String("Electricity".to_owned()),
+            ),
+            ("flow".to_owned(), json!({"flowType": "PRODUCT_FLOW"})),
+            ("isInput".to_owned(), Value::Bool(true)),
+            ("isAvoidedProduct".to_owned(), Value::Bool(true)),
+            ("avoidedProductApplied".to_owned(), Value::Bool(true)),
+            ("amount".to_owned(), Value::String("-1881.5".to_owned())),
+        ]);
+        let applied_item = exchange_item(&already_applied, "5").unwrap();
+        assert_eq!(applied_item["exchangeDirection"], "Input");
+        assert_eq!(applied_item["meanAmount"], "-1881.5");
+    }
 }
