@@ -31,8 +31,8 @@ checkPaths:
   - .githooks/pre-push
   - scripts/**
 lastReviewedAt: 2026-12-10
-lastReviewedCommit: fc85462a3b1637f633eff0fbc8b3c473cf1dcc10
-lastReviewedNote: "Toolkit #330: expanded import_regression_c03_c06 and crate unit suites to cover prefixed ILCD/extension elementary paths, non-urban air base preservation, expanded fail-closed non-air cues, EcoSpold2 non-UUID unit preservation, EcoSpold1 converged metadata + normal SD95 scaling, and store-backed avoided-waste/fallback-QRef Process writes; canonical baseline gates and budgets remain unchanged."
+lastReviewedCommit: 137acdab06040d2c58e9e9fd054f422d765d6640
+lastReviewedNote: "Toolkit #332: reviewed the uniform 0.3.8 -> 0.3.9 workspace and internal crate version bump; canonical baseline gates, crates.io dry-run qualification, and four-platform native release matrix remain unchanged."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml

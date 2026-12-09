@@ -34,8 +34,8 @@ checkPaths:
   - .github/actions/native-xml/**
   - .githooks/pre-push
 lastReviewedAt: 2026-12-10
-lastReviewedCommit: fc85462a3b1637f633eff0fbc8b3c473cf1dcc10
-lastReviewedNote: "Toolkit #330: hardened C-03..C-06 tidas-import edge cases (prefix-stripped ILCD/extension exact elementary matching, resource subpaths, non-urban air base preservation, expanded fail-closed non-air indicators, EcoSpold1-only unit/seed scoping with converged metadata preservation and normal SD95 scaling, and store-backed avoided-waste/QRef handling in direct Process writes); crate ownership, public CLI commands, asset pins, and release contracts remain unchanged."
+lastReviewedCommit: 137acdab06040d2c58e9e9fd054f422d765d6640
+lastReviewedNote: "Toolkit #332: reviewed the uniform 0.3.8 -> 0.3.9 workspace and internal crate version bump (preserving external Cargo.lock dependencies unchanged); crate ownership, public CLI commands, asset pins, validation gates, and release contracts remain unchanged."
 related:
   - .docpact/config.yaml
   - docs/agents/repo-architecture.md
