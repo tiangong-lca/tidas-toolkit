@@ -29,8 +29,8 @@ checkPaths:
   - README.md
   - README_CN.md
 lastReviewedAt: 2026-12-10
-lastReviewedCommit: fc85462a3b1637f633eff0fbc8b3c473cf1dcc10
-lastReviewedNote: "Toolkit #330: clarified prefix-stripped ILCD/extension elementary matching, expanded fail-closed non-air cues, EcoSpold1-only unit/seed scoping with normal-distribution SD95 scaling, and store-backed avoided-waste/fallback-QRef Process writing; command tree, flags, exit classes, and report schemas remain unchanged."
+lastReviewedCommit: 137acdab06040d2c58e9e9fd054f422d765d6640
+lastReviewedNote: "Toolkit #332: reviewed the uniform 0.3.8 -> 0.3.9 workspace and internal crate version bump; command tree, flags, exit classes, and report schemas remain unchanged."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml

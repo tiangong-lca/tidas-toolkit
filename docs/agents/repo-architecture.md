@@ -30,8 +30,8 @@ checkPaths:
   - .githooks/pre-push
   - scripts/**
 lastReviewedAt: 2026-12-10
-lastReviewedCommit: fc85462a3b1637f633eff0fbc8b3c473cf1dcc10
-lastReviewedNote: "Toolkit #330: reviewed tidas-import hardening for prefixed ILCD/extension elementary matching, EcoSpold1-only technosphere unit/seed convergence with metadata preservation and normal SD95 scaling, and store-backed avoided-waste/QRef handling in Process writes; crate boundaries, asset locations, and release architecture remain unchanged."
+lastReviewedCommit: 137acdab06040d2c58e9e9fd054f422d765d6640
+lastReviewedNote: "Toolkit #332: reviewed the uniform 0.3.8 -> 0.3.9 workspace and internal crate version bump; crate boundaries, asset locations, and release architecture remain unchanged."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
