@@ -29,8 +29,8 @@ checkPaths:
   - README.md
   - README_CN.md
 lastReviewedAt: 2026-12-10
-lastReviewedCommit: 137acdab06040d2c58e9e9fd054f422d765d6640
-lastReviewedNote: "Toolkit #332: reviewed the uniform 0.3.8 -> 0.3.9 workspace and internal crate version bump; command tree, flags, exit classes, and report schemas remain unchanged."
+lastReviewedCommit: 94cf8591195d27e1d7009c6b244ac7ee066b83a9
+lastReviewedNote: "Toolkit #334: reviewed append-only immutable release request .github/releases/v0.3.9.json targeting exact qualified main commit 94cf8591195d27e1d7009c6b244ac7ee066b83a9; command tree, flags, exit classes, and report schemas remain unchanged."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml

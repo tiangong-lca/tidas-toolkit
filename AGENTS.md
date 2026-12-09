@@ -34,8 +34,8 @@ checkPaths:
   - .github/actions/native-xml/**
   - .githooks/pre-push
 lastReviewedAt: 2026-12-10
-lastReviewedCommit: 137acdab06040d2c58e9e9fd054f422d765d6640
-lastReviewedNote: "Toolkit #332: reviewed the uniform 0.3.8 -> 0.3.9 workspace and internal crate version bump (preserving external Cargo.lock dependencies unchanged); crate ownership, public CLI commands, asset pins, validation gates, and release contracts remain unchanged."
+lastReviewedCommit: 94cf8591195d27e1d7009c6b244ac7ee066b83a9
+lastReviewedNote: "Toolkit #334: reviewed append-only immutable release request .github/releases/v0.3.9.json targeting exact qualified main commit 94cf8591195d27e1d7009c6b244ac7ee066b83a9; crate ownership, public CLI commands, asset pins, validation gates, and release contracts remain unchanged."
 related:
   - .docpact/config.yaml
   - docs/agents/repo-architecture.md
