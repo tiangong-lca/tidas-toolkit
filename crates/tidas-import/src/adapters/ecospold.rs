@@ -885,6 +885,11 @@ fn flow_name_facts(
     flow_name: &str,
     process_location: Option<&str>,
 ) -> Option<Value> {
+    let is_reference_output = declared(
+        element
+            .attr("outputGroup")
+            .or_else(|| element.child_text("outputGroup")),
+    ) == Some("0");
     let route = declared_non_dash(
         element
             .attr("treatmentStandardsRoutes")
@@ -907,7 +912,11 @@ fn flow_name_facts(
         .map(ToOwned::to_owned)
     })
     .or_else(|| ecospold_name_mix_fact(flow_name))
-    .or_else(|| declared_non_dash(process_location).map(ToOwned::to_owned));
+    .or_else(|| {
+        is_reference_output
+            .then(|| declared_non_dash(process_location).map(ToOwned::to_owned))
+            .flatten()
+    });
 
     let mut parts = Map::new();
     if let Some(route) = route {
@@ -936,16 +945,18 @@ fn ecospold_route_fact(
     {
         return Some(value.to_owned());
     }
-    let category = declared_non_dash(
-        element
-            .attr("category")
-            .or_else(|| element.attr("localCategory")),
-    );
-    let sub_category = declared_non_dash(
-        element
-            .attr("subCategory")
-            .or_else(|| element.attr("localSubCategory")),
-    );
+    // Keep global (category, subCategory) and local (localCategory, localSubCategory)
+    // taxonomy pairs atomic so fields from different namespaces are never mixed.
+    let global_cat = declared_non_dash(element.attr("category"));
+    let global_sub = declared_non_dash(element.attr("subCategory"));
+    let (category, sub_category) = if global_cat.is_some() || global_sub.is_some() {
+        (global_cat, global_sub)
+    } else {
+        (
+            declared_non_dash(element.attr("localCategory")),
+            declared_non_dash(element.attr("localSubCategory")),
+        )
+    };
     match (category, sub_category) {
         (Some(cat), Some(sub))
             if !sub.eq_ignore_ascii_case("unspecified") && !sub.eq_ignore_ascii_case(cat) =>
@@ -1977,7 +1988,7 @@ mod tests {
           <exchange number="1" name="Electricity, medium voltage, at grid" category="electricity" subCategory="supply mix" location="CH" unit="kWh" meanValue="1.0">
             <outputGroup>0</outputGroup>
           </exchange>
-          <exchange number="2" name="Radioactive waste, in final repository" category="nuclear waste" subCategory="unspecified" unit="m3" meanValue="0.001">
+          <exchange number="2" name="Radioactive waste, in final repository" category="nuclear waste" localCategory="other" localSubCategory="foreign-sub" location="CH" unit="m3" meanValue="0.001">
             <inputGroup>5</inputGroup>
           </exchange>
           <exchange number="3" name="Electricity, production mix" category="electricity" subCategory="production mix" location="" unit="MJ" meanValue="3.6">
@@ -2052,12 +2063,12 @@ mod tests {
             .iter()
             .find(|f| f.name.as_deref() == Some("Radioactive waste, in final repository"))
             .unwrap();
+        // Global category must not mix with localSubCategory from another taxonomy namespace.
         assert_eq!(
             rad_flow.raw["flowName"]["treatmentStandardsRoutes"],
             "nuclear waste"
         );
         assert_eq!(rad_flow.raw["flowName"]["mixAndLocationTypes"], "CH");
-        assert!(rad_flow.raw.get("location").is_none());
 
         let prod_mix_flow = flows
             .iter()
@@ -2189,6 +2200,59 @@ mod tests {
         assert!(
             err.to_string()
                 .contains("CanonicalFlow.name.treatmentStandardsRoutes")
+        );
+    }
+
+    #[test]
+    fn unlocated_non_reference_ecospold1_input_fails_closed() {
+        let dir = tempdir().unwrap();
+        let cancellation = CancellationToken::default();
+        let memory_budget = MemoryBudget::new(32 * 1024 * 1024);
+
+        // Non-reference input without exchange location or name mix qualifier must not inherit
+        // the consuming dataset's geography and must fail closed on mixAndLocationTypes.
+        let unlocated_input_xml = r#"<ecoSpold xmlns="http://www.EcoInvent.org/EcoSpold01">
+          <dataset>
+            <metaInformation>
+              <processInformation>
+                <referenceFunction name="steel product"/>
+                <geography location="CH"/>
+              </processInformation>
+            </metaInformation>
+            <flowData>
+              <exchange number="1" name="steel product" category="metals" subCategory="extraction" unit="kg" meanValue="1" outputGroup="0"/>
+              <exchange number="2" name="mystery alloy" category="metals" subCategory="alloys" unit="kg" meanValue="0.5" inputGroup="5"/>
+            </flowData>
+          </dataset>
+        </ecoSpold>"#;
+        let bad_mix_path = dir.path().join("unlocated_input.xml");
+        std::fs::write(&bad_mix_path, unlocated_input_xml).unwrap();
+        let mut bad_mix_store = CanonicalStore::create(Some(dir.path())).unwrap();
+        let mut bad_mix_issues = IssueSpool::new(Vec::new(), 64 * 1024);
+        read_ecospold(
+            &AdapterContext {
+                source: &bad_mix_path,
+                cancellation: &cancellation,
+                memory_budget: &memory_budget,
+                max_entry_bytes: 1024 * 1024,
+            },
+            &mut bad_mix_store,
+            &mut bad_mix_issues,
+            EcoSpoldVersion::One,
+        )
+        .unwrap();
+        bad_mix_issues.finish().unwrap();
+        let mix_err = crate::writers::write_tidas_package(&crate::writers::TidasWriteRequest {
+            store: &bad_mix_store,
+            output_dir: &dir.path().join("out_bad_mix"),
+            cancellation: &cancellation,
+            memory_budget: &memory_budget,
+        })
+        .unwrap_err();
+        assert!(
+            mix_err
+                .to_string()
+                .contains("CanonicalFlow.name.mixAndLocationTypes")
         );
     }
 }
