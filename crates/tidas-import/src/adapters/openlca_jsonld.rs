@@ -895,7 +895,7 @@ fn is_missing_token(value: &str) -> bool {
     )
 }
 
-fn valid_cas_number(raw: &str) -> Option<String> {
+pub(super) fn valid_cas_number(raw: &str) -> Option<String> {
     let trimmed = raw.trim();
     let stripped = trimmed
         .strip_prefix("CAS ")

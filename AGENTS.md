@@ -34,8 +34,8 @@ checkPaths:
   - .github/actions/native-xml/**
   - .githooks/pre-push
 lastReviewedAt: 2026-12-10
-lastReviewedCommit: 94cf8591195d27e1d7009c6b244ac7ee066b83a9
-lastReviewedNote: "Toolkit #334: reviewed append-only immutable release request .github/releases/v0.3.9.json targeting exact qualified main commit 94cf8591195d27e1d7009c6b244ac7ee066b83a9; crate ownership, public CLI commands, asset pins, validation gates, and release contracts remain unchanged."
+lastReviewedCommit: 4a1998591ad8103ed4867a962a54a842a1a60dec
+lastReviewedNote: "Toolkit #336: reviewed EcoSpold1/2 source-backed flow_name_facts derivation, EcoSpold1 CASNumber validation filtering, and non-numeric EcoSpold1 productionVolume fallback in crates/tidas-import; crate ownership, public CLI commands, asset pins, validation gates, and release contracts remain unchanged."
 related:
   - .docpact/config.yaml
   - docs/agents/repo-architecture.md

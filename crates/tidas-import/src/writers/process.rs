@@ -426,23 +426,81 @@ fn data_sources(entity: &CanonicalEntity, format_id: &str) -> Value {
 }
 
 fn production_volume(entity: &CanonicalEntity) -> String {
+    let unit = entity
+        .raw
+        .get("referenceUnitName")
+        .and_then(Value::as_str)
+        .unwrap_or("kg");
     if let Some(value) = clean_text(entity.raw.get("productionVolume"))
         && !value.eq_ignore_ascii_case("na")
+        && let Some(valid) = valid_annual_volume_text(value, unit)
     {
-        return if value.contains("/year") {
-            value.to_owned()
-        } else {
-            format!("{value}/year")
-        };
+        return valid;
     }
-    format!(
-        "0 {}/year; source production volume unavailable",
-        entity
-            .raw
-            .get("referenceUnitName")
-            .and_then(Value::as_str)
-            .unwrap_or("kg")
-    )
+    format!("0 {unit}/year; source production volume unavailable")
+}
+
+/// Validates and normalizes a source `productionVolume` string against the TIDAS
+/// `AnnualSupplyOrProductionVolumeTextItem` contract (`^[+-]?(\d+(\.\d*)?|\.\d+)([Ee][+-]?\d+)?\s+\S.*$`,
+/// max 500 chars). Non-numeric prose such as `"not known"` or `"Unspecified"` returns `None` so the
+/// caller emits a schema-valid fallback while preserving the verbatim source text in `sourceTrace`.
+fn valid_annual_volume_text(raw: &str, default_unit: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    let num_end = leading_number_len(trimmed)?;
+    let num = &trimmed[..num_end];
+    let rest = &trimmed[num_end..];
+    let candidate = if rest.is_empty() {
+        format!("{num} {default_unit}/year")
+    } else if rest.starts_with(char::is_whitespace) && !rest.trim().is_empty() {
+        if trimmed.contains("/year") {
+            trimmed.to_owned()
+        } else {
+            format!("{trimmed}/year")
+        }
+    } else {
+        return None;
+    };
+    (candidate.chars().count() <= 500).then_some(candidate)
+}
+
+fn leading_number_len(s: &str) -> Option<usize> {
+    let bytes = s.as_bytes();
+    let mut i = 0;
+    if i < bytes.len() && matches!(bytes[i], b'+' | b'-') {
+        i += 1;
+    }
+    let int_start = i;
+    while i < bytes.len() && bytes[i].is_ascii_digit() {
+        i += 1;
+    }
+    let has_int = i > int_start;
+    let mut has_frac = false;
+    if i < bytes.len() && bytes[i] == b'.' {
+        i += 1;
+        let frac_start = i;
+        while i < bytes.len() && bytes[i].is_ascii_digit() {
+            i += 1;
+        }
+        has_frac = i > frac_start;
+    }
+    if !has_int && !has_frac {
+        return None;
+    }
+    if i < bytes.len() && matches!(bytes[i], b'e' | b'E') {
+        let exp_pos = i;
+        i += 1;
+        if i < bytes.len() && matches!(bytes[i], b'+' | b'-') {
+            i += 1;
+        }
+        let exp_start = i;
+        while i < bytes.len() && bytes[i].is_ascii_digit() {
+            i += 1;
+        }
+        if i == exp_start {
+            i = exp_pos;
+        }
+    }
+    Some(i)
 }
 
 fn clean_text(value: Option<&Value>) -> Option<&str> {
