@@ -31,8 +31,8 @@ checkPaths:
   - .githooks/pre-push
   - scripts/**
 lastReviewedAt: 2026-12-10
-lastReviewedCommit: 9334182b3400e0afe4262dc05a107119ff6aa0e8
-lastReviewedNote: "Toolkit #338: reviewed the uniform 0.3.9 -> 0.3.10 workspace and internal crate version bump; canonical baseline gates, crates.io dry-run qualification, and four-platform native release matrix remain unchanged."
+lastReviewedCommit: 0ef98c7593431ba43fa2f42f8684c591bbf756c8
+lastReviewedNote: "Toolkit #340: reviewed append-only immutable release request .github/releases/v0.3.10.json targeting exact qualified main commit 0ef98c7593431ba43fa2f42f8684c591bbf756c8; canonical baseline gates, release-request validation, and four-platform native release matrix remain unchanged."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
