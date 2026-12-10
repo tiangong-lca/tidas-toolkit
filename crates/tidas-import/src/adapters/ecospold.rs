@@ -104,10 +104,30 @@ fn read_ecospold(
                 version,
                 &mut used_process_ids,
             );
+            let process_location = process
+                .raw
+                .get("location")
+                .and_then(Value::as_str)
+                .map(ToOwned::to_owned);
             store.begin_process_exchanges(&process.internal_id)?;
             for (exchange_index, element) in exchange_nodes(dataset, version).enumerate() {
-                let mut flow = flow_entity(element, &entry.stable_key, exchange_index, version);
+                let mut flow = flow_entity(
+                    element,
+                    &entry.stable_key,
+                    exchange_index,
+                    version,
+                    process_location.as_deref(),
+                );
                 if let Some(existing) = store.get("flows", &flow.internal_id)? {
+                    if let (Some(Value::Object(existing_name)), Some(Value::Object(current_name))) =
+                        (existing.raw.get("flowName"), flow.raw.get_mut("flowName"))
+                    {
+                        for (key, value) in existing_name {
+                            current_name
+                                .entry(key.clone())
+                                .or_insert_with(|| value.clone());
+                        }
+                    }
                     for field in ["flowName", "synonyms", "CASNumber", "sumFormula"] {
                         if !flow.raw.contains_key(field)
                             && let Some(value) = existing.raw.get(field).cloned()
@@ -528,11 +548,13 @@ fn copy_declared_attr(node: &XmlNode, source: &str, raw: &mut Map<String, Value>
     }
 }
 
+#[allow(clippy::too_many_lines)]
 fn flow_entity(
     element: &XmlNode,
     _label: &str,
     index: usize,
     version: EcoSpoldVersion,
+    process_location: Option<&str>,
 ) -> CanonicalEntity {
     let name = element
         .attr("name")
@@ -574,8 +596,9 @@ fn flow_entity(
     if let Some(cas) = element
         .attr("CASNumber")
         .or_else(|| element.child_text("CASNumber"))
+        .and_then(super::openlca_jsonld::valid_cas_number)
     {
-        raw.insert("CASNumber".to_owned(), Value::String(cas.to_owned()));
+        raw.insert("CASNumber".to_owned(), Value::String(cas));
     }
     if let Some(formula) = element
         .attr("formula")
@@ -586,8 +609,10 @@ fn flow_entity(
     if let Some(synonyms) = declared(element.attr("localName")) {
         raw.insert("synonyms".to_owned(), Value::String(synonyms.to_owned()));
     }
-    if let Some(name) = flow_name_facts(element, version) {
-        raw.insert("flowName".to_owned(), name);
+    if flow_type != "ELEMENTARY_FLOW"
+        && let Some(flow_name) = flow_name_facts(element, version, &name, process_location)
+    {
+        raw.insert("flowName".to_owned(), flow_name);
     }
     if flow_type == "ELEMENTARY_FLOW" && matches!(version, EcoSpoldVersion::One) {
         insert_ecospold1_elementary_categorization(
@@ -854,29 +879,145 @@ fn ecospold1_elementary_categorization(
     None
 }
 
-fn flow_name_facts(element: &XmlNode, version: EcoSpoldVersion) -> Option<Value> {
-    let route = declared(
+fn flow_name_facts(
+    element: &XmlNode,
+    version: EcoSpoldVersion,
+    flow_name: &str,
+    process_location: Option<&str>,
+) -> Option<Value> {
+    let is_reference_output = declared(
+        element
+            .attr("outputGroup")
+            .or_else(|| element.child_text("outputGroup")),
+    ) == Some("0");
+    let route = declared_non_dash(
         element
             .attr("treatmentStandardsRoutes")
             .or_else(|| element.child_text("treatmentStandardsRoutes")),
-    )?;
-    let mix = declared(
+    )
+    .map(ToOwned::to_owned)
+    .or_else(|| ecospold_route_fact(element, version, flow_name));
+    let mix = declared_non_dash(
         element
             .attr("mixAndLocationTypes")
             .or_else(|| element.child_text("mixAndLocationTypes")),
     )
-    .or_else(|| match version {
-        EcoSpoldVersion::One => declared(
+    .map(ToOwned::to_owned)
+    .or_else(|| {
+        declared_non_dash(
             element
                 .attr("location")
                 .or_else(|| element.child_text("location")),
-        ),
-        EcoSpoldVersion::Two => None,
-    })?;
-    Some(json!({
-        "treatmentStandardsRoutes": route,
-        "mixAndLocationTypes": mix,
-    }))
+        )
+        .map(ToOwned::to_owned)
+    })
+    .or_else(|| ecospold_name_mix_fact(flow_name))
+    .or_else(|| {
+        is_reference_output
+            .then(|| declared_non_dash(process_location).map(ToOwned::to_owned))
+            .flatten()
+    });
+
+    let mut parts = Map::new();
+    if let Some(route) = route {
+        parts.insert("treatmentStandardsRoutes".to_owned(), Value::String(route));
+    }
+    if let Some(mix) = mix {
+        parts.insert("mixAndLocationTypes".to_owned(), Value::String(mix));
+    }
+    (!parts.is_empty()).then_some(Value::Object(parts))
+}
+
+fn declared_non_dash(value: Option<&str>) -> Option<&str> {
+    declared(value).filter(|value| *value != "-")
+}
+
+fn ecospold_route_fact(
+    element: &XmlNode,
+    version: EcoSpoldVersion,
+    flow_name: &str,
+) -> Option<String> {
+    if matches!(version, EcoSpoldVersion::Two)
+        && let Some(value) = element
+            .descendants_named("classificationValue")
+            .filter_map(XmlNode::trimmed_text)
+            .find_map(|value| declared_non_dash(Some(value)))
+    {
+        return Some(value.to_owned());
+    }
+    // Keep global (category, subCategory) and local (localCategory, localSubCategory)
+    // taxonomy pairs atomic so fields from different namespaces are never mixed.
+    let global_cat = declared_non_dash(element.attr("category"));
+    let global_sub = declared_non_dash(element.attr("subCategory"));
+    let (category, sub_category) = if global_cat.is_some() || global_sub.is_some() {
+        (global_cat, global_sub)
+    } else {
+        (
+            declared_non_dash(element.attr("localCategory")),
+            declared_non_dash(element.attr("localSubCategory")),
+        )
+    };
+    match (category, sub_category) {
+        (Some(cat), Some(sub))
+            if !sub.eq_ignore_ascii_case("unspecified") && !sub.eq_ignore_ascii_case(cat) =>
+        {
+            Some(format!("{cat} / {sub}"))
+        }
+        (Some(cat), _) => Some(cat.to_owned()),
+        (None, Some(sub)) => Some(sub.to_owned()),
+        (None, None) => {
+            let segments: Vec<&str> = flow_name
+                .split(';')
+                .map(str::trim)
+                .filter(|segment| declared_non_dash(Some(segment)).is_some())
+                .collect();
+            if segments.len() > 1 {
+                let route_segments: Vec<&str> = segments[1..]
+                    .iter()
+                    .copied()
+                    .filter(|segment| !is_ecospold_mix_segment(segment))
+                    .collect();
+                if !route_segments.is_empty() {
+                    return Some(route_segments.join("; "));
+                }
+            }
+            None
+        }
+    }
+}
+
+fn ecospold_name_mix_fact(flow_name: &str) -> Option<String> {
+    let delimiter = if flow_name.contains(';') { ';' } else { ',' };
+    let segments: Vec<&str> = flow_name
+        .split(delimiter)
+        .map(str::trim)
+        .filter(|segment| declared_non_dash(Some(segment)).is_some())
+        .collect();
+    if segments.len() <= 1 {
+        return None;
+    }
+    let mix_segments: Vec<&str> = segments[1..]
+        .iter()
+        .copied()
+        .filter(|segment| is_ecospold_mix_segment(segment))
+        .collect();
+    (!mix_segments.is_empty()).then(|| mix_segments.join("; "))
+}
+
+fn is_ecospold_mix_segment(segment: &str) -> bool {
+    let lower = segment.trim().to_ascii_lowercase();
+    lower.starts_with("at ")
+        || [
+            "production mix",
+            "supply mix",
+            "consumption mix",
+            "grid mix",
+            "electricity mix",
+            "market for",
+            "market group",
+        ]
+        .iter()
+        .any(|needle| lower.contains(needle))
 }
 
 fn exchange_value(
@@ -1830,5 +1971,288 @@ mod tests {
         assert_eq!(use_ex[2]["relativeStandardDeviation95In"], "1.25");
         // GJ normal uncertainty 0.01 * 1000 formats as plain decimal "10" (valid Perc, not "1E+1")
         assert_eq!(use_ex[3]["relativeStandardDeviation95In"], "10");
+    }
+
+    const REAL_ECOSPOLD1_FIXTURE: &str = r#"<ecoSpold xmlns="http://www.EcoInvent.org/EcoSpold01">
+      <dataset number="1001">
+        <metaInformation>
+          <processInformation>
+            <referenceFunction name="Electricity, medium voltage, at grid"/>
+            <geography location="CH"/>
+          </processInformation>
+          <modellingAndValidation>
+            <representativeness productionVolume="not known"/>
+          </modellingAndValidation>
+        </metaInformation>
+        <flowData>
+          <exchange number="1" name="Electricity, medium voltage, at grid" category="electricity" subCategory="supply mix" location="CH" unit="kWh" meanValue="1.0">
+            <outputGroup>0</outputGroup>
+          </exchange>
+          <exchange number="2" name="Radioactive waste, in final repository" category="nuclear waste" localCategory="other" localSubCategory="foreign-sub" location="CH" unit="m3" meanValue="0.001">
+            <inputGroup>5</inputGroup>
+          </exchange>
+          <exchange number="3" name="Electricity, production mix" category="electricity" subCategory="production mix" location="" unit="MJ" meanValue="3.6">
+            <inputGroup>5</inputGroup>
+          </exchange>
+          <exchange number="4" name="Natural gas, at grid" category="natural gas" subCategory="supply" location="CH" unit="Nm3" meanValue="0.2">
+            <inputGroup>5</inputGroup>
+          </exchange>
+          <exchange number="5" name="Waste mass, total, placed in landfill" category="resources" subCategory="in ground" unit="kg" meanValue="0.05" CASNumber="2025884">
+            <inputGroup>4</inputGroup>
+          </exchange>
+        </flowData>
+      </dataset>
+      <dataset number="1002">
+        <metaInformation>
+          <processInformation>
+            <referenceFunction name="Natural gas, at grid"/>
+            <geography location="CH"/>
+          </processInformation>
+        </metaInformation>
+        <flowData>
+          <exchange number="1" name="Natural gas, at grid" category="natural gas" subCategory="supply" location="CH" unit="m3" meanValue="1.0">
+            <outputGroup>0</outputGroup>
+          </exchange>
+        </flowData>
+      </dataset>
+    </ecoSpold>"#;
+
+    #[test]
+    fn real_ecospold1_derives_source_backed_flow_name_facts_and_filters_dirty_cas() {
+        let es1_xml = REAL_ECOSPOLD1_FIXTURE;
+
+        let dir = tempdir().unwrap();
+        let es1_path = dir.path().join("bafu_real_shape.xml");
+        std::fs::write(&es1_path, es1_xml).unwrap();
+        let out_es1 = dir.path().join("out_es1");
+        let cancellation = CancellationToken::default();
+        let memory_budget = MemoryBudget::new(32 * 1024 * 1024);
+        let mut store = CanonicalStore::create(Some(dir.path())).unwrap();
+        let mut issues = IssueSpool::new(Vec::new(), 64 * 1024);
+        read_ecospold(
+            &AdapterContext {
+                source: &es1_path,
+                cancellation: &cancellation,
+                memory_budget: &memory_budget,
+                max_entry_bytes: 1024 * 1024,
+            },
+            &mut store,
+            &mut issues,
+            EcoSpoldVersion::One,
+        )
+        .unwrap();
+        issues.finish().unwrap();
+
+        let flows: Vec<CanonicalEntity> = store
+            .iter_type("flows")
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+        let gas_flows: Vec<&CanonicalEntity> = flows
+            .iter()
+            .filter(|f| f.name.as_deref() == Some("Natural gas, at grid"))
+            .collect();
+        assert_eq!(gas_flows.len(), 1);
+        assert_eq!(
+            gas_flows[0].raw["flowName"]["treatmentStandardsRoutes"],
+            "natural gas / supply"
+        );
+        assert_eq!(gas_flows[0].raw["flowName"]["mixAndLocationTypes"], "CH");
+
+        let rad_flow = flows
+            .iter()
+            .find(|f| f.name.as_deref() == Some("Radioactive waste, in final repository"))
+            .unwrap();
+        // Global category must not mix with localSubCategory from another taxonomy namespace.
+        assert_eq!(
+            rad_flow.raw["flowName"]["treatmentStandardsRoutes"],
+            "nuclear waste"
+        );
+        assert_eq!(rad_flow.raw["flowName"]["mixAndLocationTypes"], "CH");
+
+        let prod_mix_flow = flows
+            .iter()
+            .find(|f| f.name.as_deref() == Some("Electricity, production mix"))
+            .unwrap();
+        assert_eq!(
+            prod_mix_flow.raw["flowName"]["mixAndLocationTypes"],
+            "production mix"
+        );
+        assert!(prod_mix_flow.raw.get("location").is_none());
+
+        let landfill_elem = flows
+            .iter()
+            .find(|f| f.name.as_deref() == Some("Waste mass, total, placed in landfill"))
+            .unwrap();
+        assert_eq!(landfill_elem.raw["flowType"], "ELEMENTARY_FLOW");
+        assert!(landfill_elem.raw.get("flowName").is_none());
+        // Malformed EcoSpold1 CASNumber "2025884" is omitted from canonical CASNumber (kept in sourceTrace).
+        assert!(landfill_elem.raw.get("CASNumber").is_none());
+
+        crate::writers::write_tidas_package(&crate::writers::TidasWriteRequest {
+            store: &store,
+            output_dir: &out_es1,
+            cancellation: &cancellation,
+            memory_budget: &memory_budget,
+        })
+        .unwrap();
+        // Validate generated package against live TIDAS schemas (including non-numeric productionVolume "not known").
+        let report =
+            tidas_validation::validate_tidas_package(&tidas_validation::ValidationRequest {
+                input_dir: out_es1.clone(),
+                issue_spool: None,
+                cancellation: cancellation.clone(),
+                memory_budget: memory_budget.clone(),
+                queue_capacity: 64,
+                progress: None,
+            })
+            .unwrap();
+        assert_eq!(report.summary.error_count, 0);
+    }
+
+    #[test]
+    fn real_ecospold2_derives_flow_name_facts_and_missing_route_fails_closed() {
+        let dir = tempdir().unwrap();
+        let cancellation = CancellationToken::default();
+        let memory_budget = MemoryBudget::new(32 * 1024 * 1024);
+
+        let es2_xml = r#"<ecoSpold xmlns="http://www.EcoInvent.org/EcoSpold02">
+          <activityDataset>
+            <activityDescription>
+              <activity id="99999999-9999-4999-8999-999999999999">
+                <activityName>steel production</activityName>
+              </activity>
+              <geography><shortname>GLO</shortname></geography>
+            </activityDescription>
+            <flowData>
+              <intermediateExchange id="88888888-8888-4888-8888-888888888888" amount="1">
+                <name>steel, unalloyed</name>
+                <unitName>kg</unitName>
+                <classification><classificationValue>412:Basic iron and steel</classificationValue></classification>
+                <outputGroup>0</outputGroup>
+              </intermediateExchange>
+            </flowData>
+          </activityDataset>
+        </ecoSpold>"#;
+        let es2_path = dir.path().join("real_es2.spold");
+        std::fs::write(&es2_path, es2_xml).unwrap();
+        let out_es2 = dir.path().join("out_es2");
+        let mut es2_store = CanonicalStore::create(Some(dir.path())).unwrap();
+        let mut es2_issues = IssueSpool::new(Vec::new(), 64 * 1024);
+        read_ecospold(
+            &AdapterContext {
+                source: &es2_path,
+                cancellation: &cancellation,
+                memory_budget: &memory_budget,
+                max_entry_bytes: 1024 * 1024,
+            },
+            &mut es2_store,
+            &mut es2_issues,
+            EcoSpoldVersion::Two,
+        )
+        .unwrap();
+        es2_issues.finish().unwrap();
+        crate::writers::write_tidas_package(&crate::writers::TidasWriteRequest {
+            store: &es2_store,
+            output_dir: &out_es2,
+            cancellation: &cancellation,
+            memory_budget: &memory_budget,
+        })
+        .unwrap();
+
+        let missing_route_xml = r#"<ecoSpold xmlns="http://www.EcoInvent.org/EcoSpold01">
+          <dataset>
+            <metaInformation>
+              <processInformation>
+                <referenceFunction name="mystery"/>
+                <geography location="GLO"/>
+              </processInformation>
+            </metaInformation>
+            <flowData>
+              <exchange number="1" name="mystery" location="GLO" unit="kg" meanValue="1" outputGroup="0"/>
+            </flowData>
+          </dataset>
+        </ecoSpold>"#;
+        let bad_path = dir.path().join("missing_route.xml");
+        std::fs::write(&bad_path, missing_route_xml).unwrap();
+        let mut bad_store = CanonicalStore::create(Some(dir.path())).unwrap();
+        let mut bad_issues = IssueSpool::new(Vec::new(), 64 * 1024);
+        read_ecospold(
+            &AdapterContext {
+                source: &bad_path,
+                cancellation: &cancellation,
+                memory_budget: &memory_budget,
+                max_entry_bytes: 1024 * 1024,
+            },
+            &mut bad_store,
+            &mut bad_issues,
+            EcoSpoldVersion::One,
+        )
+        .unwrap();
+        bad_issues.finish().unwrap();
+        let err = crate::writers::write_tidas_package(&crate::writers::TidasWriteRequest {
+            store: &bad_store,
+            output_dir: &dir.path().join("out_bad"),
+            cancellation: &cancellation,
+            memory_budget: &memory_budget,
+        })
+        .unwrap_err();
+        assert!(
+            err.to_string()
+                .contains("CanonicalFlow.name.treatmentStandardsRoutes")
+        );
+    }
+
+    #[test]
+    fn unlocated_non_reference_ecospold1_input_fails_closed() {
+        let dir = tempdir().unwrap();
+        let cancellation = CancellationToken::default();
+        let memory_budget = MemoryBudget::new(32 * 1024 * 1024);
+
+        // Non-reference input without exchange location or name mix qualifier must not inherit
+        // the consuming dataset's geography and must fail closed on mixAndLocationTypes.
+        let unlocated_input_xml = r#"<ecoSpold xmlns="http://www.EcoInvent.org/EcoSpold01">
+          <dataset>
+            <metaInformation>
+              <processInformation>
+                <referenceFunction name="steel product"/>
+                <geography location="CH"/>
+              </processInformation>
+            </metaInformation>
+            <flowData>
+              <exchange number="1" name="steel product" category="metals" subCategory="extraction" unit="kg" meanValue="1" outputGroup="0"/>
+              <exchange number="2" name="mystery alloy" category="metals" subCategory="alloys" unit="kg" meanValue="0.5" inputGroup="5"/>
+            </flowData>
+          </dataset>
+        </ecoSpold>"#;
+        let bad_mix_path = dir.path().join("unlocated_input.xml");
+        std::fs::write(&bad_mix_path, unlocated_input_xml).unwrap();
+        let mut bad_mix_store = CanonicalStore::create(Some(dir.path())).unwrap();
+        let mut bad_mix_issues = IssueSpool::new(Vec::new(), 64 * 1024);
+        read_ecospold(
+            &AdapterContext {
+                source: &bad_mix_path,
+                cancellation: &cancellation,
+                memory_budget: &memory_budget,
+                max_entry_bytes: 1024 * 1024,
+            },
+            &mut bad_mix_store,
+            &mut bad_mix_issues,
+            EcoSpoldVersion::One,
+        )
+        .unwrap();
+        bad_mix_issues.finish().unwrap();
+        let mix_err = crate::writers::write_tidas_package(&crate::writers::TidasWriteRequest {
+            store: &bad_mix_store,
+            output_dir: &dir.path().join("out_bad_mix"),
+            cancellation: &cancellation,
+            memory_budget: &memory_budget,
+        })
+        .unwrap_err();
+        assert!(
+            mix_err
+                .to_string()
+                .contains("CanonicalFlow.name.mixAndLocationTypes")
+        );
     }
 }

@@ -31,8 +31,8 @@ checkPaths:
   - .githooks/pre-push
   - scripts/**
 lastReviewedAt: 2026-12-10
-lastReviewedCommit: 94cf8591195d27e1d7009c6b244ac7ee066b83a9
-lastReviewedNote: "Toolkit #334: reviewed append-only immutable release request .github/releases/v0.3.9.json targeting exact qualified main commit 94cf8591195d27e1d7009c6b244ac7ee066b83a9; canonical baseline gates, release-request validation, and four-platform native release matrix remain unchanged."
+lastReviewedCommit: 4a1998591ad8103ed4867a962a54a842a1a60dec
+lastReviewedNote: "Toolkit #336: reviewed EcoSpold1/2 import fixes and added real EcoSpold1/2 unit + TIDAS validation tests in crates/tidas-import; canonical baseline gates, release-request validation, and four-platform native release matrix remain unchanged."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml

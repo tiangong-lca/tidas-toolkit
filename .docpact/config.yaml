@@ -2,8 +2,8 @@ version: 1
 layout: repo
 # Review note, 2026-09-07: #187 adds the immutable v0.3.0 request for exact bbccee6; source, runtime, platform and ownership invariants are unchanged.
 lastReviewedAt: "2026-12-10"
-lastReviewedCommit: "94cf8591195d27e1d7009c6b244ac7ee066b83a9"
-lastReviewedNote: "Toolkit #334: reviewed append-only immutable release request .github/releases/v0.3.9.json targeting exact qualified main commit 94cf8591195d27e1d7009c6b244ac7ee066b83a9; ownership domains, coverage globs, routing, and rules remain unchanged."
+lastReviewedCommit: "4a1998591ad8103ed4867a962a54a842a1a60dec"
+lastReviewedNote: "Toolkit #336: reviewed EcoSpold1/2 source-backed flow_name_facts derivation, CASNumber filtering, and non-numeric productionVolume fallback in crates/tidas-import; ownership domains, coverage globs, routing, and rules remain unchanged."
 # Reviewed for Issue #177: macOS Intel is retired from the required native
 # matrix; Linux x86_64/ARM64, macOS Apple Silicon, and Windows x86_64 remain,
 # and ownership/routing/validation governance is otherwise unchanged.
