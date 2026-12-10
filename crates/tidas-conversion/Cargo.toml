@@ -19,14 +19,14 @@ serde.workspace = true
 serde_json = { workspace = true, features = ["arbitrary_precision", "preserve_order"] }
 sha2.workspace = true
 thiserror.workspace = true
-tidas-assets = { version = "=0.3.9", path = "../.." }
-tidas-runtime = { version = "=0.3.9", path = "../tidas-runtime" }
+tidas-assets = { version = "=0.3.10", path = "../.." }
+tidas-runtime = { version = "=0.3.10", path = "../tidas-runtime" }
 walkdir.workspace = true
 
 [dev-dependencies]
 jsonschema.workspace = true
 tempfile.workspace = true
-tidas-validation = { version = "=0.3.9", path = "../tidas-validation" }
+tidas-validation = { version = "=0.3.10", path = "../tidas-validation" }
 
 [lints]
 workspace = true

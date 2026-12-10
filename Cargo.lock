@@ -2516,7 +2516,7 @@ dependencies = [
 
 [[package]]
 name = "tidas"
-version = "0.3.9"
+version = "0.3.10"
 dependencies = [
  "clap",
  "clap_complete",
@@ -2538,7 +2538,7 @@ dependencies = [
 
 [[package]]
 name = "tidas-assets"
-version = "0.3.9"
+version = "0.3.10"
 dependencies = [
  "flate2",
  "include_dir",
@@ -2555,7 +2555,7 @@ dependencies = [
 
 [[package]]
 name = "tidas-contracts"
-version = "0.3.9"
+version = "0.3.10"
 dependencies = [
  "serde",
  "serde_json",
@@ -2564,7 +2564,7 @@ dependencies = [
 
 [[package]]
 name = "tidas-conversion"
-version = "0.3.9"
+version = "0.3.10"
 dependencies = [
  "jsonschema",
  "quick-xml",
@@ -2581,7 +2581,7 @@ dependencies = [
 
 [[package]]
 name = "tidas-dist"
-version = "0.3.9"
+version = "0.3.10"
 dependencies = [
  "clap",
  "flate2",
@@ -2597,7 +2597,7 @@ dependencies = [
 
 [[package]]
 name = "tidas-export"
-version = "0.3.9"
+version = "0.3.10"
 dependencies = [
  "futures-util",
  "jsonschema",
@@ -2620,7 +2620,7 @@ dependencies = [
 
 [[package]]
 name = "tidas-import"
-version = "0.3.9"
+version = "0.3.10"
 dependencies = [
  "bigdecimal",
  "encoding_rs",
@@ -2643,7 +2643,7 @@ dependencies = [
 
 [[package]]
 name = "tidas-references"
-version = "0.3.9"
+version = "0.3.10"
 dependencies = [
  "jsonschema",
  "serde",
@@ -2653,7 +2653,7 @@ dependencies = [
 
 [[package]]
 name = "tidas-release"
-version = "0.3.9"
+version = "0.3.10"
 dependencies = [
  "jsonschema",
  "serde",
@@ -2672,7 +2672,7 @@ dependencies = [
 
 [[package]]
 name = "tidas-rulesets"
-version = "0.3.9"
+version = "0.3.10"
 dependencies = [
  "jsonschema",
  "noyalib",
@@ -2685,7 +2685,7 @@ dependencies = [
 
 [[package]]
 name = "tidas-runtime"
-version = "0.3.9"
+version = "0.3.10"
 dependencies = [
  "crossbeam-channel",
  "serde",
@@ -2697,7 +2697,7 @@ dependencies = [
 
 [[package]]
 name = "tidas-validation"
-version = "0.3.9"
+version = "0.3.10"
 dependencies = [
  "jsonschema",
  "quick-xml",
@@ -2715,7 +2715,7 @@ dependencies = [
 
 [[package]]
 name = "tidas-xml"
-version = "0.3.9"
+version = "0.3.10"
 dependencies = [
  "libxml",
  "libxslt",

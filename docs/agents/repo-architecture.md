@@ -30,8 +30,8 @@ checkPaths:
   - .githooks/pre-push
   - scripts/**
 lastReviewedAt: 2026-12-10
-lastReviewedCommit: 4a1998591ad8103ed4867a962a54a842a1a60dec
-lastReviewedNote: "Toolkit #336: reviewed EcoSpold1/2 source-backed flow_name_facts derivation, CASNumber filtering, and productionVolume normalization inside crates/tidas-import; crate boundaries, asset locations, and release architecture remain unchanged."
+lastReviewedCommit: 9334182b3400e0afe4262dc05a107119ff6aa0e8
+lastReviewedNote: "Toolkit #338: reviewed the uniform 0.3.9 -> 0.3.10 workspace and internal crate version bump; crate boundaries, asset locations, and release architecture remain unchanged."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
