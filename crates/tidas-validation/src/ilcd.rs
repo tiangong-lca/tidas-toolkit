@@ -390,18 +390,15 @@ fn resolve_root(
     element: &quick_xml::events::BytesStart<'_>,
 ) -> Result<IlcdRoot, String> {
     let namespace = match namespace {
-        ResolveResult::Bound(namespace) => String::from_utf8_lossy(namespace.as_ref()).into_owned(),
+        ResolveResult::Bound(namespace) => namespace.into_inner().to_owned(),
         ResolveResult::Unbound => String::new(),
         ResolveResult::Unknown(prefix) => {
-            return Err(format!(
-                "unknown XML namespace prefix {}",
-                String::from_utf8_lossy(&prefix)
-            ));
+            return Err(format!("unknown XML namespace prefix {prefix}"));
         }
     };
     Ok(IlcdRoot {
         namespace,
-        local_name: String::from_utf8_lossy(element.local_name().as_ref()).into_owned(),
+        local_name: element.local_name().into_inner().to_owned(),
     })
 }
 
@@ -421,18 +418,16 @@ fn record_invalid_cas_numbers(
             .map_err(|error| ValidationError::InvalidXml(error.to_string()))?;
         match event {
             Event::Start(element) => {
-                in_cas_number = element.local_name().as_ref() == b"CASNumber"
+                in_cas_number = element.local_name().as_ref() == "CASNumber"
                     && matches!(
                         namespace,
                         ResolveResult::Bound(value)
-                            if value.as_ref() == b"http://lca.jrc.it/ILCD/Flow"
+                            if value.as_ref() == "http://lca.jrc.it/ILCD/Flow"
                     );
             }
             Event::Text(text) if in_cas_number => {
-                let value = text
-                    .decode()
-                    .map_err(|error| ValidationError::InvalidXml(error.to_string()))?;
-                if has_cas_number_shape(&value) && !is_valid_cas_number(&value) {
+                let value: &str = &text;
+                if has_cas_number_shape(value) && !is_valid_cas_number(value) {
                     let mut issue = ValidationIssueV1::error(
                         "cas_number_checksum_error",
                         "flows",
@@ -446,7 +441,7 @@ fn record_invalid_cas_numbers(
                     record_issue(summary, category, sink, issue)?;
                 }
             }
-            Event::End(element) if element.local_name().as_ref() == b"CASNumber" => {
+            Event::End(element) if element.local_name().as_ref() == "CASNumber" => {
                 in_cas_number = false;
             }
             Event::Eof => break,

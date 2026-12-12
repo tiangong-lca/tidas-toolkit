@@ -449,9 +449,9 @@ fn parse_schema(path: &str, bytes: &[u8]) -> Result<SchemaDocument, ConversionEr
     let mut root = None;
     loop {
         match reader.read_event_into(&mut buffer)? {
-            Event::Start(start) => stack.push(parse_node(&reader, &start)?),
+            Event::Start(start) => stack.push(parse_node(&start)?),
             Event::Empty(start) => {
-                let node = parse_node(&reader, &start)?;
+                let node = parse_node(&start)?;
                 if let Some(parent) = stack.last_mut() {
                     parent.children.push(node);
                 }
@@ -492,8 +492,8 @@ fn parse_schema(path: &str, bytes: &[u8]) -> Result<SchemaDocument, ConversionEr
     })
 }
 
-fn parse_node(reader: &Reader<&[u8]>, start: &BytesStart<'_>) -> Result<XsdNode, ConversionError> {
-    let qualified = reader.decoder().decode(start.name().as_ref())?.into_owned();
+fn parse_node(start: &BytesStart<'_>) -> Result<XsdNode, ConversionError> {
+    let qualified = start.name().into_inner().to_owned();
     let name = qualified
         .rsplit(':')
         .next()
@@ -502,12 +502,9 @@ fn parse_node(reader: &Reader<&[u8]>, start: &BytesStart<'_>) -> Result<XsdNode,
     let mut attributes = BTreeMap::new();
     for attribute in start.attributes() {
         let attribute = attribute?;
-        let key = reader
-            .decoder()
-            .decode(attribute.key.as_ref())?
-            .into_owned();
+        let key = attribute.key.into_inner().to_owned();
         let value = attribute
-            .decoded_and_normalized_value(XmlVersion::Implicit1_0, reader.decoder())?
+            .normalized_value(XmlVersion::Implicit1_0)?
             .into_owned();
         attributes.insert(key, value);
     }

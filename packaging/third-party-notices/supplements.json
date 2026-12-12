@@ -83,12 +83,32 @@
       ]
     },
     {
-      "name": "jsonschema-regex",
-      "version": "0.60.1",
-      "registry_checksum": "6f8a848331614144c03e815fb931f238c9e342bd7ab501b29e35d647e7cd5688",
+      "name": "jsonschema-graph",
+      "version": "0.65.0",
+      "registry_checksum": "1b933a381d46fa64864c0f9ed8655bb9d57def0cd41345002e03364fca17f731",
       "declared_license": "MIT",
       "repository": "https://github.com/Stranger6667/jsonschema",
-      "source_commit": "4eb7a64d9cf45bcbf38c7a69e544477294460751",
+      "source_commit": "37f9b146aef84fc790b8482a0d24fbeadfe12933",
+      "path_in_vcs": "crates/jsonschema-graph",
+      "kind": "upstream-license-text",
+      "evidence": [
+        {
+          "path": "texts/117829c3ca21efb132d81a44b55363d395ab8eea18526873bc828da4c0e5f038.txt",
+          "bytes": 1075,
+          "sha256": "117829c3ca21efb132d81a44b55363d395ab8eea18526873bc828da4c0e5f038",
+          "source_path": "LICENSE",
+          "git_blob_sha1": "20c070f6401feda6f47be1b158f4f5a4a9d14062",
+          "source_url": "https://raw.githubusercontent.com/Stranger6667/jsonschema/37f9b146aef84fc790b8482a0d24fbeadfe12933/LICENSE"
+        }
+      ]
+    },
+    {
+      "name": "jsonschema-regex",
+      "version": "0.65.0",
+      "registry_checksum": "723d58cb08051f479662f756ae2ed535afd0314bcc0381631f5a863c7d4268ed",
+      "declared_license": "MIT",
+      "repository": "https://github.com/Stranger6667/jsonschema",
+      "source_commit": "37f9b146aef84fc790b8482a0d24fbeadfe12933",
       "path_in_vcs": "crates/jsonschema-regex",
       "kind": "upstream-license-text",
       "evidence": [
@@ -98,17 +118,17 @@
           "sha256": "117829c3ca21efb132d81a44b55363d395ab8eea18526873bc828da4c0e5f038",
           "source_path": "LICENSE",
           "git_blob_sha1": "20c070f6401feda6f47be1b158f4f5a4a9d14062",
-          "source_url": "https://raw.githubusercontent.com/Stranger6667/jsonschema/4eb7a64d9cf45bcbf38c7a69e544477294460751/LICENSE"
+          "source_url": "https://raw.githubusercontent.com/Stranger6667/jsonschema/37f9b146aef84fc790b8482a0d24fbeadfe12933/LICENSE"
         }
       ]
     },
     {
       "name": "jsonschema-value",
-      "version": "0.60.1",
-      "registry_checksum": "5a5a947ef798eeacacb43edf29b1d0ab64bdf5e2c9fbcaad10ee8663d922b544",
+      "version": "0.65.0",
+      "registry_checksum": "3bf0874ee12e88106e6ff7e09563af209e45a16deca387eac7cd54e30345cbe5",
       "declared_license": "MIT",
       "repository": "https://github.com/Stranger6667/jsonschema",
-      "source_commit": "4eb7a64d9cf45bcbf38c7a69e544477294460751",
+      "source_commit": "37f9b146aef84fc790b8482a0d24fbeadfe12933",
       "path_in_vcs": "crates/jsonschema-value",
       "kind": "upstream-license-text",
       "evidence": [
@@ -118,7 +138,7 @@
           "sha256": "117829c3ca21efb132d81a44b55363d395ab8eea18526873bc828da4c0e5f038",
           "source_path": "LICENSE",
           "git_blob_sha1": "20c070f6401feda6f47be1b158f4f5a4a9d14062",
-          "source_url": "https://raw.githubusercontent.com/Stranger6667/jsonschema/4eb7a64d9cf45bcbf38c7a69e544477294460751/LICENSE"
+          "source_url": "https://raw.githubusercontent.com/Stranger6667/jsonschema/37f9b146aef84fc790b8482a0d24fbeadfe12933/LICENSE"
         }
       ]
     },

@@ -111,13 +111,13 @@ pub fn inspect_xml(bytes: &[u8]) -> Result<XmlInspection, XmlError> {
                 max_depth = max_depth.max(depth);
                 element_count += 1;
                 if root_name.is_none() {
-                    root_name = Some(String::from_utf8_lossy(element.name().as_ref()).into_owned());
+                    root_name = Some(element.name().into_inner().to_owned());
                 }
             }
             Event::Empty(element) => {
                 element_count += 1;
                 if root_name.is_none() {
-                    root_name = Some(String::from_utf8_lossy(element.name().as_ref()).into_owned());
+                    root_name = Some(element.name().into_inner().to_owned());
                 }
                 max_depth = max_depth.max(depth + 1);
             }
@@ -258,6 +258,14 @@ mod tests {
             }
         );
         assert!(inspect_xml(b"<package><item></package>").is_err());
+    }
+
+    #[test]
+    fn streaming_preserves_qualified_utf8_names_and_rejects_invalid_bytes() {
+        for xml in ["<q:数据/>", "<q:数据><item/></q:数据>"] {
+            assert_eq!(inspect_xml(xml.as_bytes()).unwrap().root_name, "q:数据");
+        }
+        assert!(inspect_xml(b"<bad\xff/>").is_err());
     }
 
     #[test]

@@ -1,9 +1,9 @@
 version: 1
 layout: repo
 # Review note, 2026-09-07: #187 adds the immutable v0.3.0 request for exact bbccee6; source, runtime, platform and ownership invariants are unchanged.
-lastReviewedAt: "2026-12-10"
-lastReviewedCommit: "0ef98c7593431ba43fa2f42f8684c591bbf756c8"
-lastReviewedNote: "Toolkit #340: reviewed append-only immutable release request .github/releases/v0.3.10.json targeting exact qualified main commit 0ef98c7593431ba43fa2f42f8684c591bbf756c8; ownership domains, coverage globs, routing, and rules remain unchanged."
+lastReviewedAt: "2026-12-12"
+lastReviewedCommit: "8604c0a277738f7b77006e2fb0eef3fcbb639389"
+lastReviewedNote: "Toolkit #342 reviewed quick-xml 0.42.0, jsonschema 0.65.0, offline validation and retained source notices. Public CLI, locked specification and release procedures are unchanged."
 # Reviewed for Issue #177: macOS Intel is retired from the required native
 # matrix; Linux x86_64/ARM64, macOS Apple Silicon, and Windows x86_64 remain,
 # and ownership/routing/validation governance is otherwise unchanged.

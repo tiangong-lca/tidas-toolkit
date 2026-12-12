@@ -117,15 +117,15 @@ pub fn xml_to_json(
         let event = reader.read_event_into(&mut buffer)?;
         match event {
             Event::Start(element) => {
-                stack.push(Frame::new(&reader, &element)?);
+                stack.push(Frame::new(&element)?);
             }
             Event::Empty(element) => {
-                let frame = Frame::new(&reader, &element)?;
+                let frame = Frame::new(&element)?;
                 let (name, value) = frame.finish();
                 append_value(&mut stack, &mut root, name, value)?;
             }
             Event::Text(text) => {
-                let decoded = text.xml_content(XmlVersion::Implicit1_0)?;
+                let decoded = text.xml_content(XmlVersion::Implicit1_0);
                 validate_xml_text(&decoded)?;
                 if let Some(frame) = stack.last_mut() {
                     frame.push_text(&decoded);
@@ -135,19 +135,20 @@ pub fn xml_to_json(
             }
             Event::CData(text) => {
                 if let Some(frame) = stack.last_mut() {
-                    let decoded = text.decode()?;
-                    validate_xml_text(&decoded)?;
-                    frame.push_text(&decoded);
+                    validate_xml_text(&text)?;
+                    frame.push_text(&text);
                 }
             }
             Event::GeneralRef(reference) => {
                 let resolved = if let Some(character) = reference.resolve_char_ref()? {
                     character.to_string()
                 } else {
-                    let name = reference.decode()?;
-                    resolve_predefined_entity(&name)
+                    resolve_predefined_entity(&reference)
                         .ok_or_else(|| {
-                            EscapeError::UnrecognizedEntity(0..reference.len(), name.into_owned())
+                            EscapeError::UnrecognizedEntity(
+                                0..reference.len(),
+                                reference.to_string(),
+                            )
                         })?
                         .to_owned()
                 };
@@ -188,22 +189,16 @@ struct Frame {
 }
 
 impl Frame {
-    fn new(reader: &Reader<&[u8]>, element: &BytesStart<'_>) -> Result<Self, ConversionError> {
-        let name = reader
-            .decoder()
-            .decode(element.name().as_ref())?
-            .into_owned();
+    fn new(element: &BytesStart<'_>) -> Result<Self, ConversionError> {
+        let name = element.name().into_inner().to_owned();
         validate_xml_name(&name)?;
         let mut attributes = BTreeMap::new();
         for attribute in element.attributes() {
             let attribute = attribute?;
-            let key = reader
-                .decoder()
-                .decode(attribute.key.as_ref())?
-                .into_owned();
+            let key = attribute.key.into_inner().to_owned();
             validate_xml_name(&key)?;
             let value = attribute
-                .decoded_and_normalized_value(XmlVersion::Implicit1_0, reader.decoder())?
+                .normalized_value(XmlVersion::Implicit1_0)?
                 .into_owned();
             validate_xml_text(&value)?;
             attributes.insert(format!("@{key}"), Value::String(value));
