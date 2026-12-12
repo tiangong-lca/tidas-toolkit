@@ -29,9 +29,9 @@ checkPaths:
   - .github/actions/native-xml/**
   - .githooks/pre-push
   - scripts/**
-lastReviewedAt: 2026-12-10
-lastReviewedCommit: 0ef98c7593431ba43fa2f42f8684c591bbf756c8
-lastReviewedNote: "Toolkit #340: reviewed append-only immutable release request .github/releases/v0.3.10.json targeting exact qualified main commit 0ef98c7593431ba43fa2f42f8684c591bbf756c8; crate boundaries, asset locations, and release architecture remain unchanged."
+lastReviewedAt: 2026-12-12
+lastReviewedCommit: 8604c0a277738f7b77006e2fb0eef3fcbb639389
+lastReviewedNote: "Toolkit #342 reviewed quick-xml 0.42.0, jsonschema 0.65.0, offline validation and retained source notices. Public CLI, locked specification and release procedures are unchanged."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml

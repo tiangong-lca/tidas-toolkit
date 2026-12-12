@@ -30,9 +30,9 @@ checkPaths:
   - .github/actions/native-xml/**
   - .githooks/pre-push
   - scripts/**
-lastReviewedAt: 2026-12-10
-lastReviewedCommit: 0ef98c7593431ba43fa2f42f8684c591bbf756c8
-lastReviewedNote: "Toolkit #340: reviewed append-only immutable release request .github/releases/v0.3.10.json targeting exact qualified main commit 0ef98c7593431ba43fa2f42f8684c591bbf756c8; canonical baseline gates, release-request validation, and four-platform native release matrix remain unchanged."
+lastReviewedAt: 2026-12-12
+lastReviewedCommit: 8604c0a277738f7b77006e2fb0eef3fcbb639389
+lastReviewedNote: "Toolkit #342 reviewed quick-xml 0.42.0, jsonschema 0.65.0, offline validation and retained source notices. Public CLI, locked specification and release procedures are unchanged."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
@@ -111,6 +111,16 @@ the extracted archive smoke. A smoke on a developer runner alone cannot prove
 closure: v0.2.1's `VCRUNTIME140.dll` import was masked by installed VC tools.
 The corrected artifact must remove that dependency rather than require a user
 to install a redistributable or copy a development-machine DLL.
+
+## XML and schema dependency changes
+
+Exercise both start and empty XML roots, UTF-8 names, invalid byte rejection,
+CDATA, references and attribute normalization. Run the import and conversion
+fixtures as well as native XML validation. The schema validator must preserve
+pattern and backtracking diagnostics and distinguish minContains from
+maxContains. Run the locked notice tests for all new dependency versions.
+For packages missing a license file in the registry archive, verify the
+retained bytes against the immutable upstream source identified in the crate.
 
 ## Validation matrix
 

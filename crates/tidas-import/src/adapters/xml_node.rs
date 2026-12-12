@@ -25,9 +25,9 @@ impl XmlNode {
         let mut root = None;
         loop {
             match reader.read_event_into(&mut buffer)? {
-                Event::Start(element) => stack.push(Self::start(&reader, &element)?),
+                Event::Start(element) => stack.push(Self::start(&element)?),
                 Event::Empty(element) => {
-                    let node = Self::start(&reader, &element)?;
+                    let node = Self::start(&element)?;
                     append(&mut stack, &mut root, node)?;
                 }
                 Event::End(_) => {
@@ -37,12 +37,12 @@ impl XmlNode {
                 Event::Text(text) => {
                     if let Some(node) = stack.last_mut() {
                         node.text
-                            .push_str(&text.xml_content(XmlVersion::Implicit1_0)?);
+                            .push_str(&text.xml_content(XmlVersion::Implicit1_0));
                     }
                 }
                 Event::CData(text) => {
                     if let Some(node) = stack.last_mut() {
-                        node.text.push_str(&text.decode()?);
+                        node.text.push_str(&text);
                     }
                 }
                 Event::GeneralRef(reference) => {
@@ -61,14 +61,14 @@ impl XmlNode {
         root.ok_or(XmlNodeError::MissingRoot)
     }
 
-    fn start(reader: &Reader<&[u8]>, element: &BytesStart<'_>) -> Result<Self, XmlNodeError> {
-        let name = local_name(&reader.decoder().decode(element.name().as_ref())?);
+    fn start(element: &BytesStart<'_>) -> Result<Self, XmlNodeError> {
+        let name = local_name(element.name().as_ref());
         let mut attributes = BTreeMap::new();
         for attribute in element.attributes() {
             let attribute = attribute?;
-            let key = local_name(&reader.decoder().decode(attribute.key.as_ref())?);
+            let key = local_name(attribute.key.as_ref());
             let value = attribute
-                .decoded_and_normalized_value(XmlVersion::Implicit1_0, reader.decoder())?
+                .normalized_value(XmlVersion::Implicit1_0)?
                 .into_owned();
             attributes.insert(key, value);
         }
@@ -176,13 +176,12 @@ pub(super) fn resolve_general_ref(reference: &BytesRef<'_>) -> Result<String, Xm
     if let Some(character) = reference.resolve_char_ref()? {
         return Ok(character.to_string());
     }
-    let name = reference.decode()?;
-    resolve_predefined_entity(&name)
+    resolve_predefined_entity(reference)
         .map(ToOwned::to_owned)
         .ok_or_else(|| {
             XmlNodeError::Escape(EscapeError::UnrecognizedEntity(
                 0..reference.len(),
-                name.into_owned(),
+                reference.to_string(),
             ))
         })
 }

@@ -304,7 +304,6 @@ const fn schema_keyword(kind: &ValidationErrorKind) -> &'static str {
         ValidationErrorKind::AdditionalProperties { .. } => "additionalProperties",
         ValidationErrorKind::AnyOf { .. } => "anyOf",
         ValidationErrorKind::BacktrackLimitExceeded { .. }
-        | ValidationErrorKind::RegexEngineFailure { .. }
         | ValidationErrorKind::Pattern { .. } => "pattern",
         ValidationErrorKind::Constant { .. } => "const",
         ValidationErrorKind::Contains => "contains",
@@ -318,10 +317,12 @@ const fn schema_keyword(kind: &ValidationErrorKind) -> &'static str {
         ValidationErrorKind::ExclusiveMinimum { .. } => "exclusiveMinimum",
         ValidationErrorKind::FalseSchema => "falseSchema",
         ValidationErrorKind::Format { .. } => "format",
+        ValidationErrorKind::MaxContains { .. } => "maxContains",
         ValidationErrorKind::MaxItems { .. } => "maxItems",
         ValidationErrorKind::Maximum { .. } => "maximum",
         ValidationErrorKind::MaxLength { .. } => "maxLength",
         ValidationErrorKind::MaxProperties { .. } => "maxProperties",
+        ValidationErrorKind::MinContains { .. } => "minContains",
         ValidationErrorKind::MinItems { .. } => "minItems",
         ValidationErrorKind::Minimum { .. } => "minimum",
         ValidationErrorKind::MinLength { .. } => "minLength",
@@ -486,6 +487,27 @@ mod tests {
             assert!(issue.message.len() <= MAX_SCHEMA_MESSAGE_BYTES);
             assert!(!issue.message.contains("敏感"));
         }
+    }
+
+    #[test]
+    fn array_cardinality_and_pattern_issues_keep_distinct_keywords() {
+        assert_eq!(
+            schema_keyword(&ValidationErrorKind::MaxContains { limit: 1 }),
+            "maxContains"
+        );
+        assert_eq!(
+            schema_keyword(&ValidationErrorKind::MinContains { limit: 2 }),
+            "minContains"
+        );
+        let schema = json!({"type": "string", "pattern": "^abc$"});
+        let validator = jsonschema::draft7::options()
+            .offline()
+            .build(&schema)
+            .unwrap();
+        assert!(validator.is_valid(&json!("abc")));
+        let other = json!("def");
+        let error = validator.validate(&other).unwrap_err();
+        assert_eq!(schema_keyword(error.kind()), "pattern");
     }
 
     #[test]

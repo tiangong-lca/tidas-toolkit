@@ -301,10 +301,7 @@ fn visit_sheet_rows(
                             let attribute = attribute?;
                             let key = local_name(attribute.key.as_ref());
                             let value = attribute
-                                .decoded_and_normalized_value(
-                                    XmlVersion::Implicit1_0,
-                                    reader.decoder(),
-                                )?
+                                .normalized_value(XmlVersion::Implicit1_0)?
                                 .into_owned();
                             if key == "r" {
                                 cell_column = column_index(&value)?;
@@ -318,10 +315,10 @@ fn visit_sheet_rows(
                 }
             }
             Event::Text(text) if in_value => {
-                cell_value.push_str(&text.xml_content(XmlVersion::Implicit1_0)?);
+                cell_value.push_str(&text.xml_content(XmlVersion::Implicit1_0));
             }
             Event::CData(text) if in_value => {
-                cell_value.push_str(&text.decode()?);
+                cell_value.push_str(&text);
             }
             Event::GeneralRef(reference) if in_value => {
                 cell_value.push_str(&resolve_general_ref(&reference).map_err(xml_node_io)?);
@@ -680,12 +677,8 @@ fn column_index(reference: &str) -> Result<usize, AdapterError> {
     Ok(column.saturating_sub(1))
 }
 
-fn local_name(bytes: &[u8]) -> String {
-    String::from_utf8_lossy(bytes)
-        .rsplit(':')
-        .next()
-        .unwrap_or_default()
-        .to_owned()
+fn local_name(name: &str) -> String {
+    name.rsplit(':').next().unwrap_or_default().to_owned()
 }
 
 fn flow_key(name: &str, category: &str) -> String {

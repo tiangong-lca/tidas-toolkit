@@ -440,18 +440,16 @@ fn xml_root(bytes: &[u8]) -> Option<(String, String)> {
     loop {
         match reader.read_event_into(&mut buffer).ok()? {
             Event::Start(element) | Event::Empty(element) => {
-                let name = String::from_utf8_lossy(element.name().as_ref()).into_owned();
+                let name = element.name().into_inner().to_owned();
                 let namespace = element
                     .attributes()
                     .with_checks(true)
                     .filter_map(Result::ok)
                     .find(|attribute| {
-                        attribute.key.as_ref() == b"xmlns"
-                            || attribute.key.as_ref().starts_with(b"xmlns:")
+                        attribute.key.as_ref() == "xmlns"
+                            || attribute.key.as_ref().starts_with("xmlns:")
                     })
-                    .map_or_else(String::new, |attribute| {
-                        String::from_utf8_lossy(attribute.value.as_ref()).into_owned()
-                    });
+                    .map_or_else(String::new, |attribute| attribute.value.into_owned());
                 return Some((name, namespace));
             }
             Event::Eof => return None,
