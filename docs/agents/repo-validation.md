@@ -30,9 +30,9 @@ checkPaths:
   - .github/actions/native-xml/**
   - .githooks/pre-push
   - scripts/**
-lastReviewedAt: 2026-12-12
-lastReviewedCommit: 8604c0a277738f7b77006e2fb0eef3fcbb639389
-lastReviewedNote: "Toolkit #342 reviewed quick-xml 0.42.0, jsonschema 0.65.0, offline validation and retained source notices. Public CLI, locked specification and release procedures are unchanged."
+lastReviewedAt: 2026-12-14
+lastReviewedCommit: cf0ce1d39bf8d4771a6f95da50d1261149b554f9
+lastReviewedNote: "Toolkit #346 reviewed Process variables. Added positive and negative variable reference checks and a native CLI exercise."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
@@ -121,6 +121,8 @@ pattern and backtracking diagnostics and distinguish minContains from
 maxContains. Run the locked notice tests for all new dependency versions.
 For packages missing a license file in the registry archive, verify the
 retained bytes against the immutable upstream source identified in the crate.
+
+Run `cargo test --locked -p tidas-validation variable` for Process variable lookup. Exercise a matching declaration, a missing name, an incorrect case and a declaration placed outside Process information. The semantic reader handles singletons and lists independently of schema eligibility. For CLI proof, use an otherwise valid Process with a single named parameter, validate it, convert to eILCD, validate the XML and confirm the exact name and reference after reverse conversion.
 
 ## Validation matrix
 

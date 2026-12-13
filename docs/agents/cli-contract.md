@@ -28,9 +28,9 @@ checkPaths:
   - contracts/**
   - README.md
   - README_CN.md
-lastReviewedAt: 2026-12-12
-lastReviewedCommit: 8604c0a277738f7b77006e2fb0eef3fcbb639389
-lastReviewedNote: "Toolkit #342 reviewed quick-xml 0.42.0, jsonschema 0.65.0, offline validation and retained source notices. Public CLI, locked specification and release procedures are unchanged."
+lastReviewedAt: 2026-12-14
+lastReviewedCommit: cf0ce1d39bf8d4771a6f95da50d1261149b554f9
+lastReviewedNote: "Toolkit #346 reviewed Process variables. The existing missing-reference diagnostic now resolves the canonical Process declaration."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
@@ -506,6 +506,8 @@ consumer compatibility.
 
 Clap usage/help text is written to stderr for malformed invocation. Successful
 help, version flags, and completion generation exit zero.
+
+Process validation reports `variable_parameter_reference_missing` at the exchange reference if the corresponding `@name` is absent from the mathematical relations in `processInformation`. Names must match exactly. Schema violations remain independent findings.
 
 ## Validation contract
 

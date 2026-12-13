@@ -587,6 +587,7 @@ impl SemanticCatalog {
             instance,
             &[
                 "processDataSet",
+                "processInformation",
                 "mathematicalRelations",
                 "variableParameter",
             ],
@@ -883,6 +884,60 @@ mod tests {
             "allocation_coproduct_reference_missing"
         );
         assert!(issues[0].location.contains("@internalReferenceToCoProduct"));
+    }
+
+    #[test]
+    fn process_variables_resolve_only_at_the_declared_schema_path() {
+        let catalog = SemanticCatalog::load().unwrap();
+        let declared = serde_json::json!({"@name":"yield_factor"});
+        for (variables, misplaced, expected) in [
+            (declared.clone(), false, 0),
+            (serde_json::json!([{"@name":"other"},declared]), false, 0),
+            (serde_json::json!({"@name":"Yield_factor"}), false, 1),
+            (serde_json::json!({}), false, 1),
+            (declared.clone(), true, 1),
+        ] {
+            let mut instance = serde_json::json!({
+                "processDataSet": {
+                    "processInformation":{"quantitativeReference":{"@type":"Reference flow(s)","referenceToReferenceFlow":"0"}},
+                    "exchanges": {"exchange": [
+                        {"@dataSetInternalID":"0","exchangeDirection":"Output"},
+                        {"@dataSetInternalID":"1","exchangeDirection":"Input","referenceToVariable":"yield_factor"}
+                    ]}
+                }
+            });
+            let dataset = &mut instance["processDataSet"];
+            let parent = if misplaced {
+                dataset
+            } else {
+                &mut dataset["processInformation"]
+            };
+            parent["mathematicalRelations"] = serde_json::json!({"variableParameter":variables});
+            let mut issues = Vec::new();
+            catalog
+                .validate(
+                    &instance,
+                    TidasCategory::Processes,
+                    "process.json",
+                    &mut |issue| {
+                        issues.push(issue);
+                        Ok(())
+                    },
+                )
+                .unwrap();
+            assert_eq!(
+                issues.len(),
+                expected,
+                "declarations {variables}, misplaced={misplaced}"
+            );
+            for issue in issues {
+                assert_eq!(issue.issue_code, "variable_parameter_reference_missing");
+                assert_eq!(
+                    issue.location,
+                    "processDataSet/exchanges/exchange/1/referenceToVariable"
+                );
+            }
+        }
     }
 
     #[test]

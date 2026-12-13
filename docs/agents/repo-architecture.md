@@ -29,9 +29,9 @@ checkPaths:
   - .github/actions/native-xml/**
   - .githooks/pre-push
   - scripts/**
-lastReviewedAt: 2026-12-12
-lastReviewedCommit: 8604c0a277738f7b77006e2fb0eef3fcbb639389
-lastReviewedNote: "Toolkit #342 reviewed quick-xml 0.42.0, jsonschema 0.65.0, offline validation and retained source notices. Public CLI, locked specification and release procedures are unchanged."
+lastReviewedAt: 2026-12-14
+lastReviewedCommit: cf0ce1d39bf8d4771a6f95da50d1261149b554f9
+lastReviewedNote: "Toolkit #346 reviewed Process variables. Documented the declaration owner and exact @name lookup."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
@@ -365,6 +365,10 @@ Ordinary Windows Rust CI creates a separate overlay from the runner's builtin
 triplet using the same generator. Its Cargo checks consume the Release XML
 libraries from that runner installation. The pinned action's cache inputs still
 include the generator.
+
+## Process variables
+
+For Process exchanges, `referenceToVariable` resolves against the exact `@name` under `processDataSet/processInformation/mathematicalRelations/variableParameter`. The semantic reader accepts singleton and list representations for lookup. The bundled schema independently determines which representations a document may use. A misplaced declaration directly under the dataset cannot satisfy a reference.
 
 ## Process allocation consumer profile
 
