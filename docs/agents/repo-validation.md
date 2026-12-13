@@ -30,9 +30,9 @@ checkPaths:
   - .github/actions/native-xml/**
   - .githooks/pre-push
   - scripts/**
-lastReviewedAt: 2026-12-12
-lastReviewedCommit: 8604c0a277738f7b77006e2fb0eef3fcbb639389
-lastReviewedNote: "Toolkit #342 reviewed quick-xml 0.42.0, jsonschema 0.65.0, offline validation and retained source notices. Public CLI, locked specification and release procedures are unchanged."
+lastReviewedAt: 2026-12-14
+lastReviewedCommit: cf0ce1d39bf8d4771a6f95da50d1261149b554f9
+lastReviewedNote: "Toolkit #344 checked legacy Process count recovery, XSD validation and altered exchange rejection. Specification pins, canonical input and public command shapes are unchanged."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
@@ -74,6 +74,12 @@ recovery of adapted comment fragments, unchanged source bytes and unchanged
 Process multilingual behavior. The official SDK's singleton cardinality must
 remain intact; private production data is supplementary replay evidence, not
 a prerequisite for this regression.
+
+The `process_type_roundtrip` suite also covers string and numeric legacy
+exchange counts. Confirm that the emitted Process XML validates, the
+count is isolated in the recovery file, and editing an amount prevents
+reverse publication. Keep unrelated categories and nested attributes
+covered by the projection unit tests.
 
 For repeatable Process quantitative-reference text, run `cargo test --locked -p
 tidas-conversion --test process_text_fragments --test lifecycle_comments --test

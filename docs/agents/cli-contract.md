@@ -28,9 +28,9 @@ checkPaths:
   - contracts/**
   - README.md
   - README_CN.md
-lastReviewedAt: 2026-12-12
-lastReviewedCommit: 8604c0a277738f7b77006e2fb0eef3fcbb639389
-lastReviewedNote: "Toolkit #342 reviewed quick-xml 0.42.0, jsonschema 0.65.0, offline validation and retained source notices. Public CLI, locked specification and release procedures are unchanged."
+lastReviewedAt: 2026-12-14
+lastReviewedCommit: cf0ce1d39bf8d4771a6f95da50d1261149b554f9
+lastReviewedNote: "Toolkit #344 checked legacy Process count recovery, XSD validation and altered exchange rejection. Specification pins, canonical input and public command shapes are unchanged."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
@@ -200,6 +200,11 @@ and merges it. `.tidas-recovery.json` preserves source fragments changed by the
 semantic eILCD projection; reverse conversion applies it and verifies the
 source semantic hash. The report next action gives the exact `tidas validate
 OUTPUT/data --input-format ...` command.
+
+For legacy Process input, the eILCD schema has no count attribute on
+`exchanges`. Keep the recovery file alongside the XML to restore the
+original `/processDataSet/exchanges/@numberOfExchanges` value and JSON
+type. The converter does not compute a new count from the list.
 
 LifecycleModel general comments use the official target's single-element
 cardinality. Multiple languages become one `xml:lang="mul"` comment containing
