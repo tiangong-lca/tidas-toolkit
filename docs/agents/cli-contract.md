@@ -29,8 +29,8 @@ checkPaths:
   - README.md
   - README_CN.md
 lastReviewedAt: 2026-12-14
-lastReviewedCommit: 19bf1f7fc0dee9e89dc1e89f8821a50cb5a5b5c0
-lastReviewedNote: "Toolkit #344 checked legacy Process count recovery, XSD validation and altered exchange rejection. Specification pins, canonical input and public command shapes are unchanged. Toolkit #346 reviewed Process variables. The existing missing-reference diagnostic now resolves the canonical Process declaration."
+lastReviewedCommit: "837bed95119b91c2ce87719651a5cc91d46d83fb"
+lastReviewedNote: "Toolkit #348 reviewed Flow list recovery after semantic verification, unchanged source assets and native validation. Toolkit #344 checked legacy Process count recovery, XSD validation and altered exchange rejection. Specification pins, canonical input and public command shapes are unchanged. Toolkit #346 reviewed Process variables. The existing missing-reference diagnostic now resolves the canonical Process declaration."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
@@ -222,6 +222,11 @@ recovery sidecar; forward conversion does not create type-only restoration
 entries that could mask edits to those XML fields. The conversion report and
 semantic hash are distinct from native validation of the reversed TIDAS
 package; use the reported validation action.
+
+When converting eILCD Flows to TIDAS, a single elementary category or a
+single class in a classification system becomes a one-element JSON array.
+This applies with or without a recovery sidecar. Any sidecar is verified
+before restoring the array, and existing member order is preserved.
 
 ## Native import surface
 

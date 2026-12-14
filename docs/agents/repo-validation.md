@@ -31,8 +31,8 @@ checkPaths:
   - .githooks/pre-push
   - scripts/**
 lastReviewedAt: 2026-12-14
-lastReviewedCommit: 19bf1f7fc0dee9e89dc1e89f8821a50cb5a5b5c0
-lastReviewedNote: "Toolkit #344 checked legacy Process count recovery, XSD validation and altered exchange rejection. Specification pins, canonical input and public command shapes are unchanged. Toolkit #346 reviewed Process variables. Added positive and negative variable reference checks and a native CLI exercise."
+lastReviewedCommit: "837bed95119b91c2ce87719651a5cc91d46d83fb"
+lastReviewedNote: "Toolkit #348 reviewed Flow list recovery after semantic verification, unchanged source assets and native validation. Toolkit #344 checked legacy Process count recovery, XSD validation and altered exchange rejection. Specification pins, canonical input and public command shapes are unchanged. Toolkit #346 reviewed Process variables. Added positive and negative variable reference checks and a native CLI exercise."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
@@ -80,6 +80,15 @@ exchange counts. Confirm that the emitted Process XML validates, the
 count is isolated in the recovery file, and editing an amount prevents
 reverse publication. Keep unrelated categories and nested attributes
 covered by the projection unit tests.
+
+For Flow classifications, run `cargo test --locked -p tidas-conversion --test
+cross_repo_golden` and `cargo test --locked -p tidas-conversion flow_member_lists`.
+Check a single elementary category and a single product class through native
+TIDAS validation, forward conversion, XSD validation and reverse conversion.
+Require valid TIDAS output with and without a recovery file, repeatable hashes,
+rejection of an edited category when recovery is bound and preservation of the
+edit when no recovery file exists. Check multiple named systems, member order,
+unrelated fields and invalid non-object members separately.
 
 For repeatable Process quantitative-reference text, run `cargo test --locked -p
 tidas-conversion --test process_text_fragments --test lifecycle_comments --test

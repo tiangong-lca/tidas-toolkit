@@ -392,7 +392,7 @@ fn convert_file(
             )
         }
         ConversionDirection::IlcdToTidas => {
-            let converted = format::xml_to_json(&bytes, &request.cancellation)?;
+            let converted = format::xml_to_value(&bytes, &request.cancellation)?;
             (
                 merge_envelope(
                     source,
@@ -701,18 +701,13 @@ fn serialize_projection_recovery(
 
 fn merge_projection_recovery(
     source: &Path,
-    converted: Vec<u8>,
+    mut document: serde_json::Value,
     category: Option<&str>,
     request: &ConversionRequest,
     report: &mut ConversionReportV1,
 ) -> Result<Vec<u8>, ConversionError> {
     let sidecar_path = projection_recovery_sidecar_path(source);
-    let has_recovery = sidecar_path.is_file();
-    if !has_recovery && !matches!(category, Some("processes" | "lifecyclemodels")) {
-        return Ok(converted);
-    }
-    let mut document: serde_json::Value = serde_json::from_slice(&converted)?;
-    if has_recovery {
+    if sidecar_path.is_file() {
         let sidecar_len = fs::metadata(&sidecar_path)?.len();
         let estimated = sidecar_len
             .checked_mul(FILE_MEMORY_MULTIPLIER)
@@ -731,13 +726,12 @@ fn merge_projection_recovery(
         checked_increment(&mut report.envelope_sidecar_count)?;
     }
     match category {
+        Some("flows") => projection::restore_flow_schema_types(&mut document),
         Some("processes") => projection::restore_process_schema_types(&mut document),
         Some("lifecyclemodels") => projection::restore_lifecycle_model_schema_types(&mut document),
         _ => {}
     }
-    let mut restored = serde_json::to_vec_pretty(&document)?;
-    restored.push(b'\n');
-    Ok(restored)
+    format::serialize_json(&document)
 }
 
 fn is_envelope_sidecar(path: &Path) -> bool {

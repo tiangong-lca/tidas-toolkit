@@ -104,6 +104,19 @@ pub fn xml_to_json(
     bytes: &[u8],
     cancellation: &CancellationToken,
 ) -> Result<Vec<u8>, ConversionError> {
+    serialize_json(&xml_to_value(bytes, cancellation)?)
+}
+
+pub(crate) fn serialize_json(document: &Value) -> Result<Vec<u8>, ConversionError> {
+    let mut bytes = serde_json::to_vec_pretty(document)?;
+    bytes.push(b'\n');
+    Ok(bytes)
+}
+
+pub(crate) fn xml_to_value(
+    bytes: &[u8],
+    cancellation: &CancellationToken,
+) -> Result<Value, ConversionError> {
     cancellation.check()?;
     let mut reader = Reader::from_reader(bytes);
     reader.config_mut().check_comments = true;
@@ -176,9 +189,7 @@ pub fn xml_to_json(
     let (name, value) = root.ok_or(ConversionError::MissingRoot)?;
     let mut output = Map::new();
     output.insert(name, value);
-    let mut bytes = serde_json::to_vec_pretty(&Value::Object(output))?;
-    bytes.push(b'\n');
-    Ok(bytes)
+    Ok(Value::Object(output))
 }
 
 struct Frame {
