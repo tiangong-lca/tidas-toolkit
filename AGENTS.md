@@ -34,8 +34,8 @@ checkPaths:
   - .github/actions/native-xml/**
   - .githooks/pre-push
 lastReviewedAt: 2026-12-14
-lastReviewedCommit: 19bf1f7fc0dee9e89dc1e89f8821a50cb5a5b5c0
-lastReviewedNote: "Toolkit #344 checked legacy Process count recovery, XSD validation and altered exchange rejection. Specification pins, canonical input and public command shapes are unchanged. Toolkit #346 reviewed Process variables. Semantic lookup now reads the canonical declaration path. Specification ownership and the locked asset pin stay unchanged."
+lastReviewedCommit: "837bed95119b91c2ce87719651a5cc91d46d83fb"
+lastReviewedNote: "Toolkit #348 reviewed Flow list recovery after semantic verification, unchanged source assets and native validation. Toolkit #344 checked legacy Process count recovery, XSD validation and altered exchange rejection. Specification pins, canonical input and public command shapes are unchanged. Toolkit #346 reviewed Process variables. Semantic lookup now reads the canonical declaration path. Specification ownership and the locked asset pin stay unchanged."
 related:
   - .docpact/config.yaml
   - docs/agents/repo-architecture.md
@@ -164,6 +164,9 @@ For workspace-tracked delivery, also follow the root workspace
   verification; type-only sidecar entries can hide edits to projected XML.
   A normalized semantic recovery hash is not proof that the reversed TIDAS
   package passes native schema validation.
+- For Flows, restore schema-required category and class arrays at the
+  classification paths after semantic verification. Preserve each classification
+  system and its member order. Do not add type-only recovery data.
 - Traversal is path-sorted, rejects symlinks where required, and rejects unsafe
   archive paths.
 - Machine JSON is UTF-8, LF-terminated, versioned, and deterministic.

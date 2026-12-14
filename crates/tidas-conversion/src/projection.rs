@@ -126,17 +126,31 @@ pub(crate) fn restore_lifecycle_model_schema_types(document: &mut Value) {
     );
 }
 
+/// A single eILCD child loses its array container. Only wrap the two
+/// required Flow member lists, after verifying any recovery sidecar.
+pub(crate) fn restore_flow_schema_types(document: &mut Value) {
+    let Some(info) = document
+        .pointer_mut("/flowDataSet/flowInformation/dataSetInformation/classificationInformation")
+    else {
+        return;
+    };
+    wrap_singleton_object(info.pointer_mut("/common:elementaryFlowCategorization/common:category"));
+    restore_classification_class_arrays(info, "/common:classification");
+}
+
+fn wrap_singleton_object(member: Option<&mut Value>) {
+    if let Some(value @ Value::Object(_)) = member {
+        let single = value.take();
+        *value = Value::Array(vec![single]);
+    }
+}
+
 fn restore_classification_class_arrays(document: &mut Value, pointer: &str) {
     let Some(classifications) = document.pointer_mut(pointer) else {
         return;
     };
     let wrap = |object: &mut Map<String, Value>| {
-        if let Some(class) = object.get_mut("common:class")
-            && class.is_object()
-        {
-            let single = std::mem::replace(class, Value::Null);
-            *class = Value::Array(vec![single]);
-        }
+        wrap_singleton_object(object.get_mut("common:class"));
     };
     match classifications {
         Value::Object(object) => wrap(object),
@@ -966,6 +980,46 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn flow_member_lists_preserve_order_and_unrelated_shapes() {
+        let first = json!({"@level": "0", "#text": "First"});
+        let second = json!({"@level": "1", "#text": "Second"});
+        let mut doc = json!({
+            "flowDataSet": {"flowInformation": {"dataSetInformation": {
+                "classificationInformation": {
+                    "common:classification": [
+                        {"@name": "CPC", "common:class": first},
+                        {"@name": "HS", "common:class": [first, second]}
+                    ],
+                    "common:elementaryFlowCategorization": {"common:category": [first, second]}
+                },
+                "other": {"common:class": first, "common:category": first}
+            }}}
+        });
+        let mut expected = doc.clone();
+        expected["flowDataSet"]["flowInformation"]["dataSetInformation"]["classificationInformation"]
+            ["common:classification"][0]["common:class"] = json!([first]);
+        restore_flow_schema_types(&mut doc);
+        assert_eq!(doc, expected);
+        restore_flow_schema_types(&mut doc);
+        assert_eq!(doc, expected);
+    }
+
+    #[test]
+    fn flow_member_lists_leave_absent_or_invalid_members_for_validation() {
+        for member in [Value::Null, json!("invalid"), json!(17), json!([])] {
+            let mut doc = json!({"flowDataSet":{"flowInformation":{"dataSetInformation":{
+                "classificationInformation":{
+                    "common:classification":[{}, {"common:class":member}],
+                    "common:elementaryFlowCategorization":{"common:category":member}
+                }
+            }}}});
+            let before = doc.clone();
+            restore_flow_schema_types(&mut doc);
+            assert_eq!(doc, before);
+        }
+    }
 
     #[test]
     fn legacy_count_is_specific_to_the_process_exchanges_container() {

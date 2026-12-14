@@ -30,8 +30,8 @@ checkPaths:
   - .githooks/pre-push
   - scripts/**
 lastReviewedAt: 2026-12-14
-lastReviewedCommit: 19bf1f7fc0dee9e89dc1e89f8821a50cb5a5b5c0
-lastReviewedNote: "Toolkit #344 checked legacy Process count recovery, XSD validation and altered exchange rejection. Specification pins, canonical input and public command shapes are unchanged. Toolkit #346 reviewed Process variables. Documented the declaration owner and exact @name lookup."
+lastReviewedCommit: "837bed95119b91c2ce87719651a5cc91d46d83fb"
+lastReviewedNote: "Toolkit #348 reviewed Flow list recovery after semantic verification, unchanged source assets and native validation. Toolkit #344 checked legacy Process count recovery, XSD validation and altered exchange rejection. Specification pins, canonical input and public command shapes are unchanged. Toolkit #346 reviewed Process variables. Documented the declaration owner and exact @name lookup."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
@@ -130,6 +130,13 @@ array wrapping for singleton `exchanges.exchange` and `common:class` elements,
 and integer `referenceToReferenceProcess` for `LifeCycleModel` datasets, also
 for packages without recovery sidecars. A matching normalized semantic hash
 alone does not establish native TIDAS schema validity.
+
+A Flow's `classificationInformation` requires list-valued `common:category`
+in `common:elementaryFlowCategorization` and list-valued `common:class` in each
+`common:classification`. The reverse conversion step wraps a lone object at
+these paths after verification, including for XML without recovery metadata.
+Other dataset kinds have their own shape requirements. Generic XML parsing
+and the normalized semantic comparison stay independent of this repair.
 
 Import detects EcoSpold 1/2, SimaPro CSV, openLCA JSON-LD, openLCA process
 XLSX, and ILCD. Adapters stream into disk-backed canonical entities/exchanges;

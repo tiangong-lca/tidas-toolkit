@@ -708,7 +708,7 @@ fn merge_projection_recovery(
 ) -> Result<Vec<u8>, ConversionError> {
     let sidecar_path = projection_recovery_sidecar_path(source);
     let has_recovery = sidecar_path.is_file();
-    if !has_recovery && !matches!(category, Some("processes" | "lifecyclemodels")) {
+    if !has_recovery && !matches!(category, Some("flows" | "processes" | "lifecyclemodels")) {
         return Ok(converted);
     }
     let mut document: serde_json::Value = serde_json::from_slice(&converted)?;
@@ -731,6 +731,7 @@ fn merge_projection_recovery(
         checked_increment(&mut report.envelope_sidecar_count)?;
     }
     match category {
+        Some("flows") => projection::restore_flow_schema_types(&mut document),
         Some("processes") => projection::restore_process_schema_types(&mut document),
         Some("lifecyclemodels") => projection::restore_lifecycle_model_schema_types(&mut document),
         _ => {}

@@ -542,3 +542,116 @@ fn lifecycle_model_exact_casing_semantic_validation_and_conversion_roundtrip() {
     // 5. XML edit rejection & sidecar-free integer recovery.
     assert_lifecycle_model_edit_and_sidecar_free_reverse(dir.path(), &ilcd_a, &xml);
 }
+
+const FLOW_CLASSIFICATION: &str =
+    "/flowDataSet/flowInformation/dataSetInformation/classificationInformation";
+
+fn classified_flow(elementary: bool) -> Value {
+    let bytes = tidas_conversion::convert_xml_to_json(
+        reference_product_flow_xml().as_bytes(),
+        &CancellationToken::default(),
+    )
+    .unwrap();
+    let mut doc: Value = serde_json::from_slice(&bytes).unwrap();
+    let flow = &mut doc["flowDataSet"];
+    // Force an unrelated recovery entry and ensure that it cannot overwrite classification edits.
+    flow["administrativeInformation"]["publicationAndOwnership"]["common:dateOfLastRevision"] =
+        json!("2024-01-02T00:00:00Z");
+    let info = &mut flow["flowInformation"]["dataSetInformation"];
+    if elementary {
+        info["name"] = json!({"baseName":{"@xml:lang":"en","#text":"Synthetic emission"}});
+        info["classificationInformation"] = json!({
+            "common:elementaryFlowCategorization":{
+                "common:category":[{"@level":"0","@catId":"1","#text":"Emissions"}]
+            }
+        });
+        flow["modellingAndValidation"]["LCIMethod"]["typeOfDataSet"] = json!("Elementary flow");
+    } else {
+        info["classificationInformation"]["common:classification"]["common:class"]
+            .as_array_mut()
+            .unwrap()
+            .truncate(1);
+    }
+    doc
+}
+
+fn check_flow_classification(elementary: bool, label: &str) {
+    let dir = tempdir().unwrap();
+    let source = dir.path().join("input");
+    fs::create_dir_all(source.join("flows")).unwrap();
+    let doc = classified_flow(elementary);
+    let filename = format!("flows/{FLOW_UUID}.json");
+    fs::write(source.join(&filename), serde_json::to_vec(&doc).unwrap()).unwrap();
+    assert_tidas_ok(&source, &dir.path().join("source.jsonl"), "original Flow");
+    let xml = dir.path().join("xml");
+    convert_directory(&conversion(&source, &xml, ConversionDirection::TidasToIlcd)).unwrap();
+    let data = xml.join("data");
+    assert_ilcd_ok(&data, &dir.path().join("xsd.jsonl"), "classified Flow");
+    let sidecar = data.join(format!("flows/{FLOW_UUID}.tidas-recovery.json"));
+    assert!(
+        !fs::read_to_string(&sidecar)
+            .unwrap()
+            .contains("classificationInformation")
+    );
+    let file = data.join(format!("flows/{FLOW_UUID}.xml"));
+    let original = fs::read_to_string(&file).unwrap();
+    assert!(original.contains(label));
+    let edited = original.replace(label, "Edited classification");
+    fs::write(&file, &edited).unwrap();
+    let failed = dir.path().join("rejected");
+    assert!(matches!(
+        convert_directory(&conversion(
+            &data,
+            &failed,
+            ConversionDirection::IlcdToTidas
+        )),
+        Err(ConversionError::ProjectionRecoveryFailed { .. })
+    ));
+    assert!(!failed.exists());
+    fs::write(&file, &original).unwrap();
+    for mode in ["with-recovery", "without-recovery"] {
+        if mode == "without-recovery" {
+            fs::remove_file(&sidecar).unwrap();
+        }
+        let dest = dir.path().join(mode);
+        let report =
+            convert_directory(&conversion(&data, &dest, ConversionDirection::IlcdToTidas)).unwrap();
+        let repeat = convert_directory(&conversion(
+            &data,
+            &dir.path().join(format!("{mode}-again")),
+            ConversionDirection::IlcdToTidas,
+        ))
+        .unwrap();
+        assert_eq!(report.output_tree_sha256, repeat.output_tree_sha256);
+        assert_tidas_ok(&dest.join("data"), &dest.join("issues.jsonl"), mode);
+        let actual: Value =
+            serde_json::from_slice(&fs::read(dest.join("data").join(&filename)).unwrap()).unwrap();
+        assert_eq!(
+            actual.pointer(FLOW_CLASSIFICATION),
+            doc.pointer(FLOW_CLASSIFICATION)
+        );
+    }
+    // No sidecar means no source digest. Preserve the user's edited text in the recovered list.
+    fs::write(file, edited).unwrap();
+    let dest = dir.path().join("changed");
+    convert_directory(&conversion(&data, &dest, ConversionDirection::IlcdToTidas)).unwrap();
+    let actual: Value =
+        serde_json::from_slice(&fs::read(dest.join("data").join(filename)).unwrap()).unwrap();
+    assert!(
+        actual
+            .pointer(FLOW_CLASSIFICATION)
+            .unwrap()
+            .to_string()
+            .contains("Edited classification")
+    );
+}
+
+#[test]
+fn singleton_elementary_flow_category_survives_xml() {
+    check_flow_classification(true, "Emissions");
+}
+
+#[test]
+fn singleton_product_flow_class_survives_xml() {
+    check_flow_classification(false, "Metal products, machinery and equipment");
+}
