@@ -31,8 +31,8 @@ checkPaths:
   - .githooks/pre-push
   - scripts/**
 lastReviewedAt: 2026-12-14
-lastReviewedCommit: cf0ce1d39bf8d4771a6f95da50d1261149b554f9
-lastReviewedNote: "Toolkit #346 reviewed Process variables. Added positive and negative variable reference checks and a native CLI exercise."
+lastReviewedCommit: 19bf1f7fc0dee9e89dc1e89f8821a50cb5a5b5c0
+lastReviewedNote: "Toolkit #344 checked legacy Process count recovery, XSD validation and altered exchange rejection. Specification pins, canonical input and public command shapes are unchanged. Toolkit #346 reviewed Process variables. Added positive and negative variable reference checks and a native CLI exercise."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
@@ -74,6 +74,12 @@ recovery of adapted comment fragments, unchanged source bytes and unchanged
 Process multilingual behavior. The official SDK's singleton cardinality must
 remain intact; private production data is supplementary replay evidence, not
 a prerequisite for this regression.
+
+The `process_type_roundtrip` suite also covers string and numeric legacy
+exchange counts. Confirm that the emitted Process XML validates, the
+count is isolated in the recovery file, and editing an amount prevents
+reverse publication. Keep unrelated categories and nested attributes
+covered by the projection unit tests.
 
 For repeatable Process quantitative-reference text, run `cargo test --locked -p
 tidas-conversion --test process_text_fragments --test lifecycle_comments --test

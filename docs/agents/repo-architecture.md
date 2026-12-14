@@ -30,8 +30,8 @@ checkPaths:
   - .githooks/pre-push
   - scripts/**
 lastReviewedAt: 2026-12-14
-lastReviewedCommit: cf0ce1d39bf8d4771a6f95da50d1261149b554f9
-lastReviewedNote: "Toolkit #346 reviewed Process variables. Documented the declaration owner and exact @name lookup."
+lastReviewedCommit: 19bf1f7fc0dee9e89dc1e89f8821a50cb5a5b5c0
+lastReviewedNote: "Toolkit #344 checked legacy Process count recovery, XSD validation and altered exchange rejection. Specification pins, canonical input and public command shapes are unchanged. Toolkit #346 reviewed Process variables. Documented the declaration owner and exact @name lookup."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
@@ -91,6 +91,11 @@ representation differences without changing the TIDAS schemas: target-safe
 XML is paired with `.tidas-recovery.json` fragments, and reverse conversion
 must reproduce the source semantic hash. Release conversion reuses the same
 projection, ordering, XSD-validation, and recovery components.
+
+The Process projection stores a legacy `@numberOfExchanges` attribute
+on the root `exchanges` element as a single recovery entry. Restoring
+the entire container would hide edits to individual exchange amounts
+before the semantic hash check. Other paths keep their existing handling.
 
 The official eILCD SDK 2.1.1 allows at most one LifecycleModel
 `lifeCycleModelInformation/dataSetInformation/common:generalComment`, even

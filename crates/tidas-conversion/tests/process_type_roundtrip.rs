@@ -240,3 +240,61 @@ fn projected_process_recovers_integer_year_and_present_empty_method() {
     assert_projected_xml_edits_rejected(&ilcd, directory.path(), &projected_xml);
     assert_sidecar_free_reverse(&ilcd, directory.path());
 }
+
+#[test]
+fn legacy_process_exchange_count_roundtrips_without_masking_amount_edits() {
+    for count in [json!("2"), json!(2)] {
+        let directory = tempdir().unwrap();
+        let path = directory.path();
+        let input = path.join("input");
+        let ilcd = path.join("ilcd");
+        let restored = path.join("restored");
+        fs::create_dir_all(input.join("processes")).unwrap();
+        let mut expected: Value = serde_json::from_slice(PROCESS).unwrap();
+        expected["processDataSet"]["exchanges"]["@numberOfExchanges"] = count.clone();
+        let source = serde_json::to_vec(&expected).unwrap();
+        fs::write(input.join(PROCESS_PATH), &source).unwrap();
+
+        convert_directory(&conversion(&input, &ilcd, ConversionDirection::TidasToIlcd)).unwrap();
+        let xml = fs::read_to_string(ilcd.join("data/processes/synthetic.xml")).unwrap();
+        assert!(!xml.contains("numberOfExchanges"));
+        let issues = path.join("xsd.jsonl");
+        assert!(
+            validate_ilcd_package(&validation(&ilcd.join("data"), &issues))
+                .unwrap()
+                .summary
+                .ok,
+            "{}",
+            fs::read_to_string(issues).unwrap()
+        );
+        let sidecar: EilcdProjectionRecoveryV1 = serde_json::from_slice(
+            &fs::read(ilcd.join("data/processes/synthetic.tidas-recovery.json")).unwrap(),
+        )
+        .unwrap();
+        assert!(sidecar.restorations.iter().any(|r| r.path
+            == "/processDataSet/exchanges/@numberOfExchanges"
+            && r.original == count));
+        assert!(
+            !sidecar
+                .restorations
+                .iter()
+                .any(|r| r.path == "/processDataSet/exchanges")
+        );
+        assert_xml_edit_rejected(
+            &ilcd,
+            path,
+            &xml,
+            "<meanAmount>1</meanAmount>",
+            "<meanAmount>7</meanAmount>",
+            "changed-amount",
+        );
+        convert_directory(&conversion(
+            &ilcd.join("data"),
+            &restored,
+            ConversionDirection::IlcdToTidas,
+        ))
+        .unwrap();
+        assert_restored_process(&restored, &expected, &path.join("issues.jsonl"));
+        assert_eq!(fs::read(input.join(PROCESS_PATH)).unwrap(), source);
+    }
+}
