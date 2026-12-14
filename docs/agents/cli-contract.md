@@ -29,8 +29,8 @@ checkPaths:
   - README.md
   - README_CN.md
 lastReviewedAt: 2026-12-14
-lastReviewedCommit: cf0ce1d39bf8d4771a6f95da50d1261149b554f9
-lastReviewedNote: "Toolkit #344 checked legacy Process count recovery, XSD validation and altered exchange rejection. Specification pins, canonical input and public command shapes are unchanged."
+lastReviewedCommit: 19bf1f7fc0dee9e89dc1e89f8821a50cb5a5b5c0
+lastReviewedNote: "Toolkit #344 checked legacy Process count recovery, XSD validation and altered exchange rejection. Specification pins, canonical input and public command shapes are unchanged. Toolkit #346 reviewed Process variables. The existing missing-reference diagnostic now resolves the canonical Process declaration."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
@@ -511,6 +511,8 @@ consumer compatibility.
 
 Clap usage/help text is written to stderr for malformed invocation. Successful
 help, version flags, and completion generation exit zero.
+
+Process validation reports `variable_parameter_reference_missing` at the exchange reference if the corresponding `@name` is absent from the mathematical relations in `processInformation`. Names must match exactly. Schema violations remain independent findings.
 
 ## Validation contract
 

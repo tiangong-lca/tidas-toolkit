@@ -34,8 +34,8 @@ checkPaths:
   - .github/actions/native-xml/**
   - .githooks/pre-push
 lastReviewedAt: 2026-12-14
-lastReviewedCommit: cf0ce1d39bf8d4771a6f95da50d1261149b554f9
-lastReviewedNote: "Toolkit #344 checked legacy Process count recovery, XSD validation and altered exchange rejection. Specification pins, canonical input and public command shapes are unchanged."
+lastReviewedCommit: 19bf1f7fc0dee9e89dc1e89f8821a50cb5a5b5c0
+lastReviewedNote: "Toolkit #344 checked legacy Process count recovery, XSD validation and altered exchange rejection. Specification pins, canonical input and public command shapes are unchanged. Toolkit #346 reviewed Process variables. Semantic lookup now reads the canonical declaration path. Specification ownership and the locked asset pin stay unchanged."
 related:
   - .docpact/config.yaml
   - docs/agents/repo-architecture.md
