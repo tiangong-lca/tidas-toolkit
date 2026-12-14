@@ -29,9 +29,9 @@ checkPaths:
   - .github/actions/native-xml/**
   - .githooks/pre-push
   - scripts/**
-lastReviewedAt: 2026-12-14
-lastReviewedCommit: "837bed95119b91c2ce87719651a5cc91d46d83fb"
-lastReviewedNote: "Toolkit #348 reviewed Flow list recovery after semantic verification, unchanged source assets and native validation. Toolkit #344 checked legacy Process count recovery, XSD validation and altered exchange rejection. Specification pins, canonical input and public command shapes are unchanged. Toolkit #346 reviewed Process variables. Documented the declaration owner and exact @name lookup."
+lastReviewedAt: 2026-12-15
+lastReviewedCommit: "08a05d227a6be5f9e4395ab5dcd94e125f40ff10"
+lastReviewedNote: "Toolkit #350. Documented shared annual evidence classification for the writer, issue stream and mapping."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
@@ -193,6 +193,18 @@ Model data. Its v2 report preserves the four-package v1 consumer contract.
 Package validation can persist a caller-requested NDJSON issue spool; a failed
 build retains it and exposes it as an operation-report artifact, while a
 successful build removes it so only failure evidence remains.
+
+### Annual evidence during native import
+
+The Process writer, mapping and issue spool use the same decision in
+`tidas-import/src/writers/process.rs`. The reader retains the original trace.
+The writer accepts only a complete numeric prefix, unit or product context and
+an explicit annual denominator. It preserves the source text and never supplies
+a default quantity, unit or period. Missing evidence has a required empty array
+and a per-Process note. The canonical store streams the review pass with
+cancellation checks. Consumers remain responsible for interpreting a supported
+quantity, checking units and deciding whether the source describes supply,
+market consumption or production.
 
 ## Asset ownership
 

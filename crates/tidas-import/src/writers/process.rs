@@ -399,7 +399,7 @@ fn data_sources(entity: &CanonicalEntity, format_id: &str) -> Value {
     }
     section.insert(
         "annualSupplyOrProductionVolume".to_owned(),
-        localized(production_volume(entity)),
+        annual_volume(entity).map_or_else(|| Value::Array(Vec::new()), localized),
     );
     for field in [
         "samplingProcedure",
@@ -425,42 +425,59 @@ fn data_sources(entity: &CanonicalEntity, format_id: &str) -> Value {
     Value::Object(section)
 }
 
-fn production_volume(entity: &CanonicalEntity) -> String {
-    let unit = entity
-        .raw
-        .get("referenceUnitName")
-        .and_then(Value::as_str)
-        .unwrap_or("kg");
-    if let Some(value) = clean_text(entity.raw.get("productionVolume"))
-        && !value.eq_ignore_ascii_case("na")
-        && let Some(valid) = valid_annual_volume_text(value, unit)
-    {
-        return valid;
+/// A reference unit and the dataset year do not establish a production period.
+/// Keep qualified text intact. The source trace retains unsupported observations.
+pub(crate) fn annual_volume(entity: &CanonicalEntity) -> Option<&str> {
+    let raw = clean_text(entity.raw.get("productionVolume"))?;
+    if raw.chars().count() > 500 || raw.contains(['\n', '\r']) {
+        return None;
     }
-    format!("0 {unit}/year; source production volume unavailable")
+    let end = leading_number_len(raw)?;
+    let suffix = &raw[end..];
+    if !suffix.starts_with(char::is_whitespace) {
+        return None;
+    }
+    let lower = suffix.trim().to_ascii_lowercase();
+    // Require a unit before the annual denominator, with a boundary after the marker.
+    // Retain any further context for review rather than extracting a scalar for weights.
+    let mantissa = raw[..end].split(['e', 'E']).next()?;
+    let zero = !mantissa.bytes().any(|b| matches!(b, b'1'..=b'9'));
+    if zero && lower.ends_with("; source production volume unavailable") {
+        return None;
+    }
+    let mut rest = lower.as_str();
+    loop {
+        let boundary = rest.find(|c: char| c == '/' || c.is_whitespace())?;
+        let word = &rest[..boundary];
+        if !word.starts_with(char::is_alphabetic)
+            || !word
+                .chars()
+                .all(|c| c.is_alphanumeric() || matches!(c, '.' | '_' | '-' | '^' | '·'))
+            || matches!(word, "missing-data-sentinel" | "not" | "or" | "and" | "per")
+        {
+            return None;
+        }
+        rest = rest[boundary..].trim_start();
+        if let Some(period) = rest.strip_prefix('/') {
+            return matches_period(period.trim_start(), &["year", "yr", "a"]).then_some(raw);
+        }
+        if let Some(period) = rest.strip_prefix("per")
+            && period.starts_with(char::is_whitespace)
+        {
+            return matches_period(period.trim_start(), &["year", "annum"]).then_some(raw);
+        }
+    }
 }
 
-/// Validates and normalizes a source `productionVolume` string against the TIDAS
-/// `AnnualSupplyOrProductionVolumeTextItem` contract (`^[+-]?(\d+(\.\d*)?|\.\d+)([Ee][+-]?\d+)?\s+\S.*$`,
-/// max 500 chars). Non-numeric prose such as `"not known"` or `"Unspecified"` returns `None` so the
-/// caller emits a schema-valid fallback while preserving the verbatim source text in `sourceTrace`.
-fn valid_annual_volume_text(raw: &str, default_unit: &str) -> Option<String> {
-    let trimmed = raw.trim();
-    let num_end = leading_number_len(trimmed)?;
-    let num = &trimmed[..num_end];
-    let rest = &trimmed[num_end..];
-    let candidate = if rest.is_empty() {
-        format!("{num} {default_unit}/year")
-    } else if rest.starts_with(char::is_whitespace) && !rest.trim().is_empty() {
-        if trimmed.contains("/year") {
-            trimmed.to_owned()
-        } else {
-            format!("{trimmed}/year")
-        }
-    } else {
-        return None;
-    };
-    (candidate.chars().count() <= 500).then_some(candidate)
+fn matches_period(rest: &str, markers: &[&str]) -> bool {
+    markers.iter().any(|marker| {
+        rest.strip_prefix(marker).is_some_and(|tail| {
+            tail.is_empty()
+                || tail.starts_with(char::is_whitespace)
+                || tail.starts_with(['(', ',', ';'])
+                || tail == "."
+        })
+    })
 }
 
 fn leading_number_len(s: &str) -> Option<usize> {
@@ -800,6 +817,67 @@ pub enum ProcessWriteError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn annual_volume_distinguishes_missing_evidence_from_reported_zero() {
+        let mut process = CanonicalEntity {
+            entity_type: "processes".into(),
+            internal_id: "test".into(),
+            external_id: None,
+            name: Some("Test".into()),
+            category_path: Vec::new(),
+            raw: Map::new(),
+        };
+        let field = |p: &CanonicalEntity| {
+            data_sources(p, "fixture")["annualSupplyOrProductionVolume"].clone()
+        };
+        assert_eq!(field(&process), json!([]));
+        process.raw.insert("referenceUnitName".into(), json!("kg"));
+        for raw in [
+            json!(null),
+            json!(0),
+            json!("not known"),
+            json!(""),
+            json!("0"),
+            json!("123"),
+            json!("123 kg"),
+            json!("238 TWh"),
+            json!("2023 total 33.3 million tons"),
+            json!("1.2e-8"),
+            json!("1,5 kg/year"),
+            json!("1 /year"),
+            json!("0 kg/year; source production volume unavailable"),
+            json!("9999 missing-data-sentinel/year"),
+            json!("0.0 kg/year; source production volume unavailable"),
+            json!("+0 kg/year; source production volume unavailable"),
+            json!("-0.00E+15 kg/year; source production volume unavailable"),
+            json!("1 kg and 2 t per year"),
+            json!("1 kg not per year"),
+            json!("1 kg/yearly"),
+            json!("1 kg/year plus ".to_string() + &"x".repeat(500)),
+        ] {
+            process.raw.insert("productionVolume".into(), raw.clone());
+            assert_eq!(field(&process), json!([]), "{raw}");
+        }
+        for text in [
+            "0 kg/year",
+            "123 kg per year",
+            "1.234567890123456789e-18 kg/yr",
+            "9999 kg/year",
+            "1.5 Mio.vkm/a",
+            "1 t per annum",
+            "0 t per year (2023)",
+            "1 kg/year; source production volume unavailable in neighbouring regions",
+            "1 megatons of crude oil per year in 2023",
+            "0 billion Nm3 natural gas per year in 2023",
+            "3 Mio tkm/a",
+            "2 GWh / YEAR",
+            "1e-30 kg/yr",
+        ] {
+            process.raw.insert("productionVolume".into(), json!(text));
+            assert_eq!(field(&process), localized(text), "{text}");
+        }
+    }
 
     #[test]
     fn exchange_item_applies_avoided_product_and_waste_semantics_without_double_negation() {

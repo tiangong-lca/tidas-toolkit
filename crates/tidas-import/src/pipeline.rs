@@ -66,6 +66,7 @@ pub fn parse_external_source<W: Write>(
         &mut issues,
     )?;
     record_elementary_taxonomy_fallbacks(&store, &mut issues)?;
+    record_annual_gaps(&store, request.cancellation, &mut issues)?;
     let (issue_writer, issue_spool) = issues.finish()?;
     let mut report = ImportReportV1::new(
         request.source.to_string_lossy(),
@@ -83,6 +84,33 @@ pub fn parse_external_source<W: Write>(
         issue_writer,
         issue_spool,
     })
+}
+
+// This is a curation note even when the caller does not request a mapping CSV.
+// It describes the evidence available to the writer, not schema or publication status.
+fn record_annual_gaps<W: Write>(
+    store: &CanonicalStore,
+    cancellation: &CancellationToken,
+    issues: &mut IssueSpool<W>,
+) -> Result<(), ImportCoreError> {
+    for process in store.iter_type("processes")? {
+        cancellation.check()?;
+        let entity = process?;
+        if crate::writers::annual_volume(&entity).is_some() {
+            continue;
+        }
+        issues.push(&ImportIssue {
+            severity: IssueSeverity::Note,
+            code: "annual_supply_evidence_gap".to_owned(),
+            message: "Annual quantity unavailable or unsupported. Review the source unit, period and scope before authoring.".to_owned(),
+            source_object:Some(entity.internal_id),
+            context: std::collections::BTreeMap::from([
+                ("canonicalPath".to_owned(), serde_json::Value::from("annualSupplyOrProductionVolume")),
+                ("needsReview".to_owned(), serde_json::Value::Bool(true)),
+            ]),
+        })?;
+    }
+    Ok(())
 }
 
 fn record_elementary_taxonomy_fallbacks<W: Write>(
@@ -196,7 +224,13 @@ mod tests {
         assert_eq!(output.report.object_counts["flows"], 1);
         assert_eq!(output.report.warning_count, 1);
         assert_eq!(output.report.error_count, 0);
-        assert_eq!(output.issue_spool.issue_count, 1);
+        assert_eq!(output.issue_spool.issue_count, 2);
+        assert_eq!(
+            String::from_utf8_lossy(&output.issue_writer)
+                .matches("annual_supply_evidence_gap")
+                .count(),
+            1
+        );
         assert_ne!(output.issue_writer, b"");
         assert_eq!(memory_budget.used(), 0);
     }

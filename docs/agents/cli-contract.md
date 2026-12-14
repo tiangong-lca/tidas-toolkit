@@ -28,9 +28,9 @@ checkPaths:
   - contracts/**
   - README.md
   - README_CN.md
-lastReviewedAt: 2026-12-14
-lastReviewedCommit: "837bed95119b91c2ce87719651a5cc91d46d83fb"
-lastReviewedNote: "Toolkit #348 reviewed Flow list recovery after semantic verification, unchanged source assets and native validation. Toolkit #344 checked legacy Process count recovery, XSD validation and altered exchange rejection. Specification pins, canonical input and public command shapes are unchanged. Toolkit #346 reviewed Process variables. The existing missing-reference diagnostic now resolves the canonical Process declaration."
+lastReviewedAt: 2026-12-15
+lastReviewedCommit: "08a05d227a6be5f9e4395ab5dcd94e125f40ff10"
+lastReviewedNote: "Toolkit #350. Documented explicit annual evidence, empty arrays and row-specific review notes in native import."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
@@ -251,6 +251,16 @@ defaults to `tidas`; `ilcd` and `both` request the validated ILCD bridge.
 Per-process dependency bundles are written by default and
 `--no-process-bundles` disables them. `--write-mapping` enables deterministic
 `mapping.csv.gz`; `--max-entry-mib` limits each source entry.
+
+Process import preserves a supported explicit annual quantity and its original unit
+and qualifying text, including reported zero. It never infers the unit or period
+from the reference product or the dataset year. Absent, undated or unsupported
+observations produce `annualSupplyOrProductionVolume: []` and an
+`annual_supply_evidence_gap` note in `issues.jsonl`, even without
+`--write-mapping`. The original EcoSpold observation remains in the source trace.
+The optional mapping distinguishes a populated text field from an empty array
+requiring review. A successful structural import cannot establish production
+weights, market coverage or authoring readiness.
 
 Flow import preflight runs before package publication. Elementary Flow names
 may contain only source-backed `baseName`; Product, Waste, and Other Flow names

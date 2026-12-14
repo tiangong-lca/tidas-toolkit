@@ -271,27 +271,58 @@ fn write_entity_detail_rows(
         )?;
     }
     if entity.entity_type == "processes" {
-        write_detail_row(
-            writer,
-            row_count,
-            &DetailRow {
-                source_format,
-                entity,
-                target_file,
-                source_field_path: "",
-                source_value: "",
-                target_field_path: "modellingAndValidation.dataSourcesTreatmentAndRepresentativeness.annualSupplyOrProductionVolume.#text",
-                target_field: "#text",
-                target_value: "0 kg/year; source production volume unavailable",
-                mapping_status: "placeholder",
-                mapping_category: "metadata",
-                placeholder_kind: "SOURCE_PRODUCTION_VOLUME_UNAVAILABLE",
-                trace_marker: "",
-                needs_review: "true",
-            },
-        )?;
+        write_annual_volume_row(writer, source_format, entity, target_file, row_count)?;
     }
     Ok(())
+}
+
+fn write_annual_volume_row(
+    writer: &mut impl Write,
+    source_format: &str,
+    entity: &crate::model::CanonicalEntity,
+    target_file: &str,
+    row_count: &mut u64,
+) -> Result<(), MappingCsvError> {
+    let observed = crate::writers::annual_volume(entity);
+    let source = scalar_text(entity.raw.get("productionVolume"));
+    let (target_field_path, target_field, status, kind) = if observed.is_some() {
+        (
+            "modellingAndValidation.dataSourcesTreatmentAndRepresentativeness.annualSupplyOrProductionVolume.#text",
+            "#text",
+            "formal",
+            "",
+        )
+    } else {
+        (
+            "modellingAndValidation.dataSourcesTreatmentAndRepresentativeness.annualSupplyOrProductionVolume",
+            "annualSupplyOrProductionVolume",
+            "placeholder",
+            "SOURCE_PRODUCTION_VOLUME_UNAVAILABLE",
+        )
+    };
+    write_detail_row(
+        writer,
+        row_count,
+        &DetailRow {
+            source_format,
+            entity,
+            target_file,
+            source_field_path: if source.is_some() {
+                "productionVolume"
+            } else {
+                ""
+            },
+            source_value: source.as_deref().unwrap_or_default(),
+            target_field_path,
+            target_field,
+            target_value: observed.unwrap_or("[]"),
+            mapping_status: status,
+            mapping_category: "metadata",
+            placeholder_kind: kind,
+            trace_marker: "",
+            needs_review: "true",
+        },
+    )
 }
 
 struct DetailRow<'a> {
@@ -530,6 +561,52 @@ mod tests {
 
     use super::*;
     use crate::model::CanonicalEntity;
+
+    #[test]
+    fn annual_mapping_matches_the_writer_for_explicit_and_missing_periods() {
+        let mut entity = crate::model::CanonicalEntity {
+            entity_type: "processes".into(),
+            internal_id: "test".into(),
+            external_id: None,
+            name: Some("Synthetic".into()),
+            category_path: Vec::new(),
+            raw: Map::new(),
+        };
+        for (raw, expected, kind) in [
+            ("0 m3/year", "0 m3/year", "formal"),
+            ("123 kg", "[]", "placeholder"),
+            ("unknown", "[]", "placeholder"),
+            ("0", "[]", "placeholder"),
+            ("1 t per year (2023)", "1 t per year (2023)", "formal"),
+        ] {
+            entity.raw.insert(
+                "productionVolume".into(),
+                if raw == "0" {
+                    Value::from(0)
+                } else {
+                    Value::String(raw.to_owned())
+                },
+            );
+            let mut buf = Vec::new();
+            let mut count = 0;
+            write_entity_detail_rows(&mut buf, "ecospold1", &entity, "fixture", &mut count)
+                .unwrap();
+            let text = String::from_utf8(buf).unwrap();
+            assert_eq!(count, 1);
+            let cells = text.trim_end().split(',').collect::<Vec<_>>();
+            assert_eq!(cells.len(), MAPPING_CSV_COLUMNS.len());
+            assert_eq!(cells[7], "productionVolume");
+            assert_eq!(cells[9], raw);
+            assert_eq!(cells[17], expected);
+            assert_eq!(cells[18], kind);
+            assert!(cells[15].ends_with(if expected == "[]" {
+                "annualSupplyOrProductionVolume"
+            } else {
+                "annualSupplyOrProductionVolume.#text"
+            }));
+            assert_eq!(cells[20].is_empty(), kind == "formal");
+        }
+    }
 
     #[test]
     fn gzip_mapping_is_deterministic_and_streams_exchange_rows() {
