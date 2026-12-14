@@ -29,9 +29,9 @@ checkPaths:
   - .github/actions/native-xml/**
   - .githooks/pre-push
   - scripts/**
-lastReviewedAt: 2026-12-12
-lastReviewedCommit: 8604c0a277738f7b77006e2fb0eef3fcbb639389
-lastReviewedNote: "Toolkit #342 reviewed quick-xml 0.42.0, jsonschema 0.65.0, offline validation and retained source notices. Public CLI, locked specification and release procedures are unchanged."
+lastReviewedAt: 2026-12-14
+lastReviewedCommit: cf0ce1d39bf8d4771a6f95da50d1261149b554f9
+lastReviewedNote: "Toolkit #344 checked legacy Process count recovery, XSD validation and altered exchange rejection. Specification pins, canonical input and public command shapes are unchanged."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
@@ -91,6 +91,11 @@ representation differences without changing the TIDAS schemas: target-safe
 XML is paired with `.tidas-recovery.json` fragments, and reverse conversion
 must reproduce the source semantic hash. Release conversion reuses the same
 projection, ordering, XSD-validation, and recovery components.
+
+The Process projection stores a legacy `@numberOfExchanges` attribute
+on the root `exchanges` element as a single recovery entry. Restoring
+the entire container would hide edits to individual exchange amounts
+before the semantic hash check. Other paths keep their existing handling.
 
 The official eILCD SDK 2.1.1 allows at most one LifecycleModel
 `lifeCycleModelInformation/dataSetInformation/common:generalComment`, even

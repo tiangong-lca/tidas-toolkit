@@ -406,6 +406,17 @@ fn adapt_process_object(
     path: &str,
     recovery: &mut RecoveryBuilder,
 ) {
+    // eILCD ExchangesType has no count attribute. Keep only the legacy
+    // attribute in recovery so the hash still checks the exchange list.
+    if path == "/processDataSet/exchanges" {
+        remove_key(
+            object,
+            path,
+            "@numberOfExchanges",
+            "omit-process-exchange-count",
+            recovery,
+        );
+    }
     // XML text and empty elements do not retain JSON number/object types.
     // Restore those types only after checking the projected XML against the
     // source semantic hash. A type-only recovery entry here would overwrite
@@ -955,6 +966,32 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn legacy_count_is_specific_to_the_process_exchanges_container() {
+        let input = json!({"processDataSet": {
+            "exchanges": {"@numberOfExchanges": "007", "exchange": {"@numberOfExchanges": "nested"}},
+            "other": {"@numberOfExchanges": "other"}
+        }});
+        let mut output = project_tidas_to_eilcd(&input, "processes").unwrap();
+        let recovery = output.recovery.unwrap();
+        assert_eq!(recovery.restorations.len(), 1);
+        assert_eq!(recovery.restorations[0].original, "007");
+        assert_eq!(recovery.adaptations["omit-process-exchange-count"], 1);
+        assert_eq!(
+            output.document["processDataSet"]["other"],
+            input["processDataSet"]["other"]
+        );
+        assert_eq!(
+            output.document["processDataSet"]["exchanges"]["exchange"],
+            input["processDataSet"]["exchanges"]["exchange"]
+        );
+        restore_tidas_projection(&mut output.document, &recovery).unwrap();
+        assert_eq!(output.document, input);
+        let other = project_tidas_to_eilcd(&input, "flows").unwrap();
+        assert_eq!(other.document, input);
+        assert!(other.recovery.is_none());
+    }
 
     #[test]
     fn process_exchange_data_source_is_projected_into_the_eilcd_collection() {
