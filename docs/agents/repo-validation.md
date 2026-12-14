@@ -30,9 +30,9 @@ checkPaths:
   - .github/actions/native-xml/**
   - .githooks/pre-push
   - scripts/**
-lastReviewedAt: 2026-12-14
-lastReviewedCommit: "837bed95119b91c2ce87719651a5cc91d46d83fb"
-lastReviewedNote: "Toolkit #348 reviewed Flow list recovery after semantic verification, unchanged source assets and native validation. Toolkit #344 checked legacy Process count recovery, XSD validation and altered exchange rejection. Specification pins, canonical input and public command shapes are unchanged. Toolkit #346 reviewed Process variables. Added positive and negative variable reference checks and a native CLI exercise."
+lastReviewedAt: 2026-12-15
+lastReviewedCommit: "08a05d227a6be5f9e4395ab5dcd94e125f40ff10"
+lastReviewedNote: "Toolkit #350. Documented exact frozen oracle divergence for an undated source and the current end-to-end checks."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
@@ -138,6 +138,17 @@ For packages missing a license file in the registry archive, verify the
 retained bytes against the immutable upstream source identified in the crate.
 
 Run `cargo test --locked -p tidas-validation variable` for Process variable lookup. Exercise a matching declaration, a missing name, an incorrect case and a declaration placed outside Process information. The semantic reader handles singletons and lists independently of schema eligibility. For CLI proof, use an otherwise valid Process with a single named parameter, validate it, convert to eILCD, validate the XML and confirm the exact name and reference after reverse conversion.
+
+## Native annual evidence
+
+Run `cargo test --locked -p tidas-import` for the shared writer and mapping
+cases and the native adapter matrix. The frozen EcoSpold1 reference fixture
+recorded `123 kg/year` for a `123 kg` observation. Keep that fixture intact.
+For that exact field, verify the historical string, the preserved undated
+source trace and the current empty array. All other frozen assertions still
+apply. The native package checks also cover bare numbers, missing evidence,
+explicit annual zero and contextual text, with TIDAS and eILCD validation.
+An evidence gap must be identifiable when the CSV mapping is disabled.
 
 ## Validation matrix
 

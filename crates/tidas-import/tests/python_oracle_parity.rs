@@ -424,11 +424,100 @@ fn assert_golden_value(output: &Path, assertion: &Value, fixture_name: &str) {
     )
     .unwrap();
     let pointer = assertion["pointer"].as_str().unwrap();
+    // The immutable Python fixture appended a year to an undated source value.
+    // Pin both facts and require the explicit unknown instead of updating that archive.
+    if fixture_name == "ecospold1.expected.json"
+        && category == "processes"
+        && id == "64e926e8-dd48-3704-b902-daaf546087c4"
+        && pointer
+            == "/processDataSet/modellingAndValidation/dataSourcesTreatmentAndRepresentativeness/annualSupplyOrProductionVolume/#text"
+    {
+        assert_eq!(assertion["equals"], "123 kg/year");
+        assert_source_volume(&document, "123 kg", &serde_json::json!([]));
+        return;
+    }
     assert_eq!(
         document.pointer(pointer),
         Some(&assertion["equals"]),
         "{fixture_name}: {category}/{id}.json{pointer}"
     );
+}
+
+fn assert_source_volume(doc: &Value, raw: &str, expected: &Value) {
+    let process = &doc["processDataSet"];
+    let trace = &process["processInformation"]["dataSetInformation"]["common:other"]["tidasimport:sourceTrace"]
+        ["payload"]["dataset"];
+    let child = |node: &Value, name: &str| {
+        node["children"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|x| x["name"] == name)
+            .unwrap()
+            .clone()
+    };
+    let info = child(trace, "metaInformation");
+    let model = child(&info, "modellingAndValidation");
+    let value = child(&model, "representativeness");
+    assert_eq!(value["attributes"]["productionVolume"], raw);
+    let actual = &process["modellingAndValidation"]["dataSourcesTreatmentAndRepresentativeness"]["annualSupplyOrProductionVolume"];
+    assert_eq!(actual, expected);
+}
+
+#[test]
+fn ecospold_annual_evidence_retains_explicit_zero_and_context_in_real_import() {
+    let xml = include_str!(
+        "fixtures/python-oracle-v1/ecospold1_64e926e8-dd48-3704-b902-daaf546087c4.xml"
+    );
+    for (raw, expected) in [
+        ("0 kg/year", Some("0 kg/year")),
+        ("1 kg per year (2023)", Some("1 kg per year (2023)")),
+        ("not known", None),
+        ("123", None),
+    ] {
+        let dir = tempdir().unwrap();
+        let input = dir.path().join("process.xml");
+        fs::write(
+            &input,
+            xml.replace(
+                "productionVolume=\"123 kg\"",
+                &format!("productionVolume=\"{raw}\""),
+            ),
+        )
+        .unwrap();
+        let output = dir.path().join("output");
+        let report = run_matrix_fixture(&input, &output, SourceFormat::Ecospold1);
+        assert_eq!(report.error_count, 0);
+        assert_eq!(report.tidas_validation_issue_count, 0);
+        assert_eq!(report.ilcd_validation_issue_count, Some(0));
+        let entries = fs::read_dir(output.join("tidas/processes"))
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+        assert_eq!(entries.len(), 1);
+        let document: Value =
+            serde_json::from_slice(&fs::read(entries[0].path()).unwrap()).unwrap();
+        let annual = expected.map_or_else(
+            || serde_json::json!([]),
+            |text| serde_json::json!({"@xml:lang":"en","#text":text}),
+        );
+        assert_source_volume(&document, raw, &annual);
+        let gaps = fs::read_to_string(output.join("issues.jsonl"))
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str::<Value>(line).unwrap())
+            .filter(|event| event["code"] == "annual_supply_evidence_gap")
+            .collect::<Vec<_>>();
+        assert_eq!(gaps.len(), usize::from(expected.is_none()));
+        if let Some(event) = gaps.first() {
+            assert_eq!(event["severity"], "note");
+            assert_eq!(event["context"]["needsReview"], true);
+            assert_eq!(
+                event["source_object"],
+                document["processDataSet"]["processInformation"]["dataSetInformation"]["common:UUID"]
+            );
+        }
+    }
 }
 
 fn run_fixture(source: &Path, output: &Path) -> tidas_import::ImportExecutionReportV1 {

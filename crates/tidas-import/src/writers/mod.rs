@@ -29,6 +29,7 @@ use crate::normalization::{
 use crate::store::{CanonicalStore, StoreError};
 
 use self::process::ProcessWriteError;
+pub(crate) use self::process::annual_volume;
 
 pub(crate) fn contact_id_for_import() -> String {
     common::contact_id()

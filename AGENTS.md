@@ -33,9 +33,9 @@ checkPaths:
   - .github/workflows/**
   - .github/actions/native-xml/**
   - .githooks/pre-push
-lastReviewedAt: 2026-12-14
-lastReviewedCommit: "837bed95119b91c2ce87719651a5cc91d46d83fb"
-lastReviewedNote: "Toolkit #348 reviewed Flow list recovery after semantic verification, unchanged source assets and native validation. Toolkit #344 checked legacy Process count recovery, XSD validation and altered exchange rejection. Specification pins, canonical input and public command shapes are unchanged. Toolkit #346 reviewed Process variables. Semantic lookup now reads the canonical declaration path. Specification ownership and the locked asset pin stay unchanged."
+lastReviewedAt: 2026-12-15
+lastReviewedCommit: "08a05d227a6be5f9e4395ab5dcd94e125f40ff10"
+lastReviewedNote: "Toolkit #350. Native import retains source-backed annual facts and identifies unknown evidence without inventing defaults. Public schema, release and validation authority are unchanged."
 related:
   - .docpact/config.yaml
   - docs/agents/repo-architecture.md
