@@ -131,7 +131,27 @@ jobs:
   rust:
     needs: plan
     name: ${{ matrix.name }}
-    runs-on: ${{ matrix.runner }}
+    runs-on: >-
+      ${{
+        (
+          github.repository == 'tiangong-lca/tidas-toolkit' &&
+          github.repository_id == '936459656' &&
+          github.repository_owner_id == '327771381' &&
+          github.actor != 'dependabot[bot]' &&
+          (
+            github.event_name == 'workflow_dispatch' ||
+            (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+            (
+              github.event_name == 'pull_request' &&
+              github.event.pull_request.head.repo.full_name == github.repository &&
+              github.event.pull_request.user.login != 'dependabot[bot]'
+            )
+          ) &&
+          matrix.runner == 'ubuntu-24.04' &&
+          contains(format(',{0},', vars.CI_LOCAL_PLATFORMS), ',linux-x64,')
+        ) && fromJSON(format('["self-hosted","tg-tidas-toolkit-linux-x64","tg-run-{0}-{1}"]', github.run_id, github.run_attempt))
+        || matrix.runner
+      }}
     env:
       CARGO_PROFILE_DEV_DEBUG: "0"
       CARGO_PROFILE_TEST_DEBUG: "0"
@@ -150,7 +170,10 @@ jobs:
 
       - name: Install Linux XML toolchain
         if: matrix.family == 'linux'
-        run: sudo apt-get update && sudo apt-get install --yes libxml2-dev libxslt1-dev pkg-config
+        run: |
+          if ! pkg-config --exists libxml-2.0 libxslt; then
+            sudo apt-get update && sudo apt-get install --yes libxml2-dev libxslt1-dev pkg-config
+          fi
 
       - name: Install macOS XML toolchain
         if: matrix.family == 'macos'
