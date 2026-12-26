@@ -29,9 +29,9 @@ checkPaths:
   - .github/actions/native-xml/**
   - .githooks/pre-push
   - scripts/**
-lastReviewedAt: 2026-12-15
-lastReviewedCommit: "08a05d227a6be5f9e4395ab5dcd94e125f40ff10"
-lastReviewedNote: "Toolkit #350. Documented shared annual evidence classification for the writer, issue stream and mapping."
+lastReviewedAt: 2026-12-27
+lastReviewedCommit: "fcd93e2c281ced4c4b1e469c2ea090f6921ab649"
+lastReviewedNote: "Reviewed for darwin-arm64 CI_LOCAL_PLATFORMS workflow routing; repository architecture is unchanged."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml

@@ -134,7 +134,27 @@ jobs:
     needs: plan
     if: (github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')) && needs.plan.outputs.mode == 'full'
     name: ${{ matrix.name }}
-    runs-on: ${{ matrix.runner }}
+    runs-on: >-
+      ${{
+        (
+          github.repository == 'tiangong-lca/tidas-toolkit' &&
+          github.repository_id == '936459656' &&
+          github.repository_owner_id == '327771381' &&
+          github.actor != 'dependabot[bot]' &&
+          (
+            github.event_name == 'workflow_dispatch' ||
+            (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))) ||
+            (
+              github.event_name == 'pull_request' &&
+              github.event.pull_request.head.repo.full_name == github.repository &&
+              github.event.pull_request.user.login != 'dependabot[bot]'
+            )
+          ) &&
+          matrix.runner == 'macos-15' &&
+          contains(format(',{0},', vars.CI_LOCAL_PLATFORMS), ',darwin-arm64,')
+        ) && fromJSON(format('["self-hosted","tg-tidas-toolkit-darwin-arm64","tg-run-{0}-{1}"]', github.run_id, github.run_attempt))
+        || matrix.runner
+      }}
     permissions:
       contents: read
       id-token: write

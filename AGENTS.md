@@ -33,9 +33,9 @@ checkPaths:
   - .github/workflows/**
   - .github/actions/native-xml/**
   - .githooks/pre-push
-lastReviewedAt: 2026-12-15
-lastReviewedCommit: "08a05d227a6be5f9e4395ab5dcd94e125f40ff10"
-lastReviewedNote: "Toolkit #350. Native import retains source-backed annual facts and identifies unknown evidence without inventing defaults. Public schema, release and validation authority are unchanged."
+lastReviewedAt: 2026-12-27
+lastReviewedCommit: "fcd93e2c281ced4c4b1e469c2ea090f6921ab649"
+lastReviewedNote: "Reviewed fail-closed opt-in darwin-arm64 CI_LOCAL_PLATFORMS routing in rust-ci.yml and rust-release.yml; public schema, release and validation authority are unchanged."
 related:
   - .docpact/config.yaml
   - docs/agents/repo-architecture.md

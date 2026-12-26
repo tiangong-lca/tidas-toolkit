@@ -50,7 +50,14 @@ runs:
         VCPKG_COMMIT: ${{ steps.baseline.outputs.commit }}
         CACHE_INPUTS: ${{ hashFiles('packaging/vcpkg/**', '.github/actions/native-xml/**', '.github/workflows/rust-release.yml', 'scripts/native-cache-contract.sh') }}
       run: |
-        key="$(bash scripts/native-cache-contract.sh key "$CACHE_PLATFORM" "${ImageOS:?}-${ImageVersion:?}" "$NATIVE_FAMILY" "$TRIPLET" "$VCPKG_COMMIT" "$CACHE_INPUTS")"
+        if [ -n "${ImageOS:-}" ] && [ -n "${ImageVersion:-}" ]; then
+          image_id="${ImageOS}-${ImageVersion}"
+        else
+          image_ver="$(sw_vers -productVersion 2>/dev/null | tr -cd '0-9.' || true)"
+          [ -n "$image_ver" ] || image_ver="$(uname -r | tr -cd '0-9.')"
+          image_id="selfhosted-${NATIVE_FAMILY}-${image_ver:-1}"
+        fi
+        key="$(bash scripts/native-cache-contract.sh key "$CACHE_PLATFORM" "$image_id" "$NATIVE_FAMILY" "$TRIPLET" "$VCPKG_COMMIT" "$CACHE_INPUTS")"
         echo "key=$key" >> "$GITHUB_OUTPUT"
 
     - name: Restore native binary archives
@@ -75,10 +82,14 @@ runs:
         # Restore vcpkg's pinned acquisition only in this setup process.
         unset VCPKG_FORCE_SYSTEM_BINARIES
         if [ "$NATIVE_FAMILY" = linux ]; then
-          sudo apt-get update
-          sudo apt-get install --yes pkg-config
+          if ! command -v pkg-config >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install --yes pkg-config
+          fi
         else
-          brew install pkg-config
+          if ! command -v pkg-config >/dev/null 2>&1; then
+            brew install pkg-config
+          fi
         fi
         mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
         git clone --filter=blob:none https://github.com/microsoft/vcpkg.git "$RUNNER_TEMP/vcpkg"
