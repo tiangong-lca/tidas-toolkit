@@ -34,8 +34,8 @@ checkPaths:
   - .github/actions/native-xml/**
   - .githooks/pre-push
 lastReviewedAt: 2026-12-27
-lastReviewedCommit: "fcd93e2c281ced4c4b1e469c2ea090f6921ab649"
-lastReviewedNote: "Reviewed fail-closed opt-in darwin-arm64 CI_LOCAL_PLATFORMS routing in rust-ci.yml and rust-release.yml; public schema, release and validation authority are unchanged."
+lastReviewedCommit: "66baa7974c55058dc41cd3d2f231202d70f3bde3"
+lastReviewedNote: "Reviewed opt-in darwin-arm64 CI_LOCAL_PLATFORMS routing on rust-release.yml seed-native-cache; public schema, release and validation authority are unchanged."
 related:
   - .docpact/config.yaml
   - docs/agents/repo-architecture.md

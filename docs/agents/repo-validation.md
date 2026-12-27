@@ -31,8 +31,8 @@ checkPaths:
   - .githooks/pre-push
   - scripts/**
 lastReviewedAt: 2026-12-27
-lastReviewedCommit: "fcd93e2c281ced4c4b1e469c2ea090f6921ab649"
-lastReviewedNote: "Reviewed fail-closed opt-in darwin-arm64 CI_LOCAL_PLATFORMS routing in rust-ci.yml and rust-release.yml; native XML toolchain checks preserve hosted fallback and validation gates."
+lastReviewedCommit: "66baa7974c55058dc41cd3d2f231202d70f3bde3"
+lastReviewedNote: "Reviewed opt-in darwin-arm64 CI_LOCAL_PLATFORMS routing on rust-release.yml seed-native-cache; native XML toolchain checks preserve hosted fallback and validation gates."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
