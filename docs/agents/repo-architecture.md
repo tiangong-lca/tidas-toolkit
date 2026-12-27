@@ -30,8 +30,8 @@ checkPaths:
   - .githooks/pre-push
   - scripts/**
 lastReviewedAt: 2026-12-27
-lastReviewedCommit: "fcd93e2c281ced4c4b1e469c2ea090f6921ab649"
-lastReviewedNote: "Reviewed for darwin-arm64 CI_LOCAL_PLATFORMS workflow routing; repository architecture is unchanged."
+lastReviewedCommit: "66baa7974c55058dc41cd3d2f231202d70f3bde3"
+lastReviewedNote: "Reviewed opt-in darwin-arm64 CI_LOCAL_PLATFORMS routing on rust-release.yml seed-native-cache; repository architecture is unchanged."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
