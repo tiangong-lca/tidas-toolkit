@@ -225,6 +225,12 @@ jobs:
           if ! pkg-config --exists libxml-2.0 libxslt; then
             sudo apt-get update && sudo apt-get install --yes libxml2-dev libxslt1-dev pkg-config
           fi
+          if [ "${{ runner.environment }}" != "github-hosted" ] && command -v gcc >/dev/null 2>&1; then
+            gcc_inc="$(gcc -print-file-name=include)"
+            if [ -f "${gcc_inc}/stddef.h" ]; then
+              echo "BINDGEN_EXTRA_CLANG_ARGS=-I${gcc_inc}${BINDGEN_EXTRA_CLANG_ARGS:+ $BINDGEN_EXTRA_CLANG_ARGS}" >> "$GITHUB_ENV"
+            fi
+          fi
 
       - name: Install macOS XML toolchain
         if: matrix.family == 'macos'
