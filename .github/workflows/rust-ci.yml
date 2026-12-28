@@ -167,6 +167,40 @@ jobs:
           matrix.runner == 'macos-15' &&
           contains(format(',{0},', vars.CI_LOCAL_PLATFORMS), ',darwin-arm64,')
         ) && fromJSON(format('["self-hosted","tg-tidas-toolkit-darwin-arm64","tg-run-{0}-{1}"]', github.run_id, github.run_attempt))
+        || (
+          github.repository == 'tiangong-lca/tidas-toolkit' &&
+          github.repository_id == '936459656' &&
+          github.repository_owner_id == '327771381' &&
+          github.actor != 'dependabot[bot]' &&
+          (
+            github.event_name == 'workflow_dispatch' ||
+            (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+            (
+              github.event_name == 'pull_request' &&
+              github.event.pull_request.head.repo.full_name == github.repository &&
+              github.event.pull_request.user.login != 'dependabot[bot]'
+            )
+          ) &&
+          matrix.runner == 'ubuntu-24.04-arm' &&
+          contains(format(',{0},', vars.CI_LOCAL_PLATFORMS), ',linux-arm64,')
+        ) && fromJSON(format('["self-hosted","tg-tidas-toolkit-linux-arm64","tg-run-{0}-{1}"]', github.run_id, github.run_attempt))
+        || (
+          github.repository == 'tiangong-lca/tidas-toolkit' &&
+          github.repository_id == '936459656' &&
+          github.repository_owner_id == '327771381' &&
+          github.actor != 'dependabot[bot]' &&
+          (
+            github.event_name == 'workflow_dispatch' ||
+            (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+            (
+              github.event_name == 'pull_request' &&
+              github.event.pull_request.head.repo.full_name == github.repository &&
+              github.event.pull_request.user.login != 'dependabot[bot]'
+            )
+          ) &&
+          matrix.runner == 'windows-2025' &&
+          contains(format(',{0},', vars.CI_LOCAL_PLATFORMS), ',win32-x64,')
+        ) && fromJSON(format('["self-hosted","tg-tidas-toolkit-win32-x64","tg-run-{0}-{1}"]', github.run_id, github.run_attempt))
         || matrix.runner
       }}
     env:
@@ -246,14 +280,42 @@ jobs:
           toolchain: 1.98.1
           components: rustfmt, clippy
 
-      - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
+      - name: Configure local sccache on self-hosted runner
+        if: runner.environment != 'github-hosted' && matrix.family != 'windows'
+        shell: bash
+        run: |
+          if command -v sccache >/dev/null 2>&1; then
+            echo "RUSTC_WRAPPER=$(command -v sccache)" >> "$GITHUB_ENV"
+            echo "SCCACHE_DIR=${RUNNER_TEMP}/sccache" >> "$GITHUB_ENV"
+          fi
+
+      - if: runner.environment == 'github-hosted'
+        uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
         with:
           env-vars: CARGO_PROFILE_DEV_DEBUG, CARGO_PROFILE_TEST_DEBUG
 
       - name: Install prebuilt cargo-nextest
+        if: runner.environment == 'github-hosted' || matrix.family == 'windows'
         uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2
         with:
           tool: nextest
+
+      - name: Ensure cargo-nextest on self-hosted Unix runner
+        if: runner.environment != 'github-hosted' && matrix.family != 'windows'
+        shell: bash
+        run: |
+          if ! command -v cargo-nextest >/dev/null 2>&1; then
+            case "$(uname -s)-$(uname -m)" in
+              Linux-x86_64) target="x86_64-unknown-linux-gnu" ;;
+              Linux-aarch64|Linux-arm64) target="aarch64-unknown-linux-gnu" ;;
+              Darwin-arm64) target="aarch64-apple-darwin" ;;
+              *) echo "Unsupported host: $(uname -s)-$(uname -m)" >&2; exit 1 ;;
+            esac
+            mkdir -p "$HOME/.cargo/bin"
+            curl -LsSf "https://get.nexte.st/latest/${target}.tar.gz" | tar -xzf - -C "$HOME/.cargo/bin"
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          fi
+          cargo-nextest --version
 
       - name: Audit Rust-only active tree
         if: matrix.name == 'Linux x86_64'

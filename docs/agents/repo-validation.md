@@ -30,9 +30,9 @@ checkPaths:
   - .github/actions/native-xml/**
   - .githooks/pre-push
   - scripts/**
-lastReviewedAt: 2026-12-27
-lastReviewedCommit: "66baa7974c55058dc41cd3d2f231202d70f3bde3"
-lastReviewedNote: "Reviewed opt-in darwin-arm64 CI_LOCAL_PLATFORMS routing on rust-release.yml seed-native-cache; native XML toolchain checks preserve hosted fallback and validation gates."
+lastReviewedAt: "2026-12-29"
+lastReviewedCommit: "5c183842fd917dae296a582d76537a99719c0481"
+lastReviewedNote: "Extended fail-closed CI_LOCAL_PLATFORMS routing across all four platforms, disabled cloud rust-cache on self-hosted runners with sccache/preinstalled nextest, and replaced cargo install docpact with verified prebuilt 0.1.9."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml

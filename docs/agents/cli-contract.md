@@ -28,9 +28,9 @@ checkPaths:
   - contracts/**
   - README.md
   - README_CN.md
-lastReviewedAt: 2026-12-27
-lastReviewedCommit: "fcd93e2c281ced4c4b1e469c2ea090f6921ab649"
-lastReviewedNote: "Reviewed for darwin-arm64 CI_LOCAL_PLATFORMS workflow routing; CLI contract is unchanged."
+lastReviewedAt: "2026-12-29"
+lastReviewedCommit: "5c183842fd917dae296a582d76537a99719c0481"
+lastReviewedNote: "Extended fail-closed CI_LOCAL_PLATFORMS routing across all four platforms, disabled cloud rust-cache on self-hosted runners with sccache/preinstalled nextest, and replaced cargo install docpact with verified prebuilt 0.1.9."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
