@@ -1,0 +1,2319 @@
+//! Versioned `EcoSpold` v1 / BAFU -> EF 3.1 elementary flow crosswalk.
+//!
+//! Maps verified high-impact `EcoSpold` v1 / BAFU elementary flows (by normalized
+//! name/origin or unambiguous CAS number + canonical ILCD leaf compartment +
+//! exchange direction) to exact canonical EF 3.1 / TIDAS flow UUIDs and
+//! unit-conversion factors. Unmatched or unit-incompatible flows return `None`
+//! so callers keep deterministic `UUIDv5` identities and emit an explicit
+//! `unmapped_elementary_flow` diagnostic instead of silently dropping impacts.
+
+pub const CROSSWALK_VERSION: &str = "bafu-ecospold1-ef31.v1";
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct CrosswalkMatch {
+    pub ef31_uuid: &'static str,
+    pub ef31_name: &'static str,
+    pub target_unit: &'static str,
+    pub unit_scale_factor: Option<&'static str>,
+    pub cross_property: bool,
+    pub match_basis: &'static str,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Compartment {
+    AirUnspecified,
+    AirUrban,
+    AirNonUrban,
+    AirStratosphere,
+    AirLongTerm,
+    AirIndoor,
+    WaterFresh,
+    WaterSea,
+    WaterUnspecified,
+    WaterLongTerm,
+    SoilAgricultural,
+    SoilNonAgricultural,
+    SoilUnspecified,
+    ResourceGround,
+    ResourceWater,
+    ResourceAir,
+}
+
+impl Compartment {
+    fn from_leaf(leaf: &str, is_input: bool) -> Option<Self> {
+        if is_input {
+            return match leaf {
+                "Resources from ground" => Some(Self::ResourceGround),
+                "Resources from water" => Some(Self::ResourceWater),
+                "Resources from air" => Some(Self::ResourceAir),
+                _ => None,
+            };
+        }
+        match leaf {
+            "Emissions to air, unspecified" => Some(Self::AirUnspecified),
+            "Emissions to urban air close to ground" => Some(Self::AirUrban),
+            "Emissions to non-urban air or from high stacks" => Some(Self::AirNonUrban),
+            "Emissions to lower stratosphere and upper troposphere" => Some(Self::AirStratosphere),
+            "Emissions to air, unspecified (long-term)" => Some(Self::AirLongTerm),
+            "Emissions to air, indoor" => Some(Self::AirIndoor),
+            "Emissions to fresh water" => Some(Self::WaterFresh),
+            "Emissions to sea water" => Some(Self::WaterSea),
+            "Emissions to water, unspecified" => Some(Self::WaterUnspecified),
+            "Emissions to water, unspecified (long-term)" => Some(Self::WaterLongTerm),
+            "Emissions to agricultural soil" => Some(Self::SoilAgricultural),
+            "Emissions to non-agricultural soil" => Some(Self::SoilNonAgricultural),
+            "Emissions to soil, unspecified" => Some(Self::SoilUnspecified),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum FlowKey {
+    Co2Fossil,
+    Co2Biogenic,
+    Co2LandUseChange,
+    Ch4Fossil,
+    Ch4Biogenic,
+    Ch4LandUseChange,
+    CoFossil,
+    CoBiogenic,
+    N2o,
+    Sf6,
+    So2,
+    Nox,
+    No2,
+    No,
+    Nh3,
+    Pm25,
+    Pm10,
+    Nmvoc,
+    Nitrate,
+    Phosphate,
+    Phosphorus,
+    Ammonium,
+    Benzene,
+    Hcl,
+    Hf,
+    H2s,
+    Mercury,
+    Lead,
+    Cadmium,
+    Arsenic,
+    Chromium,
+    Copper,
+    Zinc,
+    Nickel,
+    Iron,
+    Aluminium,
+    Carbon14,
+    Radon222,
+    Krypton85,
+    Tritium,
+    Iodine129,
+    Cesium137,
+    WaterRiver,
+    WaterLake,
+    WaterGround,
+    WaterCooling,
+    WaterTurbine,
+    WaterUnspecified,
+    CrudeOil,
+    NaturalGas,
+    HardCoal,
+    BrownCoal,
+    Peat,
+    Uranium,
+}
+
+#[derive(Clone, Copy)]
+struct Entry {
+    flow: FlowKey,
+    compartment: Compartment,
+    ef31_uuid: &'static str,
+    ef31_name: &'static str,
+    target_unit: &'static str,
+}
+
+/// Verified canonical EF 3.1 / TIDAS elementary flow UUIDs.
+const ENTRIES: &[Entry] = &[
+    // --- Carbon dioxide (fossil) ---
+    Entry {
+        flow: FlowKey::Co2Fossil,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "08a91e70-3ddc-11dd-923d-0050c2490048",
+        ef31_name: "carbon dioxide (fossil)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Co2Fossil,
+        compartment: Compartment::AirUrban,
+        ef31_uuid: "08a91e70-3ddc-11dd-9c12-0050c2490048",
+        ef31_name: "carbon dioxide (fossil)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Co2Fossil,
+        compartment: Compartment::AirNonUrban,
+        ef31_uuid: "08a91e70-3ddc-11dd-9c13-0050c2490048",
+        ef31_name: "carbon dioxide (fossil)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Co2Fossil,
+        compartment: Compartment::AirStratosphere,
+        ef31_uuid: "08a91e70-3ddc-11dd-9c14-0050c2490048",
+        ef31_name: "carbon dioxide (fossil)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Co2Fossil,
+        compartment: Compartment::AirLongTerm,
+        ef31_uuid: "08a91e70-3ddc-11dd-923e-0050c2490048",
+        ef31_name: "carbon dioxide (fossil)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Co2Fossil,
+        compartment: Compartment::AirIndoor,
+        ef31_uuid: "d0f8056e-dc09-45eb-9590-ed4c7b5ed3f5",
+        ef31_name: "carbon dioxide (fossil)",
+        target_unit: "kg",
+    },
+    // --- Carbon dioxide (biogenic) ---
+    Entry {
+        flow: FlowKey::Co2Biogenic,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "08a91e70-3ddc-11dd-9c15-0050c2490048",
+        ef31_name: "carbon dioxide (biogenic)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Co2Biogenic,
+        compartment: Compartment::AirUrban,
+        ef31_uuid: "08a91e70-3ddc-11dd-9240-0050c2490048",
+        ef31_name: "carbon dioxide (biogenic)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Co2Biogenic,
+        compartment: Compartment::AirNonUrban,
+        ef31_uuid: "08a91e70-3ddc-11dd-9241-0050c2490048",
+        ef31_name: "carbon dioxide (biogenic)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Co2Biogenic,
+        compartment: Compartment::AirStratosphere,
+        ef31_uuid: "08a91e70-3ddc-11dd-9242-0050c2490048",
+        ef31_name: "carbon dioxide (biogenic)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Co2Biogenic,
+        compartment: Compartment::AirLongTerm,
+        ef31_uuid: "08a91e70-3ddc-11dd-923f-0050c2490048",
+        ef31_name: "carbon dioxide (biogenic)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Co2Biogenic,
+        compartment: Compartment::AirIndoor,
+        ef31_uuid: "1e6f64b4-4077-4d2d-8185-ad5e9cd7150d",
+        ef31_name: "carbon dioxide (biogenic)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Co2Biogenic,
+        compartment: Compartment::ResourceAir,
+        ef31_uuid: "da174fac-e567-42d3-99b5-a688913dc88e",
+        ef31_name: "carbon dioxide (biogenic)",
+        target_unit: "kg",
+    },
+    // --- Carbon dioxide (land use change) ---
+    Entry {
+        flow: FlowKey::Co2LandUseChange,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "adcb79f3-89cf-45fb-b0b2-65558cb2af26",
+        ef31_name: "Carbon dioxide (land use change)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Co2LandUseChange,
+        compartment: Compartment::AirUrban,
+        ef31_uuid: "1bf31577-1939-49f0-9606-9c7b8fd3021c",
+        ef31_name: "Carbon dioxide (land use change)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Co2LandUseChange,
+        compartment: Compartment::AirNonUrban,
+        ef31_uuid: "a03c5c88-dfaa-4a2a-9a5d-b6cfc55c5cd2",
+        ef31_name: "Carbon dioxide (land use change)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Co2LandUseChange,
+        compartment: Compartment::AirLongTerm,
+        ef31_uuid: "9bb0ea62-4dc5-4e50-a085-1683b103f1df",
+        ef31_name: "Carbon dioxide (land use change)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Co2LandUseChange,
+        compartment: Compartment::AirIndoor,
+        ef31_uuid: "2430229e-2303-478b-88ec-2129890fad44",
+        ef31_name: "Carbon dioxide (land use change)",
+        target_unit: "kg",
+    },
+    // --- Methane (fossil) ---
+    Entry {
+        flow: FlowKey::Ch4Fossil,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "08a91e70-3ddc-11dd-9610-0050c2490048",
+        ef31_name: "methane (fossil)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Ch4Fossil,
+        compartment: Compartment::AirUrban,
+        ef31_uuid: "fe0acd60-3ddc-11dd-a8e5-0050c2490048",
+        ef31_name: "methane (fossil)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Ch4Fossil,
+        compartment: Compartment::AirNonUrban,
+        ef31_uuid: "fe0acd60-3ddc-11dd-a8e6-0050c2490048",
+        ef31_name: "methane (fossil)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Ch4Fossil,
+        compartment: Compartment::AirStratosphere,
+        ef31_uuid: "fe0acd60-3ddc-11dd-a8e7-0050c2490048",
+        ef31_name: "methane (fossil)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Ch4Fossil,
+        compartment: Compartment::AirLongTerm,
+        ef31_uuid: "08a91e70-3ddc-11dd-9611-0050c2490048",
+        ef31_name: "methane (fossil)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Ch4Fossil,
+        compartment: Compartment::AirIndoor,
+        ef31_uuid: "faf1f72c-95d1-4c01-a2ca-679956c491a8",
+        ef31_name: "methane (fossil)",
+        target_unit: "kg",
+    },
+    // --- Methane (biogenic) ---
+    Entry {
+        flow: FlowKey::Ch4Biogenic,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "fe0acd60-3ddc-11dd-a8e8-0050c2490048",
+        ef31_name: "methane (biogenic)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Ch4Biogenic,
+        compartment: Compartment::AirUrban,
+        ef31_uuid: "fe0acd60-3ddc-11dd-a8ea-0050c2490048",
+        ef31_name: "methane (biogenic)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Ch4Biogenic,
+        compartment: Compartment::AirNonUrban,
+        ef31_uuid: "fe0acd60-3ddc-11dd-a8eb-0050c2490048",
+        ef31_name: "methane (biogenic)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Ch4Biogenic,
+        compartment: Compartment::AirStratosphere,
+        ef31_uuid: "fe0acd60-3ddc-11dd-a8ec-0050c2490048",
+        ef31_name: "methane (biogenic)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Ch4Biogenic,
+        compartment: Compartment::AirLongTerm,
+        ef31_uuid: "fe0acd60-3ddc-11dd-a8e9-0050c2490048",
+        ef31_name: "methane (biogenic)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Ch4Biogenic,
+        compartment: Compartment::AirIndoor,
+        ef31_uuid: "be6760c7-30c9-412f-93d0-9a52dbe0c8f2",
+        ef31_name: "methane (biogenic)",
+        target_unit: "kg",
+    },
+    // --- Methane (land use change) ---
+    Entry {
+        flow: FlowKey::Ch4LandUseChange,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "c714e1e3-8ece-4ab8-99c9-22a903d999ec",
+        ef31_name: "methane (land use change)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Ch4LandUseChange,
+        compartment: Compartment::AirUrban,
+        ef31_uuid: "8fc2746f-02da-403d-8ab6-59159be34497",
+        ef31_name: "methane (land use change)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Ch4LandUseChange,
+        compartment: Compartment::AirNonUrban,
+        ef31_uuid: "3c6837c5-1930-4979-8163-a4c726f0a8df",
+        ef31_name: "methane (land use change)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Ch4LandUseChange,
+        compartment: Compartment::AirStratosphere,
+        ef31_uuid: "bf72358e-7245-4918-b014-e5aefe6a6b7e",
+        ef31_name: "methane (land use change)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Ch4LandUseChange,
+        compartment: Compartment::AirLongTerm,
+        ef31_uuid: "2e2343b9-91ee-42b4-9188-41f75d2a4f2e",
+        ef31_name: "methane (land use change)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Ch4LandUseChange,
+        compartment: Compartment::AirIndoor,
+        ef31_uuid: "5fab9188-642c-41b9-ae99-7eee2f48ba5b",
+        ef31_name: "methane (land use change)",
+        target_unit: "kg",
+    },
+    // --- Carbon monoxide (fossil) ---
+    Entry {
+        flow: FlowKey::CoFossil,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "08a91e70-3ddc-11dd-924e-0050c2490048",
+        ef31_name: "carbon monoxide (fossil)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::CoFossil,
+        compartment: Compartment::AirUrban,
+        ef31_uuid: "9f20de0e-42bf-4590-8b05-b84c325a1dc1",
+        ef31_name: "carbon monoxide (fossil)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::CoFossil,
+        compartment: Compartment::AirNonUrban,
+        ef31_uuid: "153f58ea-cb43-4b9d-b3fd-5280d020c114",
+        ef31_name: "carbon monoxide (fossil)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::CoFossil,
+        compartment: Compartment::AirStratosphere,
+        ef31_uuid: "0c86331f-bdc6-4933-a679-0664eee45d0c",
+        ef31_name: "carbon monoxide (fossil)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::CoFossil,
+        compartment: Compartment::AirLongTerm,
+        ef31_uuid: "02b0c94f-b234-49fd-901b-8a7f5d5410c0",
+        ef31_name: "carbon monoxide (fossil)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::CoFossil,
+        compartment: Compartment::AirIndoor,
+        ef31_uuid: "173c2b4f-6466-4f45-820e-02f3392a4129",
+        ef31_name: "carbon monoxide (fossil)",
+        target_unit: "kg",
+    },
+    // --- Carbon monoxide (biogenic) ---
+    Entry {
+        flow: FlowKey::CoBiogenic,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "8a313a02-e251-11e6-bf01-fe55135034f3",
+        ef31_name: "carbon monoxide (biogenic)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::CoBiogenic,
+        compartment: Compartment::AirUrban,
+        ef31_uuid: "a29f36f7-efd4-4420-867c-3aa2ecac8cba",
+        ef31_name: "carbon monoxide (biogenic)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::CoBiogenic,
+        compartment: Compartment::AirNonUrban,
+        ef31_uuid: "242520d7-9e70-4422-af5c-6ea7042703fb",
+        ef31_name: "carbon monoxide (biogenic)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::CoBiogenic,
+        compartment: Compartment::AirStratosphere,
+        ef31_uuid: "28adb254-63de-4eea-baee-1cdab96554ed",
+        ef31_name: "carbon monoxide (biogenic)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::CoBiogenic,
+        compartment: Compartment::AirLongTerm,
+        ef31_uuid: "63969afa-e2f6-4833-8def-32244fa4142e",
+        ef31_name: "carbon monoxide (biogenic)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::CoBiogenic,
+        compartment: Compartment::AirIndoor,
+        ef31_uuid: "311c77dd-a73a-4f30-ab29-b5414fc1d81f",
+        ef31_name: "carbon monoxide (biogenic)",
+        target_unit: "kg",
+    },
+    // --- Nitrous oxide (N2O) ---
+    Entry {
+        flow: FlowKey::N2o,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "08a91e70-3ddc-11dd-94c3-0050c2490048",
+        ef31_name: "nitrous oxide",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::N2o,
+        compartment: Compartment::AirUrban,
+        ef31_uuid: "08a91e70-3ddc-11dd-94c5-0050c2490048",
+        ef31_name: "nitrous oxide",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::N2o,
+        compartment: Compartment::AirNonUrban,
+        ef31_uuid: "08a91e70-3ddc-11dd-94c6-0050c2490048",
+        ef31_name: "nitrous oxide",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::N2o,
+        compartment: Compartment::AirStratosphere,
+        ef31_uuid: "29061478-6556-11dd-ad8b-0800200c9a66",
+        ef31_name: "nitrous oxide",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::N2o,
+        compartment: Compartment::AirLongTerm,
+        ef31_uuid: "08a91e70-3ddc-11dd-94c4-0050c2490048",
+        ef31_name: "nitrous oxide",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::N2o,
+        compartment: Compartment::AirIndoor,
+        ef31_uuid: "0bea8c86-83f3-4ddd-b817-84cd84535d2b",
+        ef31_name: "nitrous oxide",
+        target_unit: "kg",
+    },
+    // --- Sulphur hexafluoride (SF6) ---
+    Entry {
+        flow: FlowKey::Sf6,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "fe0acd60-3ddc-11dd-ac51-0050c2490048",
+        ef31_name: "sulphur hexafluoride",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Sf6,
+        compartment: Compartment::AirUrban,
+        ef31_uuid: "4d9a8790-3ddd-11dd-96ea-0050c2490048",
+        ef31_name: "sulphur hexafluoride",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Sf6,
+        compartment: Compartment::AirNonUrban,
+        ef31_uuid: "4d9a8790-3ddd-11dd-96eb-0050c2490048",
+        ef31_name: "sulphur hexafluoride",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Sf6,
+        compartment: Compartment::AirStratosphere,
+        ef31_uuid: "1f314b82-6556-11dd-ad8b-0800200c9a66",
+        ef31_name: "sulphur hexafluoride",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Sf6,
+        compartment: Compartment::AirLongTerm,
+        ef31_uuid: "4d9a8790-3ddd-11dd-96e9-0050c2490048",
+        ef31_name: "sulphur hexafluoride",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Sf6,
+        compartment: Compartment::AirIndoor,
+        ef31_uuid: "2b396256-6890-4c78-8f92-90b1d88ea748",
+        ef31_name: "sulphur hexafluoride",
+        target_unit: "kg",
+    },
+    // --- Sulfur dioxide (SO2) ---
+    Entry {
+        flow: FlowKey::So2,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "fe0acd60-3ddc-11dd-ac48-0050c2490048",
+        ef31_name: "sulfur dioxide",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::So2,
+        compartment: Compartment::AirUrban,
+        ef31_uuid: "fe0acd60-3ddc-11dd-ac4a-0050c2490048",
+        ef31_name: "sulfur dioxide",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::So2,
+        compartment: Compartment::AirNonUrban,
+        ef31_uuid: "fe0acd60-3ddc-11dd-ac4b-0050c2490048",
+        ef31_name: "sulfur dioxide",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::So2,
+        compartment: Compartment::AirStratosphere,
+        ef31_uuid: "fe0acd60-3ddc-11dd-ac4c-0050c2490048",
+        ef31_name: "sulfur dioxide",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::So2,
+        compartment: Compartment::AirLongTerm,
+        ef31_uuid: "fe0acd60-3ddc-11dd-ac49-0050c2490048",
+        ef31_name: "sulfur dioxide",
+        target_unit: "kg",
+    },
+    // --- Nitrogen oxides (NOx) ---
+    Entry {
+        flow: FlowKey::Nox,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "f79d0f8f-2b0e-49cb-bed0-b1ea0fbd8625",
+        ef31_name: "Nitrogen oxides",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Nox,
+        compartment: Compartment::AirUrban,
+        ef31_uuid: "e575ebc3-0a3b-4c38-9a2a-13e42c72553b",
+        ef31_name: "Nitrogen oxides",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Nox,
+        compartment: Compartment::AirNonUrban,
+        ef31_uuid: "191b44d4-90c9-465a-8802-93a651b4fd52",
+        ef31_name: "Nitrogen oxides",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Nox,
+        compartment: Compartment::AirStratosphere,
+        ef31_uuid: "1c952836-ea05-43db-9063-0c5e1ee65fa8",
+        ef31_name: "Nitrogen oxides",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Nox,
+        compartment: Compartment::AirLongTerm,
+        ef31_uuid: "2f89fbbd-e428-4de1-8c33-9dd66e53310c",
+        ef31_name: "Nitrogen oxides",
+        target_unit: "kg",
+    },
+    // --- Nitrogen dioxide (NO2) ---
+    Entry {
+        flow: FlowKey::No2,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "08a91e70-3ddc-11dd-96e5-0050c2490048",
+        ef31_name: "nitrogen dioxide",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::No2,
+        compartment: Compartment::AirUrban,
+        ef31_uuid: "08a91e70-3ddc-11dd-96e7-0050c2490048",
+        ef31_name: "nitrogen dioxide",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::No2,
+        compartment: Compartment::AirNonUrban,
+        ef31_uuid: "08a91e70-3ddc-11dd-96e8-0050c2490048",
+        ef31_name: "nitrogen dioxide",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::No2,
+        compartment: Compartment::AirStratosphere,
+        ef31_uuid: "08a91e70-3ddc-11dd-96e9-0050c2490048",
+        ef31_name: "nitrogen dioxide",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::No2,
+        compartment: Compartment::AirLongTerm,
+        ef31_uuid: "08a91e70-3ddc-11dd-96e6-0050c2490048",
+        ef31_name: "nitrogen dioxide",
+        target_unit: "kg",
+    },
+    // --- Nitrogen monoxide (NO) ---
+    Entry {
+        flow: FlowKey::No,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "08a91e70-3ddc-11dd-96ee-0050c2490048",
+        ef31_name: "nitrogen monoxide",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::No,
+        compartment: Compartment::AirUrban,
+        ef31_uuid: "08a91e70-3ddc-11dd-96f0-0050c2490048",
+        ef31_name: "nitrogen monoxide",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::No,
+        compartment: Compartment::AirNonUrban,
+        ef31_uuid: "fe0acd60-3ddc-11dd-aa19-0050c2490048",
+        ef31_name: "nitrogen monoxide",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::No,
+        compartment: Compartment::AirStratosphere,
+        ef31_uuid: "fe0acd60-3ddc-11dd-aa1a-0050c2490048",
+        ef31_name: "nitrogen monoxide",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::No,
+        compartment: Compartment::AirLongTerm,
+        ef31_uuid: "08a91e70-3ddc-11dd-96ef-0050c2490048",
+        ef31_name: "nitrogen monoxide",
+        target_unit: "kg",
+    },
+    // --- Ammonia (NH3) ---
+    Entry {
+        flow: FlowKey::Nh3,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "08a91e70-3ddc-11dd-a2a9-0050c2490048",
+        ef31_name: "ammonia",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Nh3,
+        compartment: Compartment::AirUrban,
+        ef31_uuid: "08a91e70-3ddc-11dd-96ae-0050c2490048",
+        ef31_name: "ammonia",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Nh3,
+        compartment: Compartment::AirNonUrban,
+        ef31_uuid: "08a91e70-3ddc-11dd-96af-0050c2490048",
+        ef31_name: "ammonia",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Nh3,
+        compartment: Compartment::AirStratosphere,
+        ef31_uuid: "2905c64e-6556-11dd-ad8b-0800200c9a66",
+        ef31_name: "ammonia",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Nh3,
+        compartment: Compartment::AirLongTerm,
+        ef31_uuid: "08a91e70-3ddc-11dd-a2aa-0050c2490048",
+        ef31_name: "ammonia",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Nh3,
+        compartment: Compartment::AirIndoor,
+        ef31_uuid: "b4b34336-1832-41e7-8ca5-f08e2517b036",
+        ef31_name: "ammonia",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Nh3,
+        compartment: Compartment::WaterFresh,
+        ef31_uuid: "08a91e70-3ddc-11dd-96b0-0050c2490048",
+        ef31_name: "ammonia",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Nh3,
+        compartment: Compartment::WaterSea,
+        ef31_uuid: "08a91e70-3ddc-11dd-954c-0050c2490048",
+        ef31_name: "ammonia",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Nh3,
+        compartment: Compartment::WaterUnspecified,
+        ef31_uuid: "08a91e70-3ddc-11dd-954a-0050c2490048",
+        ef31_name: "ammonia",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Nh3,
+        compartment: Compartment::WaterLongTerm,
+        ef31_uuid: "08a91e70-3ddc-11dd-96b1-0050c2490048",
+        ef31_name: "ammonia",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Nh3,
+        compartment: Compartment::SoilAgricultural,
+        ef31_uuid: "08a91e70-3ddc-11dd-a2a7-0050c2490048",
+        ef31_name: "ammonia",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Nh3,
+        compartment: Compartment::SoilNonAgricultural,
+        ef31_uuid: "08a91e70-3ddc-11dd-954b-0050c2490048",
+        ef31_name: "ammonia",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Nh3,
+        compartment: Compartment::SoilUnspecified,
+        ef31_uuid: "08a91e70-3ddc-11dd-a2a8-0050c2490048",
+        ef31_name: "ammonia",
+        target_unit: "kg",
+    },
+    // --- Particles (PM2.5) ---
+    Entry {
+        flow: FlowKey::Pm25,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "08a91e70-3ddc-11dd-9293-0050c2490048",
+        ef31_name: "particles (PM2.5)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Pm25,
+        compartment: Compartment::AirUrban,
+        ef31_uuid: "08a91e70-3ddc-11dd-9295-0050c2490048",
+        ef31_name: "particles (PM2.5)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Pm25,
+        compartment: Compartment::AirNonUrban,
+        ef31_uuid: "08a91e70-3ddc-11dd-9296-0050c2490048",
+        ef31_name: "particles (PM2.5)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Pm25,
+        compartment: Compartment::AirStratosphere,
+        ef31_uuid: "4d9a8790-3ddd-11dd-9368-0050c2490048",
+        ef31_name: "particles (PM2.5)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Pm25,
+        compartment: Compartment::AirLongTerm,
+        ef31_uuid: "08a91e70-3ddc-11dd-9294-0050c2490048",
+        ef31_name: "particles (PM2.5)",
+        target_unit: "kg",
+    },
+    // --- Particles (PM10) ---
+    Entry {
+        flow: FlowKey::Pm10,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "08a91e70-3ddc-11dd-91be-0050c2490048",
+        ef31_name: "particles (PM10)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Pm10,
+        compartment: Compartment::AirUrban,
+        ef31_uuid: "08a91e70-3ddc-11dd-91c0-0050c2490048",
+        ef31_name: "particles (PM10)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Pm10,
+        compartment: Compartment::AirNonUrban,
+        ef31_uuid: "08a91e70-3ddc-11dd-91c1-0050c2490048",
+        ef31_name: "particles (PM10)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Pm10,
+        compartment: Compartment::AirStratosphere,
+        ef31_uuid: "64b1f56e-6556-11dd-ad8b-0800200c9a66",
+        ef31_name: "particles (PM10)",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Pm10,
+        compartment: Compartment::AirLongTerm,
+        ef31_uuid: "08a91e70-3ddc-11dd-91bf-0050c2490048",
+        ef31_name: "particles (PM10)",
+        target_unit: "kg",
+    },
+    // --- NMVOC ---
+    Entry {
+        flow: FlowKey::Nmvoc,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "08a91e70-3ddc-11dd-a302-0050c2490048",
+        ef31_name: "non-methane volatile organic compounds",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Nmvoc,
+        compartment: Compartment::AirUrban,
+        ef31_uuid: "08a91e70-3ddc-11dd-a304-0050c2490048",
+        ef31_name: "non-methane volatile organic compounds",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Nmvoc,
+        compartment: Compartment::AirNonUrban,
+        ef31_uuid: "08a91e70-3ddc-11dd-a305-0050c2490048",
+        ef31_name: "non-methane volatile organic compounds",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Nmvoc,
+        compartment: Compartment::AirStratosphere,
+        ef31_uuid: "fe0acd60-3ddc-11dd-aadb-0050c2490048",
+        ef31_name: "non-methane volatile organic compounds",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Nmvoc,
+        compartment: Compartment::AirLongTerm,
+        ef31_uuid: "08a91e70-3ddc-11dd-a303-0050c2490048",
+        ef31_name: "non-methane volatile organic compounds",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Nmvoc,
+        compartment: Compartment::AirIndoor,
+        ef31_uuid: "3fcaafc9-57bc-4c41-a040-dcbe7dcfd2b8",
+        ef31_name: "non-methane volatile organic compounds",
+        target_unit: "kg",
+    },
+    // --- Eutrophying ions & nutrients ---
+    Entry {
+        flow: FlowKey::Nitrate,
+        compartment: Compartment::WaterFresh,
+        ef31_uuid: "4d9a8790-3ddd-11dd-8d68-0050c2490048",
+        ef31_name: "nitrate",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Nitrate,
+        compartment: Compartment::WaterSea,
+        ef31_uuid: "fe0acd60-3ddc-11dd-aa32-0050c2490048",
+        ef31_name: "nitrate",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Nitrate,
+        compartment: Compartment::WaterUnspecified,
+        ef31_uuid: "fe0acd60-3ddc-11dd-aa31-0050c2490048",
+        ef31_name: "nitrate",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Nitrate,
+        compartment: Compartment::WaterLongTerm,
+        ef31_uuid: "fe0acd60-3ddc-11dd-aa30-0050c2490048",
+        ef31_name: "nitrate",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Nitrate,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "08a91e70-3ddc-11dd-96d7-0050c2490048",
+        ef31_name: "nitrate",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Nitrate,
+        compartment: Compartment::AirUrban,
+        ef31_uuid: "4d9a8790-3ddd-11dd-8d66-0050c2490048",
+        ef31_name: "nitrate",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Nitrate,
+        compartment: Compartment::AirNonUrban,
+        ef31_uuid: "4d9a8790-3ddd-11dd-8d67-0050c2490048",
+        ef31_name: "nitrate",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Phosphate,
+        compartment: Compartment::WaterFresh,
+        ef31_uuid: "08a91e70-3ddc-11dd-9787-0050c2490048",
+        ef31_name: "phosphate",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Phosphate,
+        compartment: Compartment::WaterSea,
+        ef31_uuid: "08a91e70-3ddc-11dd-978a-0050c2490048",
+        ef31_name: "phosphate",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Phosphate,
+        compartment: Compartment::WaterUnspecified,
+        ef31_uuid: "08a91e70-3ddc-11dd-9789-0050c2490048",
+        ef31_name: "phosphate",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Phosphate,
+        compartment: Compartment::WaterLongTerm,
+        ef31_uuid: "08a91e70-3ddc-11dd-9788-0050c2490048",
+        ef31_name: "phosphate",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Phosphate,
+        compartment: Compartment::SoilAgricultural,
+        ef31_uuid: "32ccd36b-6556-11dd-ad8b-0800200c9a66",
+        ef31_name: "phosphate",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Phosphate,
+        compartment: Compartment::SoilNonAgricultural,
+        ef31_uuid: "32ccd36d-6556-11dd-ad8b-0800200c9a66",
+        ef31_name: "phosphate",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Phosphate,
+        compartment: Compartment::SoilUnspecified,
+        ef31_uuid: "32ccd36e-6556-11dd-ad8b-0800200c9a66",
+        ef31_name: "phosphate",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Phosphorus,
+        compartment: Compartment::WaterFresh,
+        ef31_uuid: "25d5cc35-2827-4541-9412-fa45c9313bbe",
+        ef31_name: "Phosphorus",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Phosphorus,
+        compartment: Compartment::WaterSea,
+        ef31_uuid: "675f43c1-0d9b-4ce0-bc9d-45d6a0f404dc",
+        ef31_name: "Phosphorus",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Phosphorus,
+        compartment: Compartment::WaterUnspecified,
+        ef31_uuid: "410e1215-9953-46ce-a878-2079353eb801",
+        ef31_name: "Phosphorus",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Phosphorus,
+        compartment: Compartment::WaterLongTerm,
+        ef31_uuid: "db1c14ab-268c-45f4-9970-4a41319aa54f",
+        ef31_name: "Phosphorus",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Phosphorus,
+        compartment: Compartment::SoilAgricultural,
+        ef31_uuid: "91d7d456-4c1f-4251-8cb9-05ead4596546",
+        ef31_name: "Phosphorus",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Phosphorus,
+        compartment: Compartment::SoilNonAgricultural,
+        ef31_uuid: "63bdc31c-8ddf-4b10-bbe1-e27b57b9858b",
+        ef31_name: "Phosphorus",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Phosphorus,
+        compartment: Compartment::SoilUnspecified,
+        ef31_uuid: "601311d7-4d5c-4d49-b131-69b73793ad0f",
+        ef31_name: "Phosphorus",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Phosphorus,
+        compartment: Compartment::ResourceGround,
+        ef31_uuid: "041f5cea-6556-11dd-ad8b-0800200c9a66",
+        ef31_name: "phosphorus",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Ammonium,
+        compartment: Compartment::WaterFresh,
+        ef31_uuid: "fe0acd60-3ddc-11dd-aaa5-0050c2490048",
+        ef31_name: "ammonium",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Ammonium,
+        compartment: Compartment::WaterSea,
+        ef31_uuid: "08a91e70-3ddc-11dd-97d5-0050c2490048",
+        ef31_name: "ammonium",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Ammonium,
+        compartment: Compartment::WaterUnspecified,
+        ef31_uuid: "08a91e70-3ddc-11dd-97d4-0050c2490048",
+        ef31_name: "ammonium",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Ammonium,
+        compartment: Compartment::WaterLongTerm,
+        ef31_uuid: "08a91e70-3ddc-11dd-97d3-0050c2490048",
+        ef31_name: "ammonium",
+        target_unit: "kg",
+    },
+    // --- Water (AWARE, canonical m3) ---
+    Entry {
+        flow: FlowKey::WaterRiver,
+        compartment: Compartment::ResourceWater,
+        ef31_uuid: "805a7346-1664-4483-afe3-4b224be5e361",
+        ef31_name: "river water",
+        target_unit: "m3",
+    },
+    Entry {
+        flow: FlowKey::WaterLake,
+        compartment: Compartment::ResourceWater,
+        ef31_uuid: "c506b970-7b92-452f-8d6f-05d4f203d958",
+        ef31_name: "lake water",
+        target_unit: "m3",
+    },
+    Entry {
+        flow: FlowKey::WaterGround,
+        compartment: Compartment::ResourceWater,
+        ef31_uuid: "4f462198-40cd-4184-8733-86648a20dc3f",
+        ef31_name: "ground water",
+        target_unit: "m3",
+    },
+    Entry {
+        flow: FlowKey::WaterCooling,
+        compartment: Compartment::ResourceWater,
+        ef31_uuid: "21868f36-62ab-4e8e-98ed-7106228c17be",
+        ef31_name: "Water to Cooling",
+        target_unit: "m3",
+    },
+    Entry {
+        flow: FlowKey::WaterTurbine,
+        compartment: Compartment::ResourceWater,
+        ef31_uuid: "9575e5d0-f865-4ad1-9d98-6b0d6e275780",
+        ef31_name: "Water to turbine",
+        target_unit: "m3",
+    },
+    Entry {
+        flow: FlowKey::WaterUnspecified,
+        compartment: Compartment::ResourceWater,
+        ef31_uuid: "419682fe-60fb-4b43-be89-bf2824b51104",
+        ef31_name: "water",
+        target_unit: "m3",
+    },
+    Entry {
+        flow: FlowKey::WaterUnspecified,
+        compartment: Compartment::WaterFresh,
+        ef31_uuid: "5e50fc01-19c6-4377-a1cc-bc65a12498ea",
+        ef31_name: "Water",
+        target_unit: "m3",
+    },
+    Entry {
+        flow: FlowKey::WaterUnspecified,
+        compartment: Compartment::WaterUnspecified,
+        ef31_uuid: "a3876d9b-a3e8-4680-861a-4e08642f1392",
+        ef31_name: "Water",
+        target_unit: "m3",
+    },
+    Entry {
+        flow: FlowKey::WaterCooling,
+        compartment: Compartment::WaterFresh,
+        ef31_uuid: "e2f7117d-06a4-49d8-9f5c-ae1a1f18ffb2",
+        ef31_name: "Water from cooling",
+        target_unit: "m3",
+    },
+    Entry {
+        flow: FlowKey::WaterTurbine,
+        compartment: Compartment::WaterFresh,
+        ef31_uuid: "73fb4dab-b979-4dcc-8616-2193fc154255",
+        ef31_name: "Water from turbine",
+        target_unit: "m3",
+    },
+    Entry {
+        flow: FlowKey::WaterUnspecified,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "0342f5e5-b53e-4cec-9e67-fb197f24fff0",
+        ef31_name: "Water",
+        target_unit: "m3",
+    },
+    Entry {
+        flow: FlowKey::WaterUnspecified,
+        compartment: Compartment::AirUrban,
+        ef31_uuid: "3960d174-95af-41ac-a7f3-a946cd237245",
+        ef31_name: "Water",
+        target_unit: "m3",
+    },
+    Entry {
+        flow: FlowKey::WaterUnspecified,
+        compartment: Compartment::AirNonUrban,
+        ef31_uuid: "896d1d1e-2b87-4a83-b209-11a2ea997b49",
+        ef31_name: "Water",
+        target_unit: "m3",
+    },
+    Entry {
+        flow: FlowKey::WaterUnspecified,
+        compartment: Compartment::AirStratosphere,
+        ef31_uuid: "5cfda72a-b91b-4f7c-a8d4-1f8265d8cd4c",
+        ef31_name: "Water",
+        target_unit: "m3",
+    },
+    Entry {
+        flow: FlowKey::WaterUnspecified,
+        compartment: Compartment::AirLongTerm,
+        ef31_uuid: "2461cd99-2340-41b0-a110-1709835dea3f",
+        ef31_name: "Water",
+        target_unit: "m3",
+    },
+    // --- Acid gases & benzene ---
+    Entry {
+        flow: FlowKey::Benzene,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "08a91e70-3ddc-11dd-9202-0050c2490048",
+        ef31_name: "benzene",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Benzene,
+        compartment: Compartment::AirUrban,
+        ef31_uuid: "08a91e70-3ddc-11dd-9204-0050c2490048",
+        ef31_name: "benzene",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Benzene,
+        compartment: Compartment::AirNonUrban,
+        ef31_uuid: "08a91e70-3ddc-11dd-9205-0050c2490048",
+        ef31_name: "benzene",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Benzene,
+        compartment: Compartment::WaterFresh,
+        ef31_uuid: "08a91e70-3ddc-11dd-9207-0050c2490048",
+        ef31_name: "benzene",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Hcl,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "fe0acd60-3ddc-11dd-aab0-0050c2490048",
+        ef31_name: "hydrogen chloride",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Hcl,
+        compartment: Compartment::AirUrban,
+        ef31_uuid: "08a91e70-3ddc-11dd-97fb-0050c2490048",
+        ef31_name: "hydrogen chloride",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Hcl,
+        compartment: Compartment::AirNonUrban,
+        ef31_uuid: "08a91e70-3ddc-11dd-97fc-0050c2490048",
+        ef31_name: "hydrogen chloride",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Hf,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "08a91e70-3ddc-11dd-9804-0050c2490048",
+        ef31_name: "hydrogen fluoride",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Hf,
+        compartment: Compartment::AirUrban,
+        ef31_uuid: "fe0acd60-3ddc-11dd-aab1-0050c2490048",
+        ef31_name: "hydrogen fluoride",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Hf,
+        compartment: Compartment::AirNonUrban,
+        ef31_uuid: "fe0acd60-3ddc-11dd-aab2-0050c2490048",
+        ef31_name: "hydrogen fluoride",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::H2s,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "08a91e70-3ddc-11dd-94a9-0050c2490048",
+        ef31_name: "hydrogen sulfide",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::H2s,
+        compartment: Compartment::AirUrban,
+        ef31_uuid: "08a91e70-3ddc-11dd-94ab-0050c2490048",
+        ef31_name: "hydrogen sulfide",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::H2s,
+        compartment: Compartment::AirNonUrban,
+        ef31_uuid: "08a91e70-3ddc-11dd-94ac-0050c2490048",
+        ef31_name: "hydrogen sulfide",
+        target_unit: "kg",
+    },
+    // --- Heavy metals & elemental resources ---
+    Entry {
+        flow: FlowKey::Mercury,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "fe0acd60-3ddc-11dd-a8c4-0050c2490048",
+        ef31_name: "mercury",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Mercury,
+        compartment: Compartment::AirUrban,
+        ef31_uuid: "fe0acd60-3ddc-11dd-a8c6-0050c2490048",
+        ef31_name: "mercury",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Mercury,
+        compartment: Compartment::AirNonUrban,
+        ef31_uuid: "fe0acd60-3ddc-11dd-a8c7-0050c2490048",
+        ef31_name: "mercury",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Mercury,
+        compartment: Compartment::WaterFresh,
+        ef31_uuid: "fe0acd60-3ddc-11dd-a8c8-0050c2490048",
+        ef31_name: "mercury",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Mercury,
+        compartment: Compartment::SoilAgricultural,
+        ef31_uuid: "08a91e70-3ddc-11dd-95f8-0050c2490048",
+        ef31_name: "mercury",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Mercury,
+        compartment: Compartment::ResourceGround,
+        ef31_uuid: "fe0acd60-3ddc-11dd-a8cd-0050c2490048",
+        ef31_name: "mercury",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Lead,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "4d9a8790-3ddd-11dd-91dc-0050c2490048",
+        ef31_name: "lead",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Lead,
+        compartment: Compartment::AirUrban,
+        ef31_uuid: "4d9a8790-3ddd-11dd-91de-0050c2490048",
+        ef31_name: "lead",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Lead,
+        compartment: Compartment::AirNonUrban,
+        ef31_uuid: "4d9a8790-3ddd-11dd-91df-0050c2490048",
+        ef31_name: "lead",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Lead,
+        compartment: Compartment::WaterFresh,
+        ef31_uuid: "4d9a8790-3ddd-11dd-91e0-0050c2490048",
+        ef31_name: "lead",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Lead,
+        compartment: Compartment::SoilAgricultural,
+        ef31_uuid: "fe0acd60-3ddc-11dd-a97d-0050c2490048",
+        ef31_name: "lead",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Lead,
+        compartment: Compartment::ResourceGround,
+        ef31_uuid: "fe0acd60-3ddc-11dd-ae5d-0050c2490048",
+        ef31_name: "lead",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Cadmium,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "08a91e70-3ddc-11dd-9674-0050c2490048",
+        ef31_name: "cadmium",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Cadmium,
+        compartment: Compartment::AirUrban,
+        ef31_uuid: "fe0acd60-3ddc-11dd-a28e-0050c2490048",
+        ef31_name: "cadmium",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Cadmium,
+        compartment: Compartment::AirNonUrban,
+        ef31_uuid: "fe0acd60-3ddc-11dd-a28f-0050c2490048",
+        ef31_name: "cadmium",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Cadmium,
+        compartment: Compartment::WaterFresh,
+        ef31_uuid: "fe0acd60-3ddc-11dd-a290-0050c2490048",
+        ef31_name: "cadmium",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Cadmium,
+        compartment: Compartment::SoilAgricultural,
+        ef31_uuid: "08a91e70-3ddc-11dd-9672-0050c2490048",
+        ef31_name: "cadmium",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Cadmium,
+        compartment: Compartment::ResourceGround,
+        ef31_uuid: "fe0acd60-3ddc-11dd-a295-0050c2490048",
+        ef31_name: "cadmium",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Arsenic,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "08a91e70-3ddc-11dd-91d7-0050c2490048",
+        ef31_name: "arsenic",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Arsenic,
+        compartment: Compartment::AirUrban,
+        ef31_uuid: "08a91e70-3ddc-11dd-91d9-0050c2490048",
+        ef31_name: "arsenic",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Arsenic,
+        compartment: Compartment::AirNonUrban,
+        ef31_uuid: "08a91e70-3ddc-11dd-91de-0050c2490048",
+        ef31_name: "arsenic",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Arsenic,
+        compartment: Compartment::WaterFresh,
+        ef31_uuid: "08a91e70-3ddc-11dd-91df-0050c2490048",
+        ef31_name: "arsenic",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Arsenic,
+        compartment: Compartment::SoilAgricultural,
+        ef31_uuid: "08a91e70-3ddc-11dd-91dd-0050c2490048",
+        ef31_name: "arsenic",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Arsenic,
+        compartment: Compartment::ResourceGround,
+        ef31_uuid: "08a91e70-3ddc-11dd-91e4-0050c2490048",
+        ef31_name: "arsenic",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Chromium,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "08a91e70-3ddc-11dd-9acc-0050c2490048",
+        ef31_name: "chromium",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Chromium,
+        compartment: Compartment::AirUrban,
+        ef31_uuid: "08a91e70-3ddc-11dd-9ace-0050c2490048",
+        ef31_name: "chromium",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Chromium,
+        compartment: Compartment::AirNonUrban,
+        ef31_uuid: "08a91e70-3ddc-11dd-9f72-0050c2490048",
+        ef31_name: "chromium",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Chromium,
+        compartment: Compartment::WaterFresh,
+        ef31_uuid: "08a91e70-3ddc-11dd-9f73-0050c2490048",
+        ef31_name: "chromium",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Chromium,
+        compartment: Compartment::SoilAgricultural,
+        ef31_uuid: "08a91e70-3ddc-11dd-9aca-0050c2490048",
+        ef31_name: "chromium",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Chromium,
+        compartment: Compartment::ResourceGround,
+        ef31_uuid: "08a91e70-3ddc-11dd-9f78-0050c2490048",
+        ef31_name: "chromium",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Copper,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "fe0acd60-3ddc-11dd-a7a0-0050c2490048",
+        ef31_name: "copper",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Copper,
+        compartment: Compartment::AirUrban,
+        ef31_uuid: "fe0acd60-3ddc-11dd-a7a2-0050c2490048",
+        ef31_name: "copper",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Copper,
+        compartment: Compartment::AirNonUrban,
+        ef31_uuid: "fe0acd60-3ddc-11dd-a7a3-0050c2490048",
+        ef31_name: "copper",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Copper,
+        compartment: Compartment::WaterFresh,
+        ef31_uuid: "fe0acd60-3ddc-11dd-a7a4-0050c2490048",
+        ef31_name: "copper",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Copper,
+        compartment: Compartment::SoilAgricultural,
+        ef31_uuid: "fe0acd60-3ddc-11dd-a79e-0050c2490048",
+        ef31_name: "copper",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Copper,
+        compartment: Compartment::ResourceGround,
+        ef31_uuid: "fe0acd60-3ddc-11dd-ae5c-0050c2490048",
+        ef31_name: "copper",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Zinc,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "08a91e70-3ddc-11dd-94e3-0050c2490048",
+        ef31_name: "zinc",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Zinc,
+        compartment: Compartment::AirUrban,
+        ef31_uuid: "08a91e70-3ddc-11dd-94e5-0050c2490048",
+        ef31_name: "zinc",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Zinc,
+        compartment: Compartment::AirNonUrban,
+        ef31_uuid: "08a91e70-3ddc-11dd-94e6-0050c2490048",
+        ef31_name: "zinc",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Zinc,
+        compartment: Compartment::WaterFresh,
+        ef31_uuid: "08a91e70-3ddc-11dd-94e7-0050c2490048",
+        ef31_name: "zinc",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Zinc,
+        compartment: Compartment::SoilAgricultural,
+        ef31_uuid: "4d9a8790-3ddd-11dd-96a9-0050c2490048",
+        ef31_name: "zinc",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Zinc,
+        compartment: Compartment::SoilNonAgricultural,
+        ef31_uuid: "08a91e70-3ddc-11dd-94ea-0050c2490048",
+        ef31_name: "zinc",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Zinc,
+        compartment: Compartment::SoilUnspecified,
+        ef31_uuid: "4d9a8790-3ddd-11dd-96aa-0050c2490048",
+        ef31_name: "zinc",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Zinc,
+        compartment: Compartment::ResourceGround,
+        ef31_uuid: "64b1ce4a-6556-11dd-ad8b-0800200c9a66",
+        ef31_name: "zinc",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Nickel,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "08a91e70-3ddc-11dd-96c8-0050c2490048",
+        ef31_name: "nickel",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Nickel,
+        compartment: Compartment::AirUrban,
+        ef31_uuid: "08a91e70-3ddc-11dd-96ca-0050c2490048",
+        ef31_name: "nickel",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Nickel,
+        compartment: Compartment::AirNonUrban,
+        ef31_uuid: "08a91e70-3ddc-11dd-96cb-0050c2490048",
+        ef31_name: "nickel",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Nickel,
+        compartment: Compartment::WaterFresh,
+        ef31_uuid: "08a91e70-3ddc-11dd-96cc-0050c2490048",
+        ef31_name: "nickel",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Nickel,
+        compartment: Compartment::SoilAgricultural,
+        ef31_uuid: "08a91e70-3ddc-11dd-96c6-0050c2490048",
+        ef31_name: "nickel",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Nickel,
+        compartment: Compartment::ResourceGround,
+        ef31_uuid: "08a91e70-3ddc-11dd-96d1-0050c2490048",
+        ef31_name: "nickel",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Iron,
+        compartment: Compartment::ResourceGround,
+        ef31_uuid: "08a91e70-3ddc-11dd-959a-0050c2490048",
+        ef31_name: "iron",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Iron,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "08a91e70-3ddc-11dd-9591-0050c2490048",
+        ef31_name: "iron",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Iron,
+        compartment: Compartment::WaterFresh,
+        ef31_uuid: "08a91e70-3ddc-11dd-9595-0050c2490048",
+        ef31_name: "iron",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Aluminium,
+        compartment: Compartment::ResourceGround,
+        ef31_uuid: "fe0acd60-3ddc-11dd-ab5f-0050c2490048",
+        ef31_name: "aluminium",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Aluminium,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "fe0acd60-3ddc-11dd-a72e-0050c2490048",
+        ef31_name: "aluminium",
+        target_unit: "kg",
+    },
+    Entry {
+        flow: FlowKey::Aluminium,
+        compartment: Compartment::WaterFresh,
+        ef31_uuid: "fe0acd60-3ddc-11dd-a732-0050c2490048",
+        ef31_name: "aluminium",
+        target_unit: "kg",
+    },
+    // --- Ionizing radiation (canonical kBq) ---
+    Entry {
+        flow: FlowKey::Carbon14,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "08a91e70-3ddc-11dd-9257-0050c2490048",
+        ef31_name: "carbon-14",
+        target_unit: "kBq",
+    },
+    Entry {
+        flow: FlowKey::Carbon14,
+        compartment: Compartment::AirUrban,
+        ef31_uuid: "08a91e70-3ddc-11dd-9259-0050c2490048",
+        ef31_name: "carbon-14",
+        target_unit: "kBq",
+    },
+    Entry {
+        flow: FlowKey::Carbon14,
+        compartment: Compartment::AirNonUrban,
+        ef31_uuid: "08a91e70-3ddc-11dd-925a-0050c2490048",
+        ef31_name: "carbon-14",
+        target_unit: "kBq",
+    },
+    Entry {
+        flow: FlowKey::Carbon14,
+        compartment: Compartment::WaterFresh,
+        ef31_uuid: "08a91e70-3ddc-11dd-925b-0050c2490048",
+        ef31_name: "carbon-14",
+        target_unit: "kBq",
+    },
+    Entry {
+        flow: FlowKey::Carbon14,
+        compartment: Compartment::WaterSea,
+        ef31_uuid: "08a91e70-3ddc-11dd-9ded-0050c2490048",
+        ef31_name: "carbon-14",
+        target_unit: "kBq",
+    },
+    Entry {
+        flow: FlowKey::Radon222,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "fe0acd60-3ddc-11dd-abb0-0050c2490048",
+        ef31_name: "radon-222",
+        target_unit: "kBq",
+    },
+    Entry {
+        flow: FlowKey::Radon222,
+        compartment: Compartment::AirUrban,
+        ef31_uuid: "fe0acd60-3ddc-11dd-abb2-0050c2490048",
+        ef31_name: "radon-222",
+        target_unit: "kBq",
+    },
+    Entry {
+        flow: FlowKey::Radon222,
+        compartment: Compartment::AirNonUrban,
+        ef31_uuid: "fe0acd60-3ddc-11dd-abb3-0050c2490048",
+        ef31_name: "radon-222",
+        target_unit: "kBq",
+    },
+    Entry {
+        flow: FlowKey::Radon222,
+        compartment: Compartment::AirLongTerm,
+        ef31_uuid: "fe0acd60-3ddc-11dd-abb1-0050c2490048",
+        ef31_name: "radon-222",
+        target_unit: "kBq",
+    },
+    Entry {
+        flow: FlowKey::Krypton85,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "08a91e70-3ddc-11dd-95ca-0050c2490048",
+        ef31_name: "krypton-85",
+        target_unit: "kBq",
+    },
+    Entry {
+        flow: FlowKey::Krypton85,
+        compartment: Compartment::AirUrban,
+        ef31_uuid: "08a91e70-3ddc-11dd-95cc-0050c2490048",
+        ef31_name: "krypton-85",
+        target_unit: "kBq",
+    },
+    Entry {
+        flow: FlowKey::Krypton85,
+        compartment: Compartment::AirNonUrban,
+        ef31_uuid: "08a91e70-3ddc-11dd-95cd-0050c2490048",
+        ef31_name: "krypton-85",
+        target_unit: "kBq",
+    },
+    Entry {
+        flow: FlowKey::Tritium,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "08a91e70-3ddc-11dd-94b2-0050c2490048",
+        ef31_name: "hydrogen-3",
+        target_unit: "kBq",
+    },
+    Entry {
+        flow: FlowKey::Tritium,
+        compartment: Compartment::AirUrban,
+        ef31_uuid: "08a91e70-3ddc-11dd-94b4-0050c2490048",
+        ef31_name: "hydrogen-3",
+        target_unit: "kBq",
+    },
+    Entry {
+        flow: FlowKey::Tritium,
+        compartment: Compartment::AirNonUrban,
+        ef31_uuid: "08a91e70-3ddc-11dd-94b5-0050c2490048",
+        ef31_name: "hydrogen-3",
+        target_unit: "kBq",
+    },
+    Entry {
+        flow: FlowKey::Tritium,
+        compartment: Compartment::WaterFresh,
+        ef31_uuid: "08a91e70-3ddc-11dd-94b6-0050c2490048",
+        ef31_name: "hydrogen-3",
+        target_unit: "kBq",
+    },
+    Entry {
+        flow: FlowKey::Tritium,
+        compartment: Compartment::WaterSea,
+        ef31_uuid: "08a91e70-3ddc-11dd-94b9-0050c2490048",
+        ef31_name: "hydrogen-3",
+        target_unit: "kBq",
+    },
+    Entry {
+        flow: FlowKey::Iodine129,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "fe0acd60-3ddc-11dd-a7c3-0050c2490048",
+        ef31_name: "iodine-129",
+        target_unit: "kBq",
+    },
+    Entry {
+        flow: FlowKey::Iodine129,
+        compartment: Compartment::WaterFresh,
+        ef31_uuid: "fe0acd60-3ddc-11dd-a7e8-0050c2490048",
+        ef31_name: "iodine-129",
+        target_unit: "kBq",
+    },
+    Entry {
+        flow: FlowKey::Iodine129,
+        compartment: Compartment::WaterSea,
+        ef31_uuid: "fe0acd60-3ddc-11dd-a7eb-0050c2490048",
+        ef31_name: "iodine-129",
+        target_unit: "kBq",
+    },
+    Entry {
+        flow: FlowKey::Cesium137,
+        compartment: Compartment::AirUnspecified,
+        ef31_uuid: "4d9a8790-3ddd-11dd-9b37-0050c2490048",
+        ef31_name: "cesium-137",
+        target_unit: "kBq",
+    },
+    Entry {
+        flow: FlowKey::Cesium137,
+        compartment: Compartment::WaterFresh,
+        ef31_uuid: "4d9a8790-3ddd-11dd-9b3b-0050c2490048",
+        ef31_name: "cesium-137",
+        target_unit: "kBq",
+    },
+    Entry {
+        flow: FlowKey::Cesium137,
+        compartment: Compartment::WaterSea,
+        ef31_uuid: "4d9a8790-3ddd-11dd-9b3e-0050c2490048",
+        ef31_name: "cesium-137",
+        target_unit: "kBq",
+    },
+    // --- Energy resources (canonical MJ) ---
+    Entry {
+        flow: FlowKey::CrudeOil,
+        compartment: Compartment::ResourceGround,
+        ef31_uuid: "fe0acd60-3ddc-11dd-a6f8-0050c2490048",
+        ef31_name: "crude oil",
+        target_unit: "MJ",
+    },
+    Entry {
+        flow: FlowKey::NaturalGas,
+        compartment: Compartment::ResourceGround,
+        ef31_uuid: "fe0acd60-3ddc-11dd-a6fa-0050c2490048",
+        ef31_name: "natural gas",
+        target_unit: "MJ",
+    },
+    Entry {
+        flow: FlowKey::HardCoal,
+        compartment: Compartment::ResourceGround,
+        ef31_uuid: "fe0acd60-3ddc-11dd-a6fc-0050c2490048",
+        ef31_name: "hard coal",
+        target_unit: "MJ",
+    },
+    Entry {
+        flow: FlowKey::BrownCoal,
+        compartment: Compartment::ResourceGround,
+        ef31_uuid: "fe0acd60-3ddc-11dd-a6f9-0050c2490048",
+        ef31_name: "brown coal",
+        target_unit: "MJ",
+    },
+    Entry {
+        flow: FlowKey::Peat,
+        compartment: Compartment::ResourceGround,
+        ef31_uuid: "e2fba107-6555-11dd-ad8b-0800200c9a66",
+        ef31_name: "peat",
+        target_unit: "MJ",
+    },
+    Entry {
+        flow: FlowKey::Uranium,
+        compartment: Compartment::ResourceGround,
+        ef31_uuid: "3e4d2966-6556-11dd-ad8b-0800200c9a66",
+        ef31_name: "uranium",
+        target_unit: "MJ",
+    },
+];
+
+pub fn lookup(
+    name: &str,
+    cas_number: Option<&str>,
+    leaf_category: &str,
+    is_input: bool,
+    raw_unit: Option<&str>,
+) -> Option<CrosswalkMatch> {
+    let compartment = Compartment::from_leaf(leaf_category, is_input)?;
+    let normalized_name = normalize_name(name);
+    let (flow_key, match_basis) = match_flow_by_name(&normalized_name, compartment)
+        .map(|key| (key, "name+compartment"))
+        .or_else(|| {
+            cas_number
+                .and_then(|cas| match_flow_by_cas(cas, &normalized_name, compartment))
+                .map(|key| (key, "cas+compartment"))
+        })?;
+    let entry = ENTRIES
+        .iter()
+        .find(|entry| entry.flow == flow_key && entry.compartment == compartment)?;
+    let (unit_scale_factor, cross_property) =
+        resolve_unit_conversion(raw_unit?, entry.target_unit, is_water(flow_key))?;
+    Some(CrosswalkMatch {
+        ef31_uuid: entry.ef31_uuid,
+        ef31_name: entry.ef31_name,
+        target_unit: entry.target_unit,
+        unit_scale_factor,
+        cross_property,
+        match_basis,
+    })
+}
+
+fn is_water(key: FlowKey) -> bool {
+    matches!(
+        key,
+        FlowKey::WaterRiver
+            | FlowKey::WaterLake
+            | FlowKey::WaterGround
+            | FlowKey::WaterCooling
+            | FlowKey::WaterTurbine
+            | FlowKey::WaterUnspecified
+    )
+}
+
+fn normalize_name(name: &str) -> String {
+    name.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_ascii_lowercase()
+}
+
+fn match_origin_carbon_by_name(name: &str, compartment: Compartment) -> Option<FlowKey> {
+    match name {
+        "carbon dioxide" | "carbon dioxide, fossil" | "co2" => {
+            Some(if compartment == Compartment::ResourceAir {
+                FlowKey::Co2Biogenic
+            } else {
+                FlowKey::Co2Fossil
+            })
+        }
+        "carbon dioxide (fossil)" => Some(FlowKey::Co2Fossil),
+        "carbon dioxide, in air"
+        | "carbon dioxide, biogenic"
+        | "carbon dioxide, non-fossil"
+        | "carbon dioxide (biogenic)" => Some(FlowKey::Co2Biogenic),
+        "carbon dioxide, land transformation"
+        | "carbon dioxide, from soil or biomass stock"
+        | "carbon dioxide, land use change"
+        | "carbon dioxide (land use change)" => Some(FlowKey::Co2LandUseChange),
+        "methane" | "methane, fossil" | "methane (fossil)" => Some(FlowKey::Ch4Fossil),
+        "methane, biogenic" | "methane, non-fossil" | "methane (biogenic)" => {
+            Some(FlowKey::Ch4Biogenic)
+        }
+        "methane, land transformation"
+        | "methane, from soil or biomass stock"
+        | "methane, land use change"
+        | "methane (land use change)" => Some(FlowKey::Ch4LandUseChange),
+        "carbon monoxide" | "carbon monoxide, fossil" | "carbon monoxide (fossil)" => {
+            Some(FlowKey::CoFossil)
+        }
+        "carbon monoxide, biogenic"
+        | "carbon monoxide, non-fossil"
+        | "carbon monoxide (biogenic)" => Some(FlowKey::CoBiogenic),
+        _ => None,
+    }
+}
+
+fn match_flow_by_name(name: &str, compartment: Compartment) -> Option<FlowKey> {
+    if let Some(key) = match_origin_carbon_by_name(name, compartment) {
+        return Some(key);
+    }
+    match name {
+        "dinitrogen monoxide" | "nitrous oxide" | "n2o" => Some(FlowKey::N2o),
+        "sulfur hexafluoride" | "sulphur hexafluoride" | "sf6" => Some(FlowKey::Sf6),
+        "sulfur dioxide" | "sulphur dioxide" | "so2" => Some(FlowKey::So2),
+        "nitrogen oxides" | "nox" => Some(FlowKey::Nox),
+        "nitrogen dioxide" | "no2" => Some(FlowKey::No2),
+        "nitrogen monoxide" | "nitric oxide" => Some(FlowKey::No),
+        "ammonia" | "nh3" => Some(FlowKey::Nh3),
+        "particulates, < 2.5 um"
+        | "particulates, < 2.5 µm"
+        | "particles (pm2.5)"
+        | "pm2.5"
+        | "dust (pm2.5)" => Some(FlowKey::Pm25),
+        "particulates, > 2.5 um, and < 10um"
+        | "particulates, > 2.5 um, and < 10 um"
+        | "particulates, > 2.5 µm, and < 10µm"
+        | "particulates, > 2.5 µm, and < 10 µm"
+        | "particles (pm10)"
+        | "pm10" => Some(FlowKey::Pm10),
+        "nmvoc"
+        | "nmvoc, non-methane volatile organic compounds"
+        | "nmvoc, non-methane volatile organic compounds, unspecified origin"
+        | "non-methane volatile organic compounds" => Some(FlowKey::Nmvoc),
+        "nitrate" => Some(FlowKey::Nitrate),
+        "phosphate" => Some(FlowKey::Phosphate),
+        "phosphorus" => Some(FlowKey::Phosphorus),
+        "ammonium" | "ammonium, ion" => Some(FlowKey::Ammonium),
+        "benzene" => Some(FlowKey::Benzene),
+        "hydrogen chloride" => Some(FlowKey::Hcl),
+        "hydrogen fluoride" => Some(FlowKey::Hf),
+        "hydrogen sulfide" | "hydrogen sulphide" => Some(FlowKey::H2s),
+        "mercury" => Some(FlowKey::Mercury),
+        "lead" => Some(FlowKey::Lead),
+        "cadmium" => Some(FlowKey::Cadmium),
+        "arsenic" => Some(FlowKey::Arsenic),
+        "chromium" => Some(FlowKey::Chromium),
+        "copper" => Some(FlowKey::Copper),
+        "zinc" => Some(FlowKey::Zinc),
+        "nickel" => Some(FlowKey::Nickel),
+        "iron" => Some(FlowKey::Iron),
+        "aluminium" | "aluminum" => Some(FlowKey::Aluminium),
+        "carbon-14" => Some(FlowKey::Carbon14),
+        "radon-222" => Some(FlowKey::Radon222),
+        "krypton-85" => Some(FlowKey::Krypton85),
+        "hydrogen-3" | "hydrogen-3, tritium" | "tritium" => Some(FlowKey::Tritium),
+        "iodine-129" => Some(FlowKey::Iodine129),
+        "cesium-137" | "caesium-137" => Some(FlowKey::Cesium137),
+        "water, river" | "river water" => Some(FlowKey::WaterRiver),
+        "water, lake" | "lake water" => Some(FlowKey::WaterLake),
+        "water, well, in ground" | "water, ground" | "ground water" | "groundwater" => {
+            Some(FlowKey::WaterGround)
+        }
+        "water, cooling, unspecified natural origin"
+        | "water to cooling"
+        | "water from cooling" => Some(FlowKey::WaterCooling),
+        "water, turbine use, unspecified natural origin"
+        | "water to turbine"
+        | "water from turbine" => Some(FlowKey::WaterTurbine),
+        "water" | "water, unspecified natural origin" | "water, fresh" | "water vapour" => {
+            Some(FlowKey::WaterUnspecified)
+        }
+        "crude oil" | "oil, crude" => Some(FlowKey::CrudeOil),
+        "natural gas" | "gas, natural" => Some(FlowKey::NaturalGas),
+        "hard coal" | "coal, hard" => Some(FlowKey::HardCoal),
+        "brown coal" | "coal, brown" | "lignite" => Some(FlowKey::BrownCoal),
+        "peat" => Some(FlowKey::Peat),
+        "uranium" => Some(FlowKey::Uranium),
+        _ => None,
+    }
+}
+
+fn match_flow_by_cas(
+    cas: &str,
+    normalized_name: &str,
+    compartment: Compartment,
+) -> Option<FlowKey> {
+    // Origin-sensitive carbon species share one CAS across fossil, biogenic, and land-use
+    // flows; require name-level origin disambiguation so biogenic flows never bind to fossil.
+    match cas.trim() {
+        "124-38-9" => {
+            if normalized_name.contains("biogenic")
+                || normalized_name.contains("non-fossil")
+                || compartment == Compartment::ResourceAir
+            {
+                Some(FlowKey::Co2Biogenic)
+            } else if normalized_name.contains("land")
+                || normalized_name.contains("soil or biomass")
+            {
+                Some(FlowKey::Co2LandUseChange)
+            } else {
+                Some(FlowKey::Co2Fossil)
+            }
+        }
+        "74-82-8" => {
+            if normalized_name.contains("biogenic") || normalized_name.contains("non-fossil") {
+                Some(FlowKey::Ch4Biogenic)
+            } else if normalized_name.contains("land")
+                || normalized_name.contains("soil or biomass")
+            {
+                Some(FlowKey::Ch4LandUseChange)
+            } else {
+                Some(FlowKey::Ch4Fossil)
+            }
+        }
+        "630-08-0" => {
+            if normalized_name.contains("biogenic") || normalized_name.contains("non-fossil") {
+                Some(FlowKey::CoBiogenic)
+            } else {
+                Some(FlowKey::CoFossil)
+            }
+        }
+        "10024-97-2" => Some(FlowKey::N2o),
+        "2551-62-4" => Some(FlowKey::Sf6),
+        "7446-09-5" => Some(FlowKey::So2),
+        "11104-93-1" => Some(FlowKey::Nox),
+        "10102-44-0" => Some(FlowKey::No2),
+        "10102-43-9" => Some(FlowKey::No),
+        "7664-41-7" => Some(FlowKey::Nh3),
+        "14797-55-8" => Some(FlowKey::Nitrate),
+        "14265-44-2" => Some(FlowKey::Phosphate),
+        "7723-14-0" => Some(FlowKey::Phosphorus),
+        "14798-03-9" => Some(FlowKey::Ammonium),
+        "71-43-2" => Some(FlowKey::Benzene),
+        "7647-01-0" => Some(FlowKey::Hcl),
+        "7664-39-3" => Some(FlowKey::Hf),
+        "7783-06-4" => Some(FlowKey::H2s),
+        "7439-97-6" => Some(FlowKey::Mercury),
+        "7439-92-1" => Some(FlowKey::Lead),
+        "7440-43-9" => Some(FlowKey::Cadmium),
+        "7440-38-2" => Some(FlowKey::Arsenic),
+        "7440-47-3" => Some(FlowKey::Chromium),
+        "7440-50-8" => Some(FlowKey::Copper),
+        "7440-66-6" => Some(FlowKey::Zinc),
+        "7440-02-0" => Some(FlowKey::Nickel),
+        "7439-89-6" => Some(FlowKey::Iron),
+        "7429-90-5" => Some(FlowKey::Aluminium),
+        "14762-75-5" => Some(FlowKey::Carbon14),
+        "14859-67-7" => Some(FlowKey::Radon222),
+        "13983-27-2" => Some(FlowKey::Krypton85),
+        "10028-17-8" => Some(FlowKey::Tritium),
+        "15046-84-1" => Some(FlowKey::Iodine129),
+        "10045-97-3" => Some(FlowKey::Cesium137),
+        "7732-18-5" => {
+            if normalized_name.contains("river") {
+                Some(FlowKey::WaterRiver)
+            } else if normalized_name.contains("lake") {
+                Some(FlowKey::WaterLake)
+            } else if normalized_name.contains("ground") || normalized_name.contains("well") {
+                Some(FlowKey::WaterGround)
+            } else if normalized_name.contains("cooling") {
+                Some(FlowKey::WaterCooling)
+            } else if normalized_name.contains("turbine") {
+                Some(FlowKey::WaterTurbine)
+            } else {
+                Some(FlowKey::WaterUnspecified)
+            }
+        }
+        _ => None,
+    }
+}
+
+/// Resolves exact unit conversion to `target_unit`. Returns `None` when the source
+/// unit is incompatible with the EF 3.1 reference property so we never apply a
+/// speculative conversion factor.
+fn resolve_unit_conversion(
+    raw_unit: &str,
+    target_unit: &str,
+    allow_water_density: bool,
+) -> Option<(Option<&'static str>, bool)> {
+    let trimmed = raw_unit.trim();
+    match target_unit {
+        "kg" => match trimmed {
+            "kg" => Some((None, false)),
+            "t" | "Mg" => Some((Some("1000"), false)),
+            "g" => Some((Some("0.001"), false)),
+            "mg" => Some((Some("0.000001"), false)),
+            _ => match trimmed.to_ascii_lowercase().as_str() {
+                "kg" => Some((None, false)),
+                "tonne" | "tonnes" => Some((Some("1000"), false)),
+                _ => None,
+            },
+        },
+        "m3" => match trimmed {
+            "m3" | "m^3" | "m³" | "Nm3" | "Nm^3" | "Nm³" => Some((None, false)),
+            "l" | "L" | "dm3" | "dm^3" | "dm³" => Some((Some("0.001"), false)),
+            "kg" if allow_water_density => Some((Some("0.001"), true)),
+            "t" | "Mg" if allow_water_density => Some((Some("1"), true)),
+            "g" if allow_water_density => Some((Some("0.000001"), true)),
+            _ => match trimmed.to_ascii_lowercase().as_str() {
+                "m3" | "m^3" | "m³" | "nm3" | "nm^3" | "nm³" => Some((None, false)),
+                "liter" | "litre" | "liters" | "litres" | "dm3" | "dm^3" | "dm³" => {
+                    Some((Some("0.001"), false))
+                }
+                "tonne" | "tonnes" if allow_water_density => Some((Some("1"), true)),
+                _ => None,
+            },
+        },
+        "kBq" => match trimmed {
+            "kBq" | "kbq" => Some((None, false)),
+            "Bq" | "bq" => Some((Some("0.001"), false)),
+            "MBq" => Some((Some("1000"), false)),
+            "GBq" => Some((Some("1000000"), false)),
+            _ => None,
+        },
+        "MJ" => match trimmed {
+            "MJ" => Some((None, false)),
+            "kWh" | "kwh" | "KWH" | "KWh" => Some((Some("3.6"), false)),
+            "MWh" | "MWH" => Some((Some("3600"), false)),
+            "Wh" => Some((Some("0.0036"), false)),
+            "GJ" => Some((Some("1000"), false)),
+            "kJ" | "KJ" => Some((Some("0.001"), false)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use uuid::Uuid;
+
+    use super::*;
+
+    #[test]
+    fn all_crosswalk_entries_have_valid_uuids_and_unique_flow_compartment_keys() {
+        let mut seen = std::collections::BTreeSet::new();
+        for (index, entry) in ENTRIES.iter().enumerate() {
+            assert!(
+                Uuid::parse_str(entry.ef31_uuid).is_ok(),
+                "invalid crosswalk UUID at entry index {index}"
+            );
+            let pair = (
+                format!("{:?}", entry.flow),
+                format!("{:?}", entry.compartment),
+            );
+            assert!(
+                seen.insert(pair),
+                "duplicate crosswalk entry at index {index}"
+            );
+        }
+    }
+
+    #[test]
+    fn crosswalk_disambiguates_co2_and_ch4_origins_and_subcompartments() {
+        let fossil_urban = lookup(
+            "Carbon dioxide, fossil",
+            Some("124-38-9"),
+            "Emissions to urban air close to ground",
+            false,
+            Some("kg"),
+        )
+        .unwrap();
+        let fossil_nonurban = lookup(
+            "Carbon dioxide, fossil",
+            Some("124-38-9"),
+            "Emissions to non-urban air or from high stacks",
+            false,
+            Some("kg"),
+        )
+        .unwrap();
+        let biogenic_urban = lookup(
+            "Carbon dioxide, biogenic",
+            Some("124-38-9"),
+            "Emissions to urban air close to ground",
+            false,
+            Some("kg"),
+        )
+        .unwrap();
+        assert_eq!(
+            fossil_urban.ef31_uuid,
+            "08a91e70-3ddc-11dd-9c12-0050c2490048"
+        );
+        assert_eq!(
+            fossil_nonurban.ef31_uuid,
+            "08a91e70-3ddc-11dd-9c13-0050c2490048"
+        );
+        assert_eq!(
+            biogenic_urban.ef31_uuid,
+            "08a91e70-3ddc-11dd-9240-0050c2490048"
+        );
+        assert_ne!(fossil_urban.ef31_uuid, biogenic_urban.ef31_uuid);
+        assert_ne!(fossil_urban.ef31_uuid, fossil_nonurban.ef31_uuid);
+    }
+
+    #[test]
+    fn crosswalk_applies_water_radioactivity_energy_conversions_and_rejects_incompatible_units() {
+        let water_kg = lookup(
+            "Water, river",
+            Some("7732-18-5"),
+            "Resources from water",
+            true,
+            Some("kg"),
+        )
+        .unwrap();
+        assert_eq!(water_kg.ef31_uuid, "805a7346-1664-4483-afe3-4b224be5e361");
+        assert_eq!(water_kg.target_unit, "m3");
+        assert_eq!(water_kg.unit_scale_factor, Some("0.001"));
+        assert!(water_kg.cross_property);
+
+        let radon_bq = lookup(
+            "Radon-222",
+            Some("14859-67-7"),
+            "Emissions to air, unspecified",
+            false,
+            Some("Bq"),
+        )
+        .unwrap();
+        assert_eq!(radon_bq.ef31_uuid, "fe0acd60-3ddc-11dd-abb0-0050c2490048");
+        assert_eq!(radon_bq.target_unit, "kBq");
+        assert_eq!(radon_bq.unit_scale_factor, Some("0.001"));
+        assert!(!radon_bq.cross_property);
+
+        let coal_kwh = lookup(
+            "Hard coal",
+            None,
+            "Resources from ground",
+            true,
+            Some("kWh"),
+        )
+        .unwrap();
+        assert_eq!(coal_kwh.ef31_uuid, "fe0acd60-3ddc-11dd-a6fc-0050c2490048");
+        assert_eq!(coal_kwh.target_unit, "MJ");
+        assert_eq!(coal_kwh.unit_scale_factor, Some("3.6"));
+
+        // Hard coal reported in kg has no universal heating value; do not fabricate a conversion.
+        assert!(lookup("Hard coal", None, "Resources from ground", true, Some("kg"),).is_none());
+    }
+}

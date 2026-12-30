@@ -309,6 +309,7 @@ fn lci_method(entity: &CanonicalEntity) -> Value {
                 .unwrap_or_default()
             {
                 "LCI_RESULT" => "LCI result",
+                "UNIT_PROCESS_BLACK_BOX" => "Unit process, black box",
                 "PARTLY_TERMINATED_SYSTEM" => "Partly terminated system",
                 "AVOIDED_PRODUCT_SYSTEM" => "Avoided product system",
                 _ => "Unit process, single operation",
@@ -717,16 +718,22 @@ fn apply_exchange_details(
             item.insert("allocations".to_owned(), json!({"allocation": allocations}));
         }
     }
+    let amount_missing = exchange
+        .get("amountMissing")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let data_derivation = if amount_missing {
+        "Unknown derivation"
+    } else {
+        exchange
+            .get("dataDerivationTypeStatus")
+            .and_then(Value::as_str)
+            .filter(|value| matches!(*value, "Measured" | "Calculated" | "Estimated"))
+            .unwrap_or("Unknown derivation")
+    };
     item.insert(
         "dataDerivationTypeStatus".to_owned(),
-        Value::String(
-            exchange
-                .get("dataDerivationTypeStatus")
-                .and_then(Value::as_str)
-                .filter(|value| matches!(*value, "Measured" | "Calculated" | "Estimated"))
-                .unwrap_or("Unknown derivation")
-                .to_owned(),
-        ),
+        Value::String(data_derivation.to_owned()),
     );
 }
 
@@ -739,6 +746,16 @@ fn exchange_comment(exchange: &Map<String, Value>, internal_id: &str) -> String 
         } else {
             vec![format!("Source exchange internal id: {internal_id}.")]
         };
+    if exchange
+        .get("amountMissing")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+    {
+        comments.push(
+            "Source exchange amount was missing or unparseable; serialized as 0 with amountMissing=true."
+                .to_owned(),
+        );
+    }
     if let Some(comment) = exchange
         .get("generalComment")
         .and_then(Value::as_str)
@@ -779,10 +796,18 @@ fn percentage(value: &Value) -> Option<String> {
 }
 
 pub fn functional_unit(exchange: &Map<String, Value>) -> String {
-    let amount = exchange
-        .get("amount")
-        .and_then(Value::as_str)
-        .unwrap_or("0");
+    let amount_missing = exchange
+        .get("amountMissing")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let amount = if amount_missing {
+        "unknown"
+    } else {
+        exchange
+            .get("amount")
+            .and_then(Value::as_str)
+            .unwrap_or("unknown")
+    };
     let unit = exchange
         .get("unitName")
         .and_then(Value::as_str)

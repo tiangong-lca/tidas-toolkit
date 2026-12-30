@@ -297,10 +297,15 @@ fn deterministic_compartment_match(
             | "social issues"
             | "non material emissions"
             | "non-material emissions"
+            | "immaterial emission"
+            | "immaterial emissions"
             | "other elementary flows"
             | "economic"
             | "social"
-    ) {
+            | "waste"
+    ) || head.starts_with("waste /")
+        || head.starts_with("waste to ")
+    {
         return Some(categories(&["Other elementary flows"]));
     }
     if head == "resource"
@@ -1383,6 +1388,48 @@ mod tests {
             flow_name: "Solar energy",
             path: &["Elementary flows", "Resource", "renewable"],
             expected_cat: "2",
+            expected_tax: BASE_TAXONOMY_ID,
+            expected_ext: None,
+        },
+        CompartmentCase {
+            flow_name: "Carbon dioxide",
+            path: &["Emission to air", "high. pop."],
+            expected_cat: "1.3.1",
+            expected_tax: BASE_TAXONOMY_ID,
+            expected_ext: None,
+        },
+        CompartmentCase {
+            flow_name: "Nitrate",
+            path: &["Emission to water", "river"],
+            expected_cat: "1.1.1",
+            expected_tax: BASE_TAXONOMY_ID,
+            expected_ext: None,
+        },
+        CompartmentCase {
+            flow_name: "Zinc",
+            path: &["Emission to soil", "agricultural"],
+            expected_cat: "1.2.1",
+            expected_tax: BASE_TAXONOMY_ID,
+            expected_ext: None,
+        },
+        CompartmentCase {
+            flow_name: "Waste, radioactive",
+            path: &["Waste / ecopoints 97", "unspecified"],
+            expected_cat: "4",
+            expected_tax: BASE_TAXONOMY_ID,
+            expected_ext: None,
+        },
+        CompartmentCase {
+            flow_name: "Waste, landfill",
+            path: &["Waste to landfill", "ground"],
+            expected_cat: "4",
+            expected_tax: BASE_TAXONOMY_ID,
+            expected_ext: None,
+        },
+        CompartmentCase {
+            flow_name: "Noise",
+            path: &["Immaterial emission", "unspecified"],
+            expected_cat: "4",
             expected_tax: BASE_TAXONOMY_ID,
             expected_ext: None,
         },
