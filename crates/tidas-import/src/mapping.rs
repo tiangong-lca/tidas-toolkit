@@ -400,7 +400,23 @@ fn write_exchange_row(
 ) -> Result<(), MappingCsvError> {
     let source_exchange_id = text(exchange.get("internalId"))
         .map_or_else(|| index.saturating_add(1).to_string(), ToOwned::to_owned);
-    let amount = text(exchange.get("amount")).unwrap_or("0");
+    let amount_missing = exchange
+        .get("amountMissing")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let (source_amount, target_amount, mapping_status, placeholder_kind, needs_review) =
+        if amount_missing {
+            (
+                "",
+                "0",
+                "placeholder",
+                "SOURCE_EXCHANGE_AMOUNT_MISSING",
+                "true",
+            )
+        } else {
+            let amount = text(exchange.get("amount")).unwrap_or("0");
+            (amount, amount, "formal", "", "false")
+        };
     let target_path = format!("exchanges.exchange[{index}].meanAmount");
     let row_id = row_id.to_string();
     write_csv_row(
@@ -415,7 +431,7 @@ fn write_exchange_row(
             &source_exchange_id,
             "exchanges.amount",
             "amount",
-            amount,
+            source_amount,
             "processes",
             process_id,
             process_name,
@@ -423,12 +439,12 @@ fn write_exchange_row(
             "exchange",
             &target_path,
             "meanAmount",
-            amount,
-            "formal",
+            target_amount,
+            mapping_status,
             "exchange",
+            placeholder_kind,
             "",
-            "",
-            "false",
+            needs_review,
             "",
         ],
     )

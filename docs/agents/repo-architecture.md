@@ -29,9 +29,9 @@ checkPaths:
   - .github/actions/native-xml/**
   - .githooks/pre-push
   - scripts/**
-lastReviewedAt: "2026-12-29"
-lastReviewedCommit: "5c183842fd917dae296a582d76537a99719c0481"
-lastReviewedNote: "Extended fail-closed CI_LOCAL_PLATFORMS routing across all four platforms, disabled cloud rust-cache on self-hosted runners with sccache/preinstalled nextest, and replaced cargo install docpact with verified prebuilt 0.1.9."
+lastReviewedAt: 2026-12-30
+lastReviewedCommit: 3339829f092a63fb9ac23828028215bb20094169
+lastReviewedNote: "Issue #358: Documented EcoSpold1 M3 UPR semantics, allocations, BAFU compartment/unit normalization, and the Rust-embedded bafu-ecospold1-ef31.v1 elementary-flow crosswalk in tidas-import."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
@@ -162,6 +162,22 @@ instead of promoting the first pollutant output to a reference Flow. A
 package-local Source URI must resolve to the imported Source record's file;
 external URIs remain in source trace while the canonical package link targets
 their declared Source UUID.
+
+For EcoSpold 1/2 imports, `outputGroup="0"` explicitly binds the quantitative
+reference exchange (`isQuantitativeReference: true`), and EcoSpold 1 checks
+`referenceFunction` amount/unit consistency. Missing or unparseable exchange
+amounts are never silently zeroed: the adapter emits `missing_exchange_amount`
+and marks `amountMissing: true`, while the Process writer and mapping export
+record `Unknown derivation` and explicit placeholder review metadata. EcoSpold
+1 also preserves `dataset/@number` and `dataSetInformation/@type` provenance,
+links unique flow-compatible cross-dataset providers without inventing bogus
+providers, parses `<flowData><allocation>` into normalized TIDAS allocations,
+handles BAFU singular/waste/immaterial compartments, long locations, and SI
+unit conversions, and maps verified EcoSpold 1 elementary flows via the
+Rust-embedded versioned `bafu-ecospold1-ef31.v1` crosswalk in
+`crates/tidas-import/src/normalization/ecospold_ef31_crosswalk.rs` (keeping
+`assets/asset-lock.v1.json` untouched) while warning via
+`unmapped_elementary_flow` for unmapped elementary flows.
 
 Export reads one repeatable-read, read-only PostgreSQL snapshot, streams
 records through bounded workers, optionally retrieves S3-compatible object

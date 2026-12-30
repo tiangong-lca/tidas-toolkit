@@ -329,6 +329,8 @@ pub fn exchange_metadata(exchange: &Map<String, Value>) -> Value {
         "sourceLocation",
         "dqEntry",
         "amountFormula",
+        "amountMissing",
+        "rawInvalidAmount",
         "isQuantitativeReference",
         "isAvoidedProduct",
         "avoidedProductApplied",
@@ -345,6 +347,9 @@ pub fn exchange_metadata(exchange: &Map<String, Value>) -> Value {
         "productionVolumeAmount",
         "sourceExchangeNumber",
         "sourceExchangeId",
+        "sourceProviderDatasetNumber",
+        "crosswalkMatched",
+        "crosswalkVersion",
         "sourceIdentifiers",
         "sourceClassification",
     ] {

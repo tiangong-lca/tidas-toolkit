@@ -28,9 +28,9 @@ checkPaths:
   - contracts/**
   - README.md
   - README_CN.md
-lastReviewedAt: "2026-12-29"
-lastReviewedCommit: "5c183842fd917dae296a582d76537a99719c0481"
-lastReviewedNote: "Extended fail-closed CI_LOCAL_PLATFORMS routing across all four platforms, disabled cloud rust-cache on self-hosted runners with sccache/preinstalled nextest, and replaced cargo install docpact with verified prebuilt 0.1.9."
+lastReviewedAt: 2026-12-30
+lastReviewedCommit: 3339829f092a63fb9ac23828028215bb20094169
+lastReviewedNote: "Issue #358: Documented EcoSpold1/2 outputGroup=0 qref binding, non-silent missing exchange amounts, dataset/provider provenance, EcoSpold1 allocations, BAFU compartment/SI unit normalization, and the bafu-ecospold1-ef31.v1 crosswalk."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
@@ -283,13 +283,32 @@ direction-flipped `Emissions` (`isInput = true`) and `Resources`
 negated amounts while leaving `Land use` and `Other` unchanged; both emit
 bounded summary warnings in `issues.jsonl`, and direct Process writes enforce
 the same avoided-burden semantics using store-backed flow types while avoiding
-avoided exchanges as fallback quantitative references. EcoSpold1 (not
-EcoSpold2) technosphere Product and Waste flows canonicalize unit aliases
-(`Nm3` -> `m3`, `unit`/`item`/`piece` -> `p`, and `kWh`/`MWh`/`Wh`/`GJ`/`kJ` ->
-`MJ` with exact amount/bound and normal-distribution `2*SD` rescaling while
-leaving dimensionless log-normal dispersion unchanged), preserve merged flow
-metadata across datasets, and exclude drifting `category`/`subCategory` labels
-from generated UUIDv5 flow seeds.
+avoided exchanges as fallback quantitative references. EcoSpold1 and EcoSpold2 exchanges with `outputGroup="0"` set
+`isQuantitativeReference: true` so the Process writer binds the exact reference
+flow instead of falling back to an earlier exchange, and EcoSpold1
+`referenceFunction` amount/unit disagreements emit
+`ecospold_reference_function_mismatch`. Missing or unparseable EcoSpold
+exchange amounts emit `missing_exchange_amount` and mark `amountMissing: true`
+with `Unknown derivation` (and placeholder mapping rows) rather than silently
+fabricating zero. EcoSpold1 extracts `dataset/@number` and
+`dataSetInformation/@type` (`1` -> `Unit process, single operation`, `2` ->
+`LCI result`, `3` -> `Partly terminated system`, `5` -> `Unit process, black
+box`), records verified cross-dataset `sourceProviderDatasetNumber` links only
+for unique flow-compatible providers, parses `<flowData><allocation>` entries
+into normalized TIDAS `allocations` (emitting `invalid_ecospold_allocation` for
+malformed or unmatched references), accepts BAFU singular `Emission to
+air`/`water`/`soil`, `Waste`/`Waste / ecopoints 97`/`Waste to ...`, and
+`Immaterial emission(s)` compartments plus long BAFU locations, expands SI unit
+canonicalization (`t`/`tonne`/`Mg`/`g`/`mg` -> `kg`, `l`/`L`/`dm3` -> `m3`,
+`km`/`cm`/`mm` -> `m`, `Bq`/`MBq` -> `kBq`, `kWh`/`MWh`/`Wh`/`GJ`/`kJ` -> `MJ`,
+`Nm3` -> `m3`, `unit`/`item`/`piece` -> `p`, preserving `m2a`, `m2*a`, `tkm`,
+and `pkm`) with exact amount/bound and normal-distribution `2*SD` rescaling
+while leaving dimensionless log-normal dispersion unchanged, preserves merged
+flow metadata across datasets, excludes drifting `category`/`subCategory`
+labels from generated technosphere UUIDv5 flow seeds, and applies the versioned
+`bafu-ecospold1-ef31.v1` elementary-flow crosswalk to verified canonical EF 3.1
+UUIDs and reference units while emitting `unmapped_elementary_flow` warnings
+for unmapped EcoSpold1 elementary flows.
 
 The operation report summary contains one `import` member conforming to
 `tidas.import-execution-report.v1`. Artifacts carry directory/file hashes and
