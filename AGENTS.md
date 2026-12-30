@@ -34,8 +34,8 @@ checkPaths:
   - .github/actions/native-xml/**
   - .githooks/pre-push
 lastReviewedAt: 2026-12-30
-lastReviewedCommit: 3339829f092a63fb9ac23828028215bb20094169
-lastReviewedNote: "Issue #358: Reviewed repo contract for EcoSpold1 M3 UPR semantics, allocations, BAFU compartments/SI units, and Rust-embedded bafu-ecospold1-ef31.v1 crosswalk; crate ownership, asset locks, and CLI boundaries are unchanged."
+lastReviewedCommit: 434e7d901d3590ae439de6f2d28e8a753d7d569c
+lastReviewedNote: "Issue #360: Reviewed repo contract for EcoSpold1 non-urban air precedence, crosswalk name/CAS conflict diagnostics, and unit/dimension-checked provider fallback; crate ownership, asset locks, and CLI boundaries are unchanged."
 related:
   - .docpact/config.yaml
   - docs/agents/repo-architecture.md
