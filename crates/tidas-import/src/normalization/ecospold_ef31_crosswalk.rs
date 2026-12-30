@@ -2215,19 +2215,18 @@ mod tests {
     #[test]
     fn all_crosswalk_entries_have_valid_uuids_and_unique_flow_compartment_keys() {
         let mut seen = std::collections::BTreeSet::new();
-        for entry in ENTRIES {
+        for (index, entry) in ENTRIES.iter().enumerate() {
             assert!(
                 Uuid::parse_str(entry.ef31_uuid).is_ok(),
-                "invalid UUID {}",
-                entry.ef31_uuid
+                "invalid crosswalk UUID at entry index {index}"
             );
-            let key = (
+            let pair = (
                 format!("{:?}", entry.flow),
                 format!("{:?}", entry.compartment),
             );
             assert!(
-                seen.insert(key.clone()),
-                "duplicate crosswalk entry {key:?}"
+                seen.insert(pair),
+                "duplicate crosswalk entry at index {index}"
             );
         }
     }
