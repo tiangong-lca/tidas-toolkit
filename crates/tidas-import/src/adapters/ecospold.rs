@@ -9,7 +9,9 @@ use super::xml_node::XmlNode;
 use super::{AdapterContext, AdapterError, SourceAdapter};
 use crate::detect::SourceFormat;
 use crate::model::CanonicalEntity;
-use crate::normalization::ecospold_ef31_crosswalk::{self, CROSSWALK_VERSION, CrosswalkMatch};
+use crate::normalization::ecospold_ef31_crosswalk::{
+    self, CROSSWALK_VERSION, CrosswalkMatch, LookupOutcome,
+};
 use crate::report::{ImportIssue, IssueSeverity, IssueSink};
 use crate::source::{SourceReadRequest, visit_source_entries};
 use crate::store::CanonicalStore;
@@ -62,12 +64,28 @@ impl EcoSpoldVersion {
     }
 }
 
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+enum UnitDimension {
+    Mass,
+    Energy,
+    Volume,
+    Length,
+    Area,
+    AreaTime,
+    Time,
+    Radioactivity,
+    Count,
+    FreightTransport,
+    PassengerTransport,
+    Other(String),
+}
+
 #[derive(Clone, Debug)]
 struct DatasetProvider {
     process_id: String,
     name: String,
     output_flow_ids: BTreeSet<String>,
-    output_flow_names: BTreeSet<String>,
+    output_flow_name_dimensions: BTreeMap<String, BTreeSet<UnitDimension>>,
 }
 
 struct FlowResolution {
@@ -77,6 +95,7 @@ struct FlowResolution {
     cross_property: bool,
     crosswalk: Option<CrosswalkMatch>,
     unmapped_elementary: bool,
+    crosswalk_conflict: bool,
 }
 
 struct MissingAmountInfo {
@@ -105,6 +124,7 @@ fn read_ecospold(
     let mut dataset_providers: BTreeMap<String, Option<DatasetProvider>> = BTreeMap::new();
     let mut provider_link_candidates: Vec<String> = Vec::new();
     let mut emitted_unmapped_flows = BTreeSet::new();
+    let mut emitted_crosswalk_conflicts = BTreeSet::new();
     visit_source_entries(&request, |entry| {
         let _structured_reservation = context.reserve_structured_expansion(entry.bytes.len(), 6)?;
         let root = match XmlNode::parse(entry.bytes) {
@@ -153,7 +173,16 @@ fn read_ecospold(
                 );
                 let is_elementary = resolved.flow.raw.get("flowType").and_then(Value::as_str)
                     == Some("ELEMENTARY_FLOW");
-                if resolved.unmapped_elementary
+                if resolved.crosswalk_conflict {
+                    if emitted_crosswalk_conflicts.insert(resolved.flow.internal_id.clone()) {
+                        emit_crosswalk_conflict_issue(
+                            issues,
+                            &entry.label,
+                            element,
+                            &resolved.flow,
+                        )?;
+                    }
+                } else if resolved.unmapped_elementary
                     && emitted_unmapped_flows.insert(resolved.flow.internal_id.clone())
                 {
                     emit_unmapped_elementary_issue(issues, &entry.label, element, &resolved.flow)?;
@@ -790,6 +819,7 @@ fn resolve_flow_entity(
         .or_else(|| element.child_text("unitName"));
     let mut crosswalk = None;
     let mut unmapped_elementary = false;
+    let mut crosswalk_conflict = false;
     let mut cross_property = false;
 
     let elementary_labels =
@@ -820,23 +850,38 @@ fn resolve_flow_entity(
         let leaf = elementary_labels
             .as_deref()
             .and_then(|labels| labels.last().copied());
-        if let Some(matched) = leaf.and_then(|leaf_label| {
+        let outcome = leaf.map_or(LookupOutcome::Unmatched, |leaf_label| {
             ecospold_ef31_crosswalk::lookup(&name, cas.as_deref(), leaf_label, is_input, raw_unit)
-        }) {
-            crosswalk = Some(matched);
-            cross_property = matched.cross_property;
-            (
-                Some(matched.target_unit.to_owned()),
-                matched.unit_scale_factor,
-            )
-        } else {
-            unmapped_elementary = true;
-            match raw_unit {
-                Some(unit) => {
-                    let (canon, factor) = canonical_elementary_unit(unit);
-                    (Some(canon.to_owned()), factor)
+        });
+        match outcome {
+            LookupOutcome::Matched(matched) => {
+                crosswalk = Some(matched);
+                cross_property = matched.cross_property;
+                (
+                    Some(matched.target_unit.to_owned()),
+                    matched.unit_scale_factor,
+                )
+            }
+            LookupOutcome::Conflict => {
+                crosswalk_conflict = true;
+                unmapped_elementary = true;
+                match raw_unit {
+                    Some(unit) => {
+                        let (canon, factor) = canonical_elementary_unit(unit);
+                        (Some(canon.to_owned()), factor)
+                    }
+                    None => (None, None),
                 }
-                None => (None, None),
+            }
+            LookupOutcome::Unmatched => {
+                unmapped_elementary = true;
+                match raw_unit {
+                    Some(unit) => {
+                        let (canon, factor) = canonical_elementary_unit(unit);
+                        (Some(canon.to_owned()), factor)
+                    }
+                    None => (None, None),
+                }
             }
         }
     } else if matches!(version, EcoSpoldVersion::One)
@@ -902,6 +947,9 @@ fn resolve_flow_entity(
             "crosswalkVersion".to_owned(),
             Value::String(CROSSWALK_VERSION.to_owned()),
         );
+        if crosswalk_conflict {
+            source_trace.insert("crosswalkConflict".to_owned(), Value::Bool(true));
+        }
     }
     raw.insert("sourceTrace".to_owned(), Value::Object(source_trace));
     let stable_seed = flow_stable_seed(
@@ -940,6 +988,7 @@ fn resolve_flow_entity(
         cross_property,
         crosswalk,
         unmapped_elementary,
+        crosswalk_conflict,
     }
 }
 
@@ -1134,17 +1183,20 @@ fn ecospold1_elementary_categorization(
             "Emissions to air, unspecified (long-term)"
         } else if sub.contains("stratosphere") {
             "Emissions to lower stratosphere and upper troposphere"
+        } else if sub.contains("low. pop")
+            || sub.contains("low population")
+            || sub.contains("non-urban")
+            || sub.contains("non urban")
+            || sub.contains("high stack")
+            || sub.contains("high-stack")
+            || sub.contains("rural")
+        {
+            "Emissions to non-urban air or from high stacks"
         } else if sub.contains("high. pop")
             || sub.contains("high population")
             || sub.contains("urban")
         {
             "Emissions to urban air close to ground"
-        } else if sub.contains("low. pop")
-            || sub.contains("low population")
-            || sub.contains("non-urban")
-            || sub.contains("rural")
-        {
-            "Emissions to non-urban air or from high stacks"
         } else {
             "Emissions to air, unspecified"
         };
@@ -1718,6 +1770,9 @@ fn attach_crosswalk_trace(
             "crosswalkVersion".to_owned(),
             Value::String(CROSSWALK_VERSION.to_owned()),
         );
+        if resolved.crosswalk_conflict {
+            trace.insert("crosswalkConflict".to_owned(), Value::Bool(true));
+        }
     }
 }
 
@@ -1758,12 +1813,10 @@ fn emit_missing_amount_issue(
     Ok(())
 }
 
-fn emit_unmapped_elementary_issue(
-    issues: &mut dyn IssueSink,
-    entry_label: &str,
+fn elementary_crosswalk_issue_context<'a>(
     element: &XmlNode,
-    flow: &CanonicalEntity,
-) -> Result<(), AdapterError> {
+    flow: &'a CanonicalEntity,
+) -> (&'a str, BTreeMap<String, Value>) {
     let name = flow.name.as_deref().unwrap_or("Flow");
     let mut context = BTreeMap::from([
         (
@@ -1796,11 +1849,40 @@ fn emit_unmapped_elementary_issue(
     ) {
         context.insert("cas_number".to_owned(), Value::String(cas.to_owned()));
     }
+    (name, context)
+}
+
+fn emit_unmapped_elementary_issue(
+    issues: &mut dyn IssueSink,
+    entry_label: &str,
+    element: &XmlNode,
+    flow: &CanonicalEntity,
+) -> Result<(), AdapterError> {
+    let (name, context) = elementary_crosswalk_issue_context(element, flow);
     issues.push(&ImportIssue {
         severity: IssueSeverity::Warning,
         code: "unmapped_elementary_flow".to_owned(),
         message: format!(
             "EcoSpold 1 elementary flow '{name}' did not match EF 3.1 crosswalk; retained deterministic UUIDv5."
+        ),
+        source_object: Some(entry_label.to_owned()),
+        context,
+    })?;
+    Ok(())
+}
+
+fn emit_crosswalk_conflict_issue(
+    issues: &mut dyn IssueSink,
+    entry_label: &str,
+    element: &XmlNode,
+    flow: &CanonicalEntity,
+) -> Result<(), AdapterError> {
+    let (name, context) = elementary_crosswalk_issue_context(element, flow);
+    issues.push(&ImportIssue {
+        severity: IssueSeverity::Warning,
+        code: "crosswalk_identifier_conflict".to_owned(),
+        message: format!(
+            "EcoSpold 1 elementary flow '{name}' has conflicting recognized name and CAS identifiers in EF 3.1 crosswalk; retained deterministic UUIDv5."
         ),
         source_object: Some(entry_label.to_owned()),
         context,
@@ -2226,6 +2308,38 @@ fn check_ecospold1_reference_function(
     Ok(())
 }
 
+fn unit_dimension(raw_unit: &str) -> Option<UnitDimension> {
+    let trimmed = raw_unit.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let (canonical, _) = canonical_technosphere_unit(trimmed);
+    let dim = match canonical {
+        "kg" | "KG" | "Kg" | "ug" | "µg" | "μg" | "ng" | "lb" | "oz" => UnitDimension::Mass,
+        "MJ" | "mJ" | "J" | "TJ" | "PJ" | "cal" | "kcal" | "BTU" | "btu" => UnitDimension::Energy,
+        "m3" | "ml" | "mL" | "ML" | "cm3" | "cm^3" | "cm³" | "mm3" | "mm^3" | "mm³" | "ul"
+        | "µl" | "μl" => UnitDimension::Volume,
+        "m" | "dm" | "um" | "µm" | "μm" | "nm" => UnitDimension::Length,
+        "m2" | "m^2" | "m²" | "km2" | "km^2" | "km²" | "cm2" | "cm^2" | "cm²" | "mm2" | "mm^2"
+        | "mm²" | "ha" => UnitDimension::Area,
+        "m2a" | "m2*a" | "m²a" | "m²*a" | "m2*year" => UnitDimension::AreaTime,
+        "s" | "min" | "h" | "hr" | "d" | "day" | "a" | "yr" | "year" => UnitDimension::Time,
+        "kBq" | "mBq" | "TBq" => UnitDimension::Radioactivity,
+        "p" => UnitDimension::Count,
+        "tkm" | "t*km" => UnitDimension::FreightTransport,
+        "pkm" | "p*km" => UnitDimension::PassengerTransport,
+        _ => UnitDimension::Other(canonical.to_owned()),
+    };
+    Some(dim)
+}
+
+fn exchange_unit_dimension(exchange: &Map<String, Value>) -> Option<UnitDimension> {
+    exchange
+        .get("unitName")
+        .and_then(Value::as_str)
+        .and_then(unit_dimension)
+}
+
 fn register_dataset_provider(
     providers: &mut BTreeMap<String, Option<DatasetProvider>>,
     dataset_number: &str,
@@ -2233,12 +2347,10 @@ fn register_dataset_provider(
     exchanges: &[(Map<String, Value>, bool)],
 ) {
     let mut output_flow_ids = BTreeSet::new();
-    let mut output_flow_names = BTreeSet::new();
-    if let Some(name) = process.name.as_deref().map(str::trim)
-        && !name.is_empty()
-    {
-        output_flow_names.insert(name.to_ascii_lowercase());
-    }
+    let mut output_flow_name_dimensions: BTreeMap<String, BTreeSet<UnitDimension>> =
+        BTreeMap::new();
+    let mut qref_unit_dim: Option<UnitDimension> = None;
+    let mut all_output_dims: BTreeSet<UnitDimension> = BTreeSet::new();
     for (exchange, is_elementary) in exchanges {
         if *is_elementary
             || exchange
@@ -2251,20 +2363,65 @@ fn register_dataset_provider(
         if let Some(flow_id) = exchange.get("flowRefId").and_then(Value::as_str) {
             output_flow_ids.insert(flow_id.to_owned());
         }
-        if let Some(flow_name) = exchange
-            .get("flowName")
-            .and_then(Value::as_str)
-            .map(str::trim)
-            && !flow_name.is_empty()
-        {
-            output_flow_names.insert(flow_name.to_ascii_lowercase());
+        let unit_dim = exchange_unit_dimension(exchange);
+        if let Some(dim) = &unit_dim {
+            all_output_dims.insert(dim.clone());
+            if qref_unit_dim.is_none()
+                && exchange
+                    .get("isQuantitativeReference")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false)
+            {
+                qref_unit_dim = Some(dim.clone());
+            }
         }
+        if let (Some(flow_name), Some(dim)) = (
+            exchange
+                .get("flowName")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|name| !name.is_empty()),
+            unit_dim,
+        ) {
+            output_flow_name_dimensions
+                .entry(flow_name.to_ascii_lowercase())
+                .or_default()
+                .insert(dim);
+        }
+    }
+    let process_ref_dim = qref_unit_dim
+        .or_else(|| {
+            process
+                .raw
+                .get("sourceTrace")
+                .and_then(|trace| trace.get("sourceReferenceFunction"))
+                .and_then(|rf| rf.get("unit"))
+                .and_then(Value::as_str)
+                .and_then(unit_dimension)
+        })
+        .or_else(|| {
+            (all_output_dims.len() == 1)
+                .then(|| all_output_dims.into_iter().next())
+                .flatten()
+        });
+    if let (Some(name), Some(dim)) = (
+        process
+            .name
+            .as_deref()
+            .map(str::trim)
+            .filter(|name| !name.is_empty()),
+        process_ref_dim,
+    ) {
+        output_flow_name_dimensions
+            .entry(name.to_ascii_lowercase())
+            .or_default()
+            .insert(dim);
     }
     let summary = DatasetProvider {
         process_id: process.internal_id.clone(),
         name: process.name.clone().unwrap_or_default(),
         output_flow_ids,
-        output_flow_names,
+        output_flow_name_dimensions,
     };
     providers
         .entry(dataset_number.to_owned())
@@ -2309,24 +2466,33 @@ fn match_ecospold1_provider<'a>(
     let Some(flow_id) = exchange.get("flowRefId").and_then(Value::as_str) else {
         return Ok(None);
     };
-    if store
-        .get("flows", flow_id)?
-        .and_then(|flow| {
-            flow.raw
-                .get("flowType")
-                .and_then(Value::as_str)
-                .map(ToOwned::to_owned)
-        })
-        .as_deref()
+    let flow = store.get("flows", flow_id)?;
+    if flow
+        .as_ref()
+        .and_then(|flow| flow.raw.get("flowType").and_then(Value::as_str))
         == Some("ELEMENTARY_FLOW")
     {
         return Ok(None);
     }
-    let flow_name_match = exchange
-        .get("flowName")
-        .and_then(Value::as_str)
-        .map(|name| name.trim().to_ascii_lowercase())
-        .is_some_and(|name| provider.output_flow_names.contains(&name));
+    let consumer_unit_dim = exchange_unit_dimension(exchange).or_else(|| {
+        flow.as_ref()
+            .and_then(|flow| flow.raw.get("unitName").and_then(Value::as_str))
+            .and_then(unit_dimension)
+    });
+    let flow_name_match = match (
+        exchange
+            .get("flowName")
+            .and_then(Value::as_str)
+            .map(|name| name.trim().to_ascii_lowercase())
+            .filter(|name| !name.is_empty()),
+        consumer_unit_dim,
+    ) {
+        (Some(name), Some(dim)) => provider
+            .output_flow_name_dimensions
+            .get(&name)
+            .is_some_and(|dims| dims.contains(&dim)),
+        _ => false,
+    };
     if !provider.output_flow_ids.contains(flow_id) && !flow_name_match {
         return Ok(None);
     }
@@ -3499,5 +3665,272 @@ mod tests {
             proc_doc["processDataSet"]["processInformation"]["quantitativeReference"]["referenceToReferenceFlow"],
             "2"
         );
+    }
+
+    #[test]
+    fn ecospold1_non_urban_air_subcompartments_map_to_non_urban_ef31_identity() {
+        let xml = r#"<ecoSpold xmlns="http://www.EcoInvent.org/EcoSpold01">
+          <dataset>
+            <metaInformation>
+              <processInformation>
+                <referenceFunction name="boiler" category="energy" subCategory="heat"/>
+                <geography location="CH"/>
+              </processInformation>
+            </metaInformation>
+            <flowData>
+              <exchange number="1" name="boiler" category="energy" subCategory="heat" location="CH" unit="MJ" meanValue="1" outputGroup="0"/>
+              <exchange number="2" name="Carbon dioxide, fossil" CASNumber="124-38-9" category="Emission to air" subCategory="low population density" unit="kg" meanValue="0.1" outputGroup="4"/>
+              <exchange number="3" name="Carbon dioxide, fossil" CASNumber="124-38-9" category="Emission to air" subCategory="non-urban air" unit="kg" meanValue="0.2" outputGroup="4"/>
+              <exchange number="4" name="Carbon dioxide, fossil" CASNumber="124-38-9" category="Emission to air" subCategory="non urban air" unit="kg" meanValue="0.3" outputGroup="4"/>
+              <exchange number="5" name="Carbon dioxide, fossil" CASNumber="124-38-9" category="Emission to air" subCategory="from high stacks" unit="kg" meanValue="0.4" outputGroup="4"/>
+              <exchange number="6" name="Carbon dioxide, fossil" CASNumber="124-38-9" category="Emission to air" subCategory="high population density" unit="kg" meanValue="0.5" outputGroup="4"/>
+              <exchange number="7" name="Carbon dioxide, fossil" CASNumber="124-38-9" category="Emission to air" subCategory="urban air" unit="kg" meanValue="0.6" outputGroup="4"/>
+            </flowData>
+          </dataset>
+        </ecoSpold>"#;
+
+        let (_dir, process_doc, flows) = import_ecospold1_fixture(xml);
+        let exchanges = process_doc["processDataSet"]["exchanges"]["exchange"]
+            .as_array()
+            .unwrap();
+        let leaf_cat = |idx: usize| -> String {
+            flows[idx]["flowDataSet"]["flowInformation"]["dataSetInformation"]
+                ["classificationInformation"]["common:elementaryFlowCategorization"]
+                ["common:category"]
+                .as_array()
+                .unwrap()
+                .last()
+                .unwrap()["#text"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        };
+
+        for idx in [1_usize, 2, 3, 4] {
+            assert_eq!(
+                leaf_cat(idx),
+                "Emissions to non-urban air or from high stacks",
+                "exchange index {idx}"
+            );
+            assert_eq!(
+                exchanges[idx]["referenceToFlowDataSet"]["@refObjectId"],
+                "08a91e70-3ddc-11dd-9c13-0050c2490048",
+                "exchange index {idx}"
+            );
+        }
+        for idx in [5_usize, 6] {
+            assert_eq!(
+                leaf_cat(idx),
+                "Emissions to urban air close to ground",
+                "exchange index {idx}"
+            );
+            assert_eq!(
+                exchanges[idx]["referenceToFlowDataSet"]["@refObjectId"],
+                "08a91e70-3ddc-11dd-9c12-0050c2490048",
+                "exchange index {idx}"
+            );
+        }
+    }
+
+    #[test]
+    fn ecospold1_crosswalk_identifier_conflict_retains_uuidv5_and_emits_warning() {
+        let xml = r#"<ecoSpold xmlns="http://www.EcoInvent.org/EcoSpold01">
+          <dataset>
+            <metaInformation>
+              <processInformation>
+                <referenceFunction name="refining" category="chemicals" subCategory="petrochemicals"/>
+                <geography location="CH"/>
+              </processInformation>
+            </metaInformation>
+            <flowData>
+              <exchange number="1" name="refining" category="chemicals" subCategory="petrochemicals" location="CH" unit="kg" meanValue="1" outputGroup="0"/>
+              <exchange number="2" name="Benzene" CASNumber="7439-97-6" category="Emission to air" subCategory="unspecified" unit="kg" meanValue="0.01" outputGroup="4"/>
+              <exchange number="3" name="Carbon dioxide, fossil" CASNumber="124-38-9" category="Emission to air" subCategory="unspecified" unit="kg" meanValue="1.2" outputGroup="4"/>
+              <exchange number="4" name="Carbon dioxide, biogenic" CASNumber="124-38-9" category="Emission to air" subCategory="unspecified" unit="kg" meanValue="0.8" outputGroup="4"/>
+              <exchange number="5" name="Methane, biogenic" CASNumber="74-82-8" category="Emission to air" subCategory="unspecified" unit="kg" meanValue="0.05" outputGroup="4"/>
+              <exchange number="6" name="Carbon monoxide, biogenic" CASNumber="630-08-0" category="Emission to air" subCategory="unspecified" unit="kg" meanValue="0.02" outputGroup="4"/>
+            </flowData>
+          </dataset>
+        </ecoSpold>"#;
+
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("conflict.xml");
+        std::fs::write(&path, xml).unwrap();
+        let cancellation = CancellationToken::default();
+        let memory_budget = MemoryBudget::new(16 * 1024 * 1024);
+        let mut store = CanonicalStore::create(Some(dir.path())).unwrap();
+        let mut issues = IssueSpool::new(Vec::new(), 64 * 1024);
+        read_ecospold(
+            &AdapterContext {
+                source: &path,
+                cancellation: &cancellation,
+                memory_budget: &memory_budget,
+                max_entry_bytes: 1024 * 1024,
+            },
+            &mut store,
+            &mut issues,
+            EcoSpoldVersion::One,
+        )
+        .unwrap();
+        let (buf, _) = issues.finish().unwrap();
+        let events: Vec<Value> = String::from_utf8(buf)
+            .unwrap()
+            .lines()
+            .filter(|line| !line.trim().is_empty())
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+
+        let process = store
+            .iter_type("processes")
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap();
+        let exchanges: Vec<Map<String, Value>> = store
+            .iter_process_exchanges(&process.internal_id)
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+
+        // Benzene + Mercury CAS must NOT bind to Benzene EF 3.1 UUID or Mercury EF 3.1 UUID.
+        let conflict_flow_id = exchanges[1]["flowRefId"].as_str().unwrap();
+        assert_ne!(conflict_flow_id, "08a91e70-3ddc-11dd-9202-0050c2490048");
+        assert_ne!(conflict_flow_id, "08a91e70-3ddc-11dd-9337-0050c2490048");
+        assert_eq!(exchanges[1]["crosswalkMatched"], false);
+        assert_eq!(exchanges[1]["sourceTrace"]["crosswalkConflict"], true);
+
+        let conflict_issues: Vec<&Value> = events
+            .iter()
+            .filter(|event| event["code"] == "crosswalk_identifier_conflict")
+            .collect();
+        assert_eq!(conflict_issues.len(), 1);
+        assert_eq!(conflict_issues[0]["severity"], "warning");
+        assert_eq!(conflict_issues[0]["context"]["flow_name"], "Benzene");
+        assert_eq!(conflict_issues[0]["context"]["cas_number"], "7439-97-6");
+        assert!(
+            !events
+                .iter()
+                .any(|event| event["code"] == "unmapped_elementary_flow")
+        );
+
+        // Shared-CAS origin variants must still match cleanly.
+        assert_eq!(
+            exchanges[2]["flowRefId"],
+            "08a91e70-3ddc-11dd-923d-0050c2490048"
+        );
+        assert_eq!(
+            exchanges[3]["flowRefId"],
+            "08a91e70-3ddc-11dd-9c15-0050c2490048"
+        );
+        assert_eq!(
+            exchanges[4]["flowRefId"],
+            "fe0acd60-3ddc-11dd-a8e8-0050c2490048"
+        );
+        assert_eq!(
+            exchanges[5]["flowRefId"],
+            "8a313a02-e251-11e6-bf01-fe55135034f3"
+        );
+    }
+
+    #[test]
+    fn ecospold1_provider_name_fallback_enforces_unit_dimension_compatibility() {
+        const XML: &str = r#"<ecoSpold xmlns="http://www.EcoInvent.org/EcoSpold01">
+          <dataset number="7001">
+            <metaInformation><processInformation>
+              <referenceFunction name="Fuel" amount="1" unit="MJ" category="energy" subCategory="fuels"/>
+              <geography location="CH"/>
+            </processInformation></metaInformation>
+            <flowData>
+              <exchange number="1" name="Fuel" category="energy" subCategory="fuels" location="CH" unit="MJ" meanValue="1" outputGroup="0"/>
+            </flowData>
+          </dataset>
+          <dataset number="7002">
+            <metaInformation><processInformation>
+              <referenceFunction name="Fuel, solid" amount="1" unit="kg" category="energy" subCategory="fuels"/>
+              <geography location="CH"/>
+            </processInformation></metaInformation>
+            <flowData>
+              <exchange number="1" name="Fuel, solid" category="energy" subCategory="fuels" location="CH" unit="kg" meanValue="1" outputGroup="0"/>
+            </flowData>
+          </dataset>
+          <dataset number="7010">
+            <metaInformation><processInformation>
+              <referenceFunction name="Consumer" amount="1" unit="kg" category="energy" subCategory="use"/>
+              <geography location="RER"/>
+            </processInformation></metaInformation>
+            <flowData>
+              <exchange number="1" name="Consumer" category="energy" subCategory="use" location="RER" unit="kg" meanValue="1" outputGroup="0"/>
+              <exchange number="7001" name="Fuel" category="energy" subCategory="fuels" location="RER" unit="kg" meanValue="2" inputGroup="5"/>
+              <exchange number="7001" name="Fuel" category="energy" subCategory="fuels" location="RER" unit="kWh" meanValue="3" inputGroup="5"/>
+              <exchange number="7002" name="Fuel, solid" category="energy" subCategory="fuels" location="RER" unit="kg" meanValue="4" inputGroup="5"/>
+              <exchange number="7002" name="Fuel, solid" category="energy" subCategory="fuels" location="DE" unit="g" meanValue="500" inputGroup="5"/>
+              <exchange number="7002" name="Fuel, solid" category="energy" subCategory="fuels" location="RER" unit="MJ" meanValue="10" inputGroup="5"/>
+            </flowData>
+          </dataset>
+        </ecoSpold>"#;
+
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("provider_units.xml");
+        std::fs::write(&path, XML).unwrap();
+        let cancellation = CancellationToken::default();
+        let memory_budget = MemoryBudget::new(16 * 1024 * 1024);
+        let mut store = CanonicalStore::create(Some(dir.path())).unwrap();
+        let mut issues = IssueSpool::new(Vec::new(), 64 * 1024);
+        read_ecospold(
+            &AdapterContext {
+                source: &path,
+                cancellation: &cancellation,
+                memory_budget: &memory_budget,
+                max_entry_bytes: 1024 * 1024,
+            },
+            &mut store,
+            &mut issues,
+            EcoSpoldVersion::One,
+        )
+        .unwrap();
+
+        let processes: Vec<CanonicalEntity> = store
+            .iter_type("processes")
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+        let by_name = |name: &str| {
+            processes
+                .iter()
+                .find(|p| p.name.as_deref() == Some(name))
+                .unwrap()
+        };
+        let exchanges_of = |process_id: &str| -> Vec<Map<String, Value>> {
+            store
+                .iter_process_exchanges(process_id)
+                .unwrap()
+                .collect::<Result<Vec<_>, _>>()
+                .unwrap()
+        };
+        let provider_mj = by_name("Fuel");
+        let provider_kg = by_name("Fuel, solid");
+        let provider_mj_ex = exchanges_of(&provider_mj.internal_id);
+        let provider_kg_ex = exchanges_of(&provider_kg.internal_id);
+        let exchanges = exchanges_of(&by_name("Consumer").internal_id);
+
+        // kg Fuel must NOT fall back to MJ Fuel provider 7001
+        assert!(exchanges[1].get("providerRefId").is_none());
+        assert!(exchanges[1].get("sourceProviderDatasetNumber").is_none());
+
+        // kWh Fuel MUST fall back by name (distinct flowRefId) to MJ Fuel provider 7001
+        assert_ne!(exchanges[2]["flowRefId"], provider_mj_ex[0]["flowRefId"]);
+        assert_eq!(exchanges[2]["providerRefId"], provider_mj.internal_id);
+        assert_eq!(exchanges[2]["sourceProviderDatasetNumber"], "7001");
+
+        // kg and g Fuel, solid MUST fall back by name (distinct flowRefId) to kg provider 7002
+        for idx in [3_usize, 4] {
+            assert_ne!(exchanges[idx]["flowRefId"], provider_kg_ex[0]["flowRefId"]);
+            assert_eq!(exchanges[idx]["providerRefId"], provider_kg.internal_id);
+            assert_eq!(exchanges[idx]["sourceProviderDatasetNumber"], "7002");
+        }
+
+        // MJ Fuel, solid must NOT fall back to kg provider 7002
+        assert!(exchanges[5].get("providerRefId").is_none());
+        assert!(exchanges[5].get("sourceProviderDatasetNumber").is_none());
     }
 }

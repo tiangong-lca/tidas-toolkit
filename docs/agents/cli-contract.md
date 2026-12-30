@@ -29,8 +29,8 @@ checkPaths:
   - README.md
   - README_CN.md
 lastReviewedAt: 2026-12-30
-lastReviewedCommit: 3339829f092a63fb9ac23828028215bb20094169
-lastReviewedNote: "Issue #358: Documented EcoSpold1/2 outputGroup=0 qref binding, non-silent missing exchange amounts, dataset/provider provenance, EcoSpold1 allocations, BAFU compartment/SI unit normalization, and the bafu-ecospold1-ef31.v1 crosswalk."
+lastReviewedCommit: 434e7d901d3590ae439de6f2d28e8a753d7d569c
+lastReviewedNote: "Issue #360: Documented EcoSpold1 non-urban air subcompartment precedence, crosswalk_identifier_conflict warnings for disagreeing name/CAS identifiers, and unit/dimension-checked provider name fallback."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
@@ -294,10 +294,12 @@ fabricating zero. EcoSpold1 extracts `dataset/@number` and
 `dataSetInformation/@type` (`1` -> `Unit process, single operation`, `2` ->
 `LCI result`, `3` -> `Partly terminated system`, `5` -> `Unit process, black
 box`), records verified cross-dataset `sourceProviderDatasetNumber` links only
-for unique flow-compatible providers, parses `<flowData><allocation>` entries
+for unique flow-compatible (and unit/dimension-compatible on name fallback)
+providers, parses `<flowData><allocation>` entries
 into normalized TIDAS `allocations` (emitting `invalid_ecospold_allocation` for
 malformed or unmatched references), accepts BAFU singular `Emission to
-air`/`water`/`soil`, `Waste`/`Waste / ecopoints 97`/`Waste to ...`, and
+air`/`water`/`soil` (matching non-urban/low-population/high-stack air
+subcompartments before urban air), `Waste`/`Waste / ecopoints 97`/`Waste to ...`, and
 `Immaterial emission(s)` compartments plus long BAFU locations, expands SI unit
 canonicalization (`t`/`tonne`/`Mg`/`g`/`mg` -> `kg`, `l`/`L`/`dm3` -> `m3`,
 `km`/`cm`/`mm` -> `m`, `Bq`/`MBq` -> `kBq`, `kWh`/`MWh`/`Wh`/`GJ`/`kJ` -> `MJ`,
@@ -307,8 +309,9 @@ while leaving dimensionless log-normal dispersion unchanged, preserves merged
 flow metadata across datasets, excludes drifting `category`/`subCategory`
 labels from generated technosphere UUIDv5 flow seeds, and applies the versioned
 `bafu-ecospold1-ef31.v1` elementary-flow crosswalk to verified canonical EF 3.1
-UUIDs and reference units while emitting `unmapped_elementary_flow` warnings
-for unmapped EcoSpold1 elementary flows.
+UUIDs and reference units while emitting `crosswalk_identifier_conflict` when
+recognized name and CAS identifiers disagree and `unmapped_elementary_flow`
+warnings for unmapped EcoSpold1 elementary flows.
 
 The operation report summary contains one `import` member conforming to
 `tidas.import-execution-report.v1`. Artifacts carry directory/file hashes and

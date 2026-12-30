@@ -30,8 +30,8 @@ checkPaths:
   - .githooks/pre-push
   - scripts/**
 lastReviewedAt: 2026-12-30
-lastReviewedCommit: 3339829f092a63fb9ac23828028215bb20094169
-lastReviewedNote: "Issue #358: Documented EcoSpold1 M3 UPR semantics, allocations, BAFU compartment/unit normalization, and the Rust-embedded bafu-ecospold1-ef31.v1 elementary-flow crosswalk in tidas-import."
+lastReviewedCommit: 434e7d901d3590ae439de6f2d28e8a753d7d569c
+lastReviewedNote: "Issue #360: Documented EcoSpold1 non-urban air subcompartment precedence, crosswalk_identifier_conflict diagnostics, and unit/dimension-checked provider fallback in tidas-import."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
@@ -170,14 +170,17 @@ amounts are never silently zeroed: the adapter emits `missing_exchange_amount`
 and marks `amountMissing: true`, while the Process writer and mapping export
 record `Unknown derivation` and explicit placeholder review metadata. EcoSpold
 1 also preserves `dataset/@number` and `dataSetInformation/@type` provenance,
-links unique flow-compatible cross-dataset providers without inventing bogus
-providers, parses `<flowData><allocation>` into normalized TIDAS allocations,
-handles BAFU singular/waste/immaterial compartments, long locations, and SI
-unit conversions, and maps verified EcoSpold 1 elementary flows via the
-Rust-embedded versioned `bafu-ecospold1-ef31.v1` crosswalk in
+links unique flow- and unit/dimension-compatible cross-dataset providers
+without inventing bogus providers, parses `<flowData><allocation>` into
+normalized TIDAS allocations, handles BAFU singular/waste/immaterial
+compartments (matching non-urban/low-population/high-stack air subcompartments
+before urban air), long locations, and SI unit conversions, and maps verified
+EcoSpold 1 elementary flows via the Rust-embedded versioned
+`bafu-ecospold1-ef31.v1` crosswalk in
 `crates/tidas-import/src/normalization/ecospold_ef31_crosswalk.rs` (keeping
 `assets/asset-lock.v1.json` untouched) while warning via
-`unmapped_elementary_flow` for unmapped elementary flows.
+`crosswalk_identifier_conflict` on conflicting recognized name/CAS identifiers
+and `unmapped_elementary_flow` for unmapped elementary flows.
 
 Export reads one repeatable-read, read-only PostgreSQL snapshot, streams
 records through bounded workers, optionally retrieves S3-compatible object

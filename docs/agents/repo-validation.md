@@ -31,8 +31,8 @@ checkPaths:
   - .githooks/pre-push
   - scripts/**
 lastReviewedAt: 2026-12-30
-lastReviewedCommit: 3339829f092a63fb9ac23828028215bb20094169
-lastReviewedNote: "Issue #358: Added ecospold1_bafu_m3 regression suite to the tidas-import validation matrix."
+lastReviewedCommit: 434e7d901d3590ae439de6f2d28e8a753d7d569c
+lastReviewedNote: "Issue #360: Reviewed validation matrix for EcoSpold1 non-urban air, crosswalk name/CAS conflict, and provider unit-dimension regression coverage in tidas-import."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml

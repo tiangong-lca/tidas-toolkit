@@ -3,11 +3,21 @@
 //! Maps verified high-impact `EcoSpold` v1 / BAFU elementary flows (by normalized
 //! name/origin or unambiguous CAS number + canonical ILCD leaf compartment +
 //! exchange direction) to exact canonical EF 3.1 / TIDAS flow UUIDs and
-//! unit-conversion factors. Unmatched or unit-incompatible flows return `None`
-//! so callers keep deterministic `UUIDv5` identities and emit an explicit
-//! `unmapped_elementary_flow` diagnostic instead of silently dropping impacts.
+//! unit-conversion factors. Unmatched or unit-incompatible flows return
+//! [`LookupOutcome::Unmatched`] so callers keep deterministic `UUIDv5`
+//! identities and emit an explicit `unmapped_elementary_flow` diagnostic;
+//! conflicting recognized name and CAS identifiers return
+//! [`LookupOutcome::Conflict`] so callers keep deterministic `UUIDv5`
+//! identities and emit an explicit `crosswalk_identifier_conflict` diagnostic.
 
 pub const CROSSWALK_VERSION: &str = "bafu-ecospold1-ef31.v1";
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum LookupOutcome {
+    Matched(CrosswalkMatch),
+    Unmatched,
+    Conflict,
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct CrosswalkMatch {
@@ -1905,22 +1915,39 @@ pub fn lookup(
     leaf_category: &str,
     is_input: bool,
     raw_unit: Option<&str>,
-) -> Option<CrosswalkMatch> {
-    let compartment = Compartment::from_leaf(leaf_category, is_input)?;
+) -> LookupOutcome {
+    let Some(compartment) = Compartment::from_leaf(leaf_category, is_input) else {
+        return LookupOutcome::Unmatched;
+    };
     let normalized_name = normalize_name(name);
-    let (flow_key, match_basis) = match_flow_by_name(&normalized_name, compartment)
-        .map(|key| (key, "name+compartment"))
-        .or_else(|| {
-            cas_number
-                .and_then(|cas| match_flow_by_cas(cas, &normalized_name, compartment))
-                .map(|key| (key, "cas+compartment"))
-        })?;
-    let entry = ENTRIES
+    let by_name = match_flow_by_name(&normalized_name, compartment);
+    let by_cas = cas_number.and_then(|cas| match_flow_by_cas(cas, &normalized_name, compartment));
+    let (flow_id, match_basis) = match (by_name, by_cas) {
+        (Some(name_flow), Some(cas_flow)) => {
+            if !same_chemical(name_flow, cas_flow) {
+                return LookupOutcome::Conflict;
+            }
+            (name_flow, "name+compartment")
+        }
+        (Some(name_flow), None) => (name_flow, "name+compartment"),
+        (None, Some(cas_flow)) => (cas_flow, "cas+compartment"),
+        (None, None) => return LookupOutcome::Unmatched,
+    };
+    let Some(entry) = ENTRIES
         .iter()
-        .find(|entry| entry.flow == flow_key && entry.compartment == compartment)?;
-    let (unit_scale_factor, cross_property) =
-        resolve_unit_conversion(raw_unit?, entry.target_unit, is_water(flow_key))?;
-    Some(CrosswalkMatch {
+        .find(|entry| entry.flow == flow_id && entry.compartment == compartment)
+    else {
+        return LookupOutcome::Unmatched;
+    };
+    let Some(unit) = raw_unit else {
+        return LookupOutcome::Unmatched;
+    };
+    let Some((unit_scale_factor, cross_property)) =
+        resolve_unit_conversion(unit, entry.target_unit, is_water(flow_id))
+    else {
+        return LookupOutcome::Unmatched;
+    };
+    LookupOutcome::Matched(CrosswalkMatch {
         ef31_uuid: entry.ef31_uuid,
         ef31_name: entry.ef31_name,
         target_unit: entry.target_unit,
@@ -1928,6 +1955,38 @@ pub fn lookup(
         cross_property,
         match_basis,
     })
+}
+
+fn same_chemical(left: FlowKey, right: FlowKey) -> bool {
+    if left == right {
+        return true;
+    }
+    matches!(
+        (left, right),
+        (
+            FlowKey::Co2Fossil | FlowKey::Co2Biogenic | FlowKey::Co2LandUseChange,
+            FlowKey::Co2Fossil | FlowKey::Co2Biogenic | FlowKey::Co2LandUseChange,
+        ) | (
+            FlowKey::Ch4Fossil | FlowKey::Ch4Biogenic | FlowKey::Ch4LandUseChange,
+            FlowKey::Ch4Fossil | FlowKey::Ch4Biogenic | FlowKey::Ch4LandUseChange,
+        ) | (
+            FlowKey::CoFossil | FlowKey::CoBiogenic,
+            FlowKey::CoFossil | FlowKey::CoBiogenic,
+        ) | (
+            FlowKey::WaterRiver
+                | FlowKey::WaterLake
+                | FlowKey::WaterGround
+                | FlowKey::WaterCooling
+                | FlowKey::WaterTurbine
+                | FlowKey::WaterUnspecified,
+            FlowKey::WaterRiver
+                | FlowKey::WaterLake
+                | FlowKey::WaterGround
+                | FlowKey::WaterCooling
+                | FlowKey::WaterTurbine
+                | FlowKey::WaterUnspecified,
+        )
+    )
 }
 
 fn is_water(key: FlowKey) -> bool {
@@ -2067,7 +2126,7 @@ fn match_flow_by_cas(
 ) -> Option<FlowKey> {
     // Origin-sensitive carbon species share one CAS across fossil, biogenic, and land-use
     // flows; require name-level origin disambiguation so biogenic flows never bind to fossil.
-    match cas.trim() {
+    match cas.trim().trim_start_matches('0') {
         "124-38-9" => {
             if normalized_name.contains("biogenic")
                 || normalized_name.contains("non-fossil")
@@ -2231,32 +2290,37 @@ mod tests {
         }
     }
 
+    fn expect_matched(outcome: LookupOutcome) -> CrosswalkMatch {
+        match outcome {
+            LookupOutcome::Matched(matched) => matched,
+            LookupOutcome::Unmatched => panic!("expected crosswalk match, got unmatched"),
+            LookupOutcome::Conflict => panic!("expected crosswalk match, got conflict"),
+        }
+    }
+
     #[test]
     fn crosswalk_disambiguates_co2_and_ch4_origins_and_subcompartments() {
-        let fossil_urban = lookup(
+        let fossil_urban = expect_matched(lookup(
             "Carbon dioxide, fossil",
             Some("124-38-9"),
             "Emissions to urban air close to ground",
             false,
             Some("kg"),
-        )
-        .unwrap();
-        let fossil_nonurban = lookup(
+        ));
+        let fossil_nonurban = expect_matched(lookup(
             "Carbon dioxide, fossil",
             Some("124-38-9"),
             "Emissions to non-urban air or from high stacks",
             false,
             Some("kg"),
-        )
-        .unwrap();
-        let biogenic_urban = lookup(
+        ));
+        let biogenic_urban = expect_matched(lookup(
             "Carbon dioxide, biogenic",
             Some("124-38-9"),
             "Emissions to urban air close to ground",
             false,
             Some("kg"),
-        )
-        .unwrap();
+        ));
         assert_eq!(
             fossil_urban.ef31_uuid,
             "08a91e70-3ddc-11dd-9c12-0050c2490048"
@@ -2275,45 +2339,132 @@ mod tests {
 
     #[test]
     fn crosswalk_applies_water_radioactivity_energy_conversions_and_rejects_incompatible_units() {
-        let water_kg = lookup(
+        let water_kg = expect_matched(lookup(
             "Water, river",
             Some("7732-18-5"),
             "Resources from water",
             true,
             Some("kg"),
-        )
-        .unwrap();
+        ));
         assert_eq!(water_kg.ef31_uuid, "805a7346-1664-4483-afe3-4b224be5e361");
         assert_eq!(water_kg.target_unit, "m3");
         assert_eq!(water_kg.unit_scale_factor, Some("0.001"));
         assert!(water_kg.cross_property);
 
-        let radon_bq = lookup(
+        let radon_bq = expect_matched(lookup(
             "Radon-222",
             Some("14859-67-7"),
             "Emissions to air, unspecified",
             false,
             Some("Bq"),
-        )
-        .unwrap();
+        ));
         assert_eq!(radon_bq.ef31_uuid, "fe0acd60-3ddc-11dd-abb0-0050c2490048");
         assert_eq!(radon_bq.target_unit, "kBq");
         assert_eq!(radon_bq.unit_scale_factor, Some("0.001"));
         assert!(!radon_bq.cross_property);
 
-        let coal_kwh = lookup(
+        let coal_kwh = expect_matched(lookup(
             "Hard coal",
             None,
             "Resources from ground",
             true,
             Some("kWh"),
-        )
-        .unwrap();
+        ));
         assert_eq!(coal_kwh.ef31_uuid, "fe0acd60-3ddc-11dd-a6fc-0050c2490048");
         assert_eq!(coal_kwh.target_unit, "MJ");
         assert_eq!(coal_kwh.unit_scale_factor, Some("3.6"));
 
         // Hard coal reported in kg has no universal heating value; do not fabricate a conversion.
-        assert!(lookup("Hard coal", None, "Resources from ground", true, Some("kg"),).is_none());
+        assert_eq!(
+            lookup("Hard coal", None, "Resources from ground", true, Some("kg")),
+            LookupOutcome::Unmatched
+        );
+    }
+
+    #[test]
+    fn crosswalk_rejects_conflicting_name_and_cas_while_allowing_shared_origin_cas() {
+        // Conflicting recognized name (Benzene) and CAS (Mercury) must fail as Conflict.
+        assert_eq!(
+            lookup(
+                "Benzene",
+                Some("7439-97-6"),
+                "Emissions to air, unspecified",
+                false,
+                Some("kg"),
+            ),
+            LookupOutcome::Conflict
+        );
+        // Zero-padded EcoSpold1 CAS must also be detected as Conflict.
+        assert_eq!(
+            lookup(
+                "Benzene",
+                Some("007439-97-6"),
+                "Emissions to air, unspecified",
+                false,
+                Some("kg"),
+            ),
+            LookupOutcome::Conflict
+        );
+        // CO2 name paired with CH4 CAS is a different chemical -> Conflict.
+        assert_eq!(
+            lookup(
+                "Carbon dioxide, fossil",
+                Some("74-82-8"),
+                "Emissions to air, unspecified",
+                false,
+                Some("kg"),
+            ),
+            LookupOutcome::Conflict
+        );
+
+        // Shared chemical CAS across origin variants must still match cleanly.
+        let co2_luc = expect_matched(lookup(
+            "Carbon dioxide, land use change",
+            Some("124-38-9"),
+            "Emissions to air, unspecified",
+            false,
+            Some("kg"),
+        ));
+        assert_eq!(co2_luc.ef31_uuid, "adcb79f3-89cf-45fb-b0b2-65558cb2af26");
+
+        let co2_in_air = expect_matched(lookup(
+            "Carbon dioxide, in air",
+            Some("124-38-9"),
+            "Emissions to air, unspecified",
+            false,
+            Some("kg"),
+        ));
+        assert_eq!(co2_in_air.ef31_uuid, "08a91e70-3ddc-11dd-9c15-0050c2490048");
+
+        let ch4_bio = expect_matched(lookup(
+            "Methane, biogenic",
+            Some("74-82-8"),
+            "Emissions to air, unspecified",
+            false,
+            Some("kg"),
+        ));
+        assert_eq!(ch4_bio.ef31_uuid, "fe0acd60-3ddc-11dd-a8e8-0050c2490048");
+
+        let co_bio = expect_matched(lookup(
+            "Carbon monoxide, biogenic",
+            Some("630-08-0"),
+            "Emissions to air, unspecified",
+            false,
+            Some("kg"),
+        ));
+        assert_eq!(co_bio.ef31_uuid, "8a313a02-e251-11e6-bf01-fe55135034f3");
+
+        // Recognized name with unrecognized CAS still matches by name.
+        let benzene_unknown_cas = expect_matched(lookup(
+            "Benzene",
+            Some("99999-99-9"),
+            "Emissions to air, unspecified",
+            false,
+            Some("kg"),
+        ));
+        assert_eq!(
+            benzene_unknown_cas.ef31_uuid,
+            "08a91e70-3ddc-11dd-9202-0050c2490048"
+        );
     }
 }
