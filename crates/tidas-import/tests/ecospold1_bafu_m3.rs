@@ -114,6 +114,10 @@ const BAFU_MULTI_OUTPUT_UPR: &str = r#"<ecoSpold xmlns="http://www.EcoInvent.org
       <exchange number="76" name="Hard coal" category="resource" subCategory="in ground" unit="kWh" meanValue="2" inputGroup="4"/>
       <exchange number="77" name="Nitrate" CASNumber="14797-55-8" category="Emission to water" subCategory="river" unit="g" meanValue="40" outputGroup="4"/>
       <exchange number="78" name="Zinc" CASNumber="7440-66-6" category="Emission to soil" subCategory="agricultural" unit="kg" meanValue="0.001" outputGroup="4"/>
+      <!-- EF 3.1 v2 extended crosswalk: halogenated GHG, biosphere CO2 uptake, industrial soil -->
+      <exchange number="79" name="Ethane, 1,1,1,2-tetrafluoro-, HFC-134a" CASNumber="000811-97-2" category="Emission to air" subCategory="unspecified" unit="g" meanValue="10" outputGroup="4"/>
+      <exchange number="85" name="Carbon dioxide, in air" category="resource" subCategory="biotic" unit="kg" meanValue="0.5" inputGroup="4"/>
+      <exchange number="86" name="Cadmium" CASNumber="007440-43-9" category="Emission to soil" subCategory="industrial" unit="mg" meanValue="1000" outputGroup="4"/>
       <!-- BAFU special categories & unmapped elementary flows -->
       <exchange number="80" name="Occupation, industrial area" category="resource" subCategory="land" unit="m2*a" meanValue="0.25" inputGroup="4"/>
       <exchange number="81" name="Waste, radioactive" category="Waste / ecopoints 97" subCategory="unspecified" unit="m3" meanValue="0.0001" outputGroup="4"/>
@@ -428,6 +432,11 @@ fn assert_units_missing_amounts_and_crosswalk(
         assert_eq!(meta(ex)["unitName"], expected_unit, "{num}");
     }
     assert_eq!(meta(ex_by_num(exchanges, "80"))["unitName"], "m2*a");
+    assert_eq!(meta(ex_by_num(exchanges, "80"))["crosswalkMatched"], true);
+    assert_eq!(
+        meta(ex_by_num(exchanges, "80"))["crosswalkVersion"],
+        "bafu-ecospold1-ef31.v2"
+    );
 
     // Fix 2: Missing & invalid exchange amounts never silent
     for num in ["60", "61"] {
@@ -455,14 +464,24 @@ fn assert_units_missing_amounts_and_crosswalk(
         ("76", "fe0acd60-3ddc-11dd-a6fc-0050c2490048", "7.2", "MJ"),
         ("77", "4d9a8790-3ddd-11dd-8d68-0050c2490048", "0.04", "kg"),
         ("78", "4d9a8790-3ddd-11dd-96a9-0050c2490048", "0.001", "kg"),
+        ("79", "fe0acd60-3ddc-11dd-a6d2-0050c2490048", "0.01", "kg"),
+        ("85", "da174fac-e567-42d3-99b5-a688913dc88e", "0.5", "kg"),
     ] {
         let ex = ex_by_num(exchanges, num);
         assert_eq!(ex["referenceToFlowDataSet"]["@refObjectId"], uuid, "{num}");
         assert_eq!(ex["meanAmount"], expected_amount, "{num}");
         assert_eq!(meta(ex)["unitName"], expected_unit, "{num}");
         assert_eq!(meta(ex)["crosswalkMatched"], true, "{num}");
-        assert_eq!(meta(ex)["crosswalkVersion"], "bafu-ecospold1-ef31.v1");
+        assert_eq!(meta(ex)["crosswalkVersion"], "bafu-ecospold1-ef31.v2");
     }
+    let cd_ind = ex_by_num(exchanges, "86");
+    assert_eq!(cd_ind["meanAmount"], "0.001");
+    assert_eq!(meta(cd_ind)["unitName"], "kg");
+    assert_eq!(meta(cd_ind)["crosswalkMatched"], true);
+    assert_eq!(meta(cd_ind)["crosswalkVersion"], "bafu-ecospold1-ef31.v2");
+
+    assert_crosswalk_flow_categorizations(exchanges, flows);
+
     assert_eq!(
         meta(ex_by_num(exchanges, "75"))["amountNormalization"]["crossProperty"],
         true
@@ -483,6 +502,61 @@ fn assert_units_missing_amounts_and_crosswalk(
     assert_eq!(ex_by_num(exchanges, "84")["meanAmount"], "0.25");
     assert_eq!(meta(ex_by_num(exchanges, "84"))["unitName"], "kg");
     assert_eq!(meta(ex_by_num(exchanges, "84"))["crosswalkMatched"], false);
+}
+
+fn assert_crosswalk_flow_categorizations(exchanges: &[Value], flows: &BTreeMap<String, Value>) {
+    // Cross-compartment crosswalk matches must synchronize the emitted Flow JSON's
+    // elementary categorization to the canonical EF 3.1 compartment while preserving
+    // original EcoSpold1 categories in sourceTrace.
+    let bio_co2_fid = ex_by_num(exchanges, "85")["referenceToFlowDataSet"]["@refObjectId"]
+        .as_str()
+        .unwrap();
+    let bio_co2_cats: Vec<&str> = flows[bio_co2_fid]["flowDataSet"]["flowInformation"]
+        ["dataSetInformation"]["classificationInformation"]["common:elementaryFlowCategorization"]
+        ["common:category"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|cat| cat["#text"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        bio_co2_cats,
+        vec![
+            "Resources",
+            "Resources from air",
+            "Renewable material resources from air"
+        ]
+    );
+    assert_eq!(
+        flows[bio_co2_fid]["flowDataSet"]["flowInformation"]["dataSetInformation"]["common:other"]
+            ["tidasimport:sourceTrace"]["payload"]["sourceClassification"]["subCategory"],
+        "biotic"
+    );
+
+    let cd_ind_fid = ex_by_num(exchanges, "86")["referenceToFlowDataSet"]["@refObjectId"]
+        .as_str()
+        .unwrap();
+    let cd_ind_cats: Vec<&str> = flows[cd_ind_fid]["flowDataSet"]["flowInformation"]
+        ["dataSetInformation"]["classificationInformation"]["common:elementaryFlowCategorization"]
+        ["common:category"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|cat| cat["#text"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        cd_ind_cats,
+        vec![
+            "Emissions",
+            "Emissions to soil",
+            "Emissions to non-agricultural soil"
+        ]
+    );
+    assert_eq!(
+        flows[cd_ind_fid]["flowDataSet"]["flowInformation"]["dataSetInformation"]["common:other"]["tidasimport:sourceTrace"]
+            ["payload"]["sourceClassification"]["subCategory"],
+        "industrial"
+    );
 }
 
 fn assert_issues_and_mapping(out_a: &Path) {
@@ -516,7 +590,7 @@ fn assert_issues_and_mapping(out_a: &Path) {
         .iter()
         .filter(|event| event["code"] == "unmapped_elementary_flow")
         .collect();
-    assert_eq!(unmapped_events.len(), 5);
+    assert_eq!(unmapped_events.len(), 4);
     assert!(
         unmapped_events
             .iter()

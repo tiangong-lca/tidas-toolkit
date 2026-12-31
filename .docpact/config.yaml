@@ -1,9 +1,9 @@
 version: 1
 layout: repo
 # Review note, 2026-09-07: #187 adds the immutable v0.3.0 request for exact bbccee6; source, runtime, platform and ownership invariants are unchanged.
-lastReviewedAt: "2026-12-30"
-lastReviewedCommit: "434e7d901d3590ae439de6f2d28e8a753d7d569c"
-lastReviewedNote: "Issue #360: Reviewed governance config for EcoSpold1 non-urban air precedence, crosswalk name/CAS conflict handling, and unit/dimension-checked provider fallback; rules and asset ownership are unchanged."
+lastReviewedAt: "2026-12-31"
+lastReviewedCommit: "91af6f6ca5d1a1c1362c35e5ce8953f7a3f0b5ec"
+lastReviewedNote: "Issue #362: Reviewed governance config for expanded EcoSpold1/BAFU -> EF 3.1 elementary flow crosswalk v2 (bafu-ecospold1-ef31.v2); rules and asset ownership are unchanged."
 # Reviewed for Issue #177: macOS Intel is retired from the required native
 # matrix; Linux x86_64/ARM64, macOS Apple Silicon, and Windows x86_64 remain,
 # and ownership/routing/validation governance is otherwise unchanged.

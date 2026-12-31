@@ -847,14 +847,29 @@ fn resolve_flow_entity(
         && flow_type == "ELEMENTARY_FLOW"
         && declared_id.is_none()
     {
-        let leaf = elementary_labels
+        let leaf_label = elementary_labels
             .as_deref()
-            .and_then(|labels| labels.last().copied());
-        let outcome = leaf.map_or(LookupOutcome::Unmatched, |leaf_label| {
-            ecospold_ef31_crosswalk::lookup(&name, cas.as_deref(), leaf_label, is_input, raw_unit)
-        });
+            .and_then(|labels| labels.last().copied())
+            .unwrap_or("");
+        let outcome =
+            ecospold_ef31_crosswalk::lookup(&name, cas.as_deref(), leaf_label, is_input, raw_unit);
         match outcome {
             LookupOutcome::Matched(matched) => {
+                // Synchronize the canonical elementary categorization with the matched EF 3.1
+                // target compartment (for example biosphere CO2 uptake -> Resources from air,
+                // industrial soil -> Emissions to non-agricultural soil). The original EcoSpold1
+                // category/subCategory remain preserved in `sourceClassification` / `sourceTrace`.
+                raw.insert(
+                    "elementaryCategorization".to_owned(),
+                    Value::Array(
+                        matched
+                            .target_category_path
+                            .iter()
+                            .enumerate()
+                            .map(|(level, text)| json!({"level": level.to_string(), "text": text}))
+                            .collect(),
+                    ),
+                );
                 crosswalk = Some(matched);
                 cross_property = matched.cross_property;
                 (
@@ -2992,7 +3007,7 @@ mod tests {
         assert_eq!(leaf_cat(3), "Emissions to fresh water");
         assert_eq!(leaf_cat(4), "Emissions to agricultural soil");
         assert_eq!(exchanges[5]["exchangeDirection"], "Input");
-        assert_eq!(leaf_cat(5), "Resources from ground");
+        assert_eq!(leaf_cat(5), "Non-renewable element resources from ground");
         assert_eq!(exchanges[6]["exchangeDirection"], "Input");
         assert_eq!(leaf_cat(6), "Land occupation");
         assert_eq!(leaf_cat(7), "Other elementary flows");
@@ -3829,6 +3844,64 @@ mod tests {
         assert_eq!(
             exchanges[5]["flowRefId"],
             "8a313a02-e251-11e6-bf01-fe55135034f3"
+        );
+    }
+
+    #[test]
+    fn ecospold1_missing_or_unknown_category_still_emits_crosswalk_identifier_conflict() {
+        let xml = r#"<ecoSpold xmlns="http://www.EcoInvent.org/EcoSpold01">
+          <dataset>
+            <metaInformation>
+              <processInformation>
+                <referenceFunction name="refining" category="chemicals" subCategory="petrochemicals"/>
+                <geography location="CH"/>
+              </processInformation>
+            </metaInformation>
+            <flowData>
+              <exchange number="1" name="refining" category="chemicals" subCategory="petrochemicals" location="CH" unit="kg" meanValue="1" outputGroup="0"/>
+              <exchange number="2" name="FC 14" CASNumber="74-82-8" unit="kg" meanValue="1" outputGroup="4"/>
+              <exchange number="3" name="HFC-227ea" CASNumber="67-66-3" category="mystery" subCategory="unknown" unit="kg" meanValue="1" outputGroup="4"/>
+            </flowData>
+          </dataset>
+        </ecoSpold>"#;
+
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("missing_cat_conflict.xml");
+        std::fs::write(&path, xml).unwrap();
+        let cancellation = CancellationToken::default();
+        let memory_budget = MemoryBudget::new(16 * 1024 * 1024);
+        let mut store = CanonicalStore::create(Some(dir.path())).unwrap();
+        let mut issues = IssueSpool::new(Vec::new(), 64 * 1024);
+        read_ecospold(
+            &AdapterContext {
+                source: &path,
+                cancellation: &cancellation,
+                memory_budget: &memory_budget,
+                max_entry_bytes: 1024 * 1024,
+            },
+            &mut store,
+            &mut issues,
+            EcoSpoldVersion::One,
+        )
+        .unwrap();
+        let (buf, _) = issues.finish().unwrap();
+        let events: Vec<Value> = String::from_utf8(buf)
+            .unwrap()
+            .lines()
+            .filter(|line| !line.trim().is_empty())
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+
+        let conflict_names: Vec<&str> = events
+            .iter()
+            .filter(|event| event["code"] == "crosswalk_identifier_conflict")
+            .filter_map(|event| event["context"]["flow_name"].as_str())
+            .collect();
+        assert_eq!(conflict_names, vec!["FC 14", "HFC-227ea"]);
+        assert!(
+            !events
+                .iter()
+                .any(|event| event["code"] == "unmapped_elementary_flow")
         );
     }
 

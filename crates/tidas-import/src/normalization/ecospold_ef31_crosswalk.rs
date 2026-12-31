@@ -10,7 +10,10 @@
 //! [`LookupOutcome::Conflict`] so callers keep deterministic `UUIDv5`
 //! identities and emit an explicit `crosswalk_identifier_conflict` diagnostic.
 
-pub const CROSSWALK_VERSION: &str = "bafu-ecospold1-ef31.v1";
+#[path = "ecospold_ef31_crosswalk_extended.rs"]
+mod extended;
+
+pub const CROSSWALK_VERSION: &str = "bafu-ecospold1-ef31.v2";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LookupOutcome {
@@ -24,12 +27,13 @@ pub struct CrosswalkMatch {
     pub ef31_uuid: &'static str,
     pub ef31_name: &'static str,
     pub target_unit: &'static str,
+    pub target_category_path: &'static [&'static str],
     pub unit_scale_factor: Option<&'static str>,
     pub cross_property: bool,
     pub match_basis: &'static str,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
 enum Compartment {
     AirUnspecified,
     AirUrban,
@@ -47,6 +51,8 @@ enum Compartment {
     ResourceGround,
     ResourceWater,
     ResourceAir,
+    LandOccupation,
+    LandTransformation,
 }
 
 impl Compartment {
@@ -56,6 +62,8 @@ impl Compartment {
                 "Resources from ground" => Some(Self::ResourceGround),
                 "Resources from water" => Some(Self::ResourceWater),
                 "Resources from air" => Some(Self::ResourceAir),
+                "Land occupation" => Some(Self::LandOccupation),
+                "Land transformation" => Some(Self::LandTransformation),
                 _ => None,
             };
         }
@@ -71,9 +79,103 @@ impl Compartment {
             "Emissions to water, unspecified" => Some(Self::WaterUnspecified),
             "Emissions to water, unspecified (long-term)" => Some(Self::WaterLongTerm),
             "Emissions to agricultural soil" => Some(Self::SoilAgricultural),
-            "Emissions to non-agricultural soil" => Some(Self::SoilNonAgricultural),
+            "Emissions to non-agricultural soil" | "Other emissions to industrial soil" => {
+                Some(Self::SoilNonAgricultural)
+            }
             "Emissions to soil, unspecified" => Some(Self::SoilUnspecified),
             _ => None,
+        }
+    }
+
+    const fn canonical_category_path_for_target(
+        self,
+        target_unit: &str,
+    ) -> &'static [&'static str] {
+        match self {
+            Self::AirUnspecified => &[
+                "Emissions",
+                "Emissions to air",
+                "Emissions to air, unspecified",
+            ],
+            Self::AirUrban => &[
+                "Emissions",
+                "Emissions to air",
+                "Emissions to urban air close to ground",
+            ],
+            Self::AirNonUrban => &[
+                "Emissions",
+                "Emissions to air",
+                "Emissions to non-urban air or from high stacks",
+            ],
+            Self::AirStratosphere => &[
+                "Emissions",
+                "Emissions to air",
+                "Emissions to lower stratosphere and upper troposphere",
+            ],
+            Self::AirLongTerm => &[
+                "Emissions",
+                "Emissions to air",
+                "Emissions to air, unspecified (long-term)",
+            ],
+            Self::AirIndoor => &["Emissions", "Emissions to air", "Emissions to air, indoor"],
+            Self::WaterFresh => &[
+                "Emissions",
+                "Emissions to water",
+                "Emissions to fresh water",
+            ],
+            Self::WaterSea => &["Emissions", "Emissions to water", "Emissions to sea water"],
+            Self::WaterUnspecified => &[
+                "Emissions",
+                "Emissions to water",
+                "Emissions to water, unspecified",
+            ],
+            Self::WaterLongTerm => &[
+                "Emissions",
+                "Emissions to water",
+                "Emissions to water, unspecified (long-term)",
+            ],
+            Self::SoilAgricultural => &[
+                "Emissions",
+                "Emissions to soil",
+                "Emissions to agricultural soil",
+            ],
+            Self::SoilNonAgricultural => &[
+                "Emissions",
+                "Emissions to soil",
+                "Emissions to non-agricultural soil",
+            ],
+            Self::SoilUnspecified => &[
+                "Emissions",
+                "Emissions to soil",
+                "Emissions to soil, unspecified",
+            ],
+            Self::ResourceGround => {
+                if matches!(target_unit.as_bytes(), b"MJ") {
+                    &[
+                        "Resources",
+                        "Resources from ground",
+                        "Non-renewable energy resources from ground",
+                    ]
+                } else {
+                    &[
+                        "Resources",
+                        "Resources from ground",
+                        "Non-renewable element resources from ground",
+                    ]
+                }
+            }
+            Self::ResourceWater => &[
+                "Resources",
+                "Resources from water",
+                "Renewable material resources from water",
+            ],
+            Self::ResourceAir => &[
+                "Resources",
+                "Resources from air",
+                "Renewable material resources from air",
+            ],
+            Self::LandOccupation => &["Land use", "Land occupation"],
+            Self::LandTransformation => &["Land use", "Land transformation"],
         }
     }
 }
@@ -1909,6 +2011,85 @@ const ENTRIES: &[Entry] = &[
     },
 ];
 
+#[allow(clippy::too_many_arguments)]
+fn has_identifier_conflict(
+    core_by_name: Option<FlowKey>,
+    core_by_cas: Option<FlowKey>,
+    ext_by_name: Option<&extended::ExtendedNameEntry>,
+    ext_by_cas: Option<extended::ExtendedTarget>,
+    ext_name_recognition: extended::ExtendedNameRecognition,
+    normalized_cas: Option<&str>,
+    ext_cas_recognized: bool,
+) -> bool {
+    use extended::ExtendedNameRecognition;
+
+    let input_cas_recognized = core_by_cas.is_some() || ext_cas_recognized;
+
+    // Cross-identifier conflict checks across core and extended tables, including
+    // compartment-independent recognized names (with or without canonical CAS) and
+    // verified speciation conflict aliases so mismatched identifiers fail closed.
+    if let (Some(name_flow), Some(cas_flow)) = (core_by_name, core_by_cas) {
+        if !same_chemical(name_flow, cas_flow) {
+            return true;
+        }
+    } else if let (Some(name_flow), None) = (core_by_name, core_by_cas) {
+        if let Some(cas) = normalized_cas
+            && ext_cas_recognized
+            && core_cas_for_flow(name_flow) != Some(cas)
+        {
+            return true;
+        }
+    } else if let (None, Some(cas_flow)) = (core_by_name, core_by_cas) {
+        let cas_flow_cas = core_cas_for_flow(cas_flow);
+        if ext_by_name.is_some_and(|ext_name| ext_name.canonical_cas != cas_flow_cas) {
+            return true;
+        }
+        match ext_name_recognition {
+            ExtendedNameRecognition::RecognizedWithCas(name_cas)
+                if Some(name_cas) != cas_flow_cas =>
+            {
+                return true;
+            }
+            ExtendedNameRecognition::RecognizedWithAnyCas(allowed_cas)
+                if !cas_flow_cas.is_some_and(|c| allowed_cas.contains(&c)) =>
+            {
+                return true;
+            }
+            ExtendedNameRecognition::RecognizedWithoutCas
+            | ExtendedNameRecognition::RecognizedAmbiguousCas => return true,
+            ExtendedNameRecognition::Unknown
+            | ExtendedNameRecognition::RecognizedWithCas(_)
+            | ExtendedNameRecognition::RecognizedWithAnyCas(_) => {}
+        }
+    }
+
+    if let (Some(ext_name), Some(ext_cas)) = (ext_by_name, ext_by_cas)
+        && ext_name.target.ef31_uuid != ext_cas.ef31_uuid
+    {
+        return true;
+    }
+
+    if input_cas_recognized && let Some(input_cas) = normalized_cas {
+        match ext_name_recognition {
+            ExtendedNameRecognition::RecognizedWithCas(name_cas) if name_cas != input_cas => {
+                return true;
+            }
+            ExtendedNameRecognition::RecognizedWithAnyCas(allowed_cas)
+                if !allowed_cas.contains(&input_cas) =>
+            {
+                return true;
+            }
+            ExtendedNameRecognition::RecognizedWithoutCas
+            | ExtendedNameRecognition::RecognizedAmbiguousCas => return true,
+            ExtendedNameRecognition::Unknown
+            | ExtendedNameRecognition::RecognizedWithCas(_)
+            | ExtendedNameRecognition::RecognizedWithAnyCas(_) => {}
+        }
+    }
+
+    false
+}
+
 pub fn lookup(
     name: &str,
     cas_number: Option<&str>,
@@ -1916,45 +2097,226 @@ pub fn lookup(
     is_input: bool,
     raw_unit: Option<&str>,
 ) -> LookupOutcome {
-    let Some(compartment) = Compartment::from_leaf(leaf_category, is_input) else {
-        return LookupOutcome::Unmatched;
-    };
     let normalized_name = normalize_name(name);
-    let by_name = match_flow_by_name(&normalized_name, compartment);
-    let by_cas = cas_number.and_then(|cas| match_flow_by_cas(cas, &normalized_name, compartment));
-    let (flow_id, match_basis) = match (by_name, by_cas) {
-        (Some(name_flow), Some(cas_flow)) => {
-            if !same_chemical(name_flow, cas_flow) {
-                return LookupOutcome::Conflict;
-            }
-            (name_flow, "name+compartment")
-        }
-        (Some(name_flow), None) => (name_flow, "name+compartment"),
-        (None, Some(cas_flow)) => (cas_flow, "cas+compartment"),
-        (None, None) => return LookupOutcome::Unmatched,
+    let normalized_cas = cas_number.and_then(normalize_cas);
+    let compartment = if is_input
+        && leaf_category == "Resources from biosphere"
+        && matches!(
+            normalized_name.as_str(),
+            "carbon dioxide, in air" | "carbon dioxide, biogenic" | "carbon dioxide (biogenic)"
+        ) {
+        Some(Compartment::ResourceAir)
+    } else {
+        Compartment::from_leaf(leaf_category, is_input)
     };
-    let Some(entry) = ENTRIES
-        .iter()
-        .find(|entry| entry.flow == flow_id && entry.compartment == compartment)
-    else {
+
+    let probe_compartment = compartment.unwrap_or(Compartment::AirUnspecified);
+    let core_by_name = match_flow_by_name(&normalized_name, probe_compartment);
+    let core_by_cas =
+        cas_number.and_then(|cas| match_flow_by_cas(cas, &normalized_name, probe_compartment));
+    let ext_by_name = compartment.and_then(|c| extended::lookup_by_name(&normalized_name, c));
+    let ext_by_cas = compartment.and_then(|c| {
+        normalized_cas
+            .as_deref()
+            .and_then(|cas| extended::lookup_by_cas(cas, c))
+    });
+    let ext_name_recognition = extended::recognize_extended_name(&normalized_name);
+    let ext_cas_recognized = normalized_cas
+        .as_deref()
+        .is_some_and(extended::is_recognized_extended_cas);
+
+    // Check compartment-independent identifier conflicts BEFORE rejecting unsupported
+    // compartments so contradictory (name, CAS) pairs always emit `Conflict`.
+    if has_identifier_conflict(
+        core_by_name,
+        core_by_cas,
+        ext_by_name,
+        ext_by_cas,
+        ext_name_recognition,
+        normalized_cas.as_deref(),
+        ext_cas_recognized,
+    ) {
+        return LookupOutcome::Conflict;
+    }
+
+    let Some(compartment) = compartment else {
         return LookupOutcome::Unmatched;
     };
+
+    let allow_cas_fallback = !extended::is_blocked_cas_fallback_name(&normalized_name);
+    let explicit_valid_cas = normalized_cas
+        .as_deref()
+        .filter(|cas| is_valid_cas_checksum(cas));
+
+    // 1. Prefer verified core entry when present for this (flow, compartment).
+    // Never bind by name when the input carries a valid-checksum explicit CAS that disagrees
+    // with the candidate flow's canonical CAS.
+    let core_selection = match (core_by_name, core_by_cas) {
+        (Some(name_flow), _)
+            if explicit_valid_cas.is_none()
+                || core_cas_for_flow(name_flow) == explicit_valid_cas =>
+        {
+            Some((name_flow, "name+compartment"))
+        }
+        (None, Some(cas_flow)) if allow_cas_fallback => Some((cas_flow, "cas+compartment")),
+        _ => None,
+    };
+    if let Some((flow_id, match_basis)) = core_selection
+        && let Some(entry) = ENTRIES
+            .iter()
+            .find(|entry| entry.flow == flow_id && entry.compartment == compartment)
+    {
+        return build_match(
+            entry.ef31_uuid,
+            entry.ef31_name,
+            entry.target_unit,
+            compartment,
+            raw_unit,
+            is_water(flow_id),
+            match_basis,
+        );
+    }
+
+    // 2. Fall back to verified extended EF 3.1 crosswalk table.
+    let (ext_target, match_basis) = match (ext_by_name, ext_by_cas) {
+        (Some(name_entry), _)
+            if explicit_valid_cas.is_none() || name_entry.canonical_cas == explicit_valid_cas =>
+        {
+            (name_entry.target, "name+compartment")
+        }
+        (None, Some(cas_target)) if allow_cas_fallback => (cas_target, "cas+compartment"),
+        _ => return LookupOutcome::Unmatched,
+    };
+    build_match(
+        ext_target.ef31_uuid,
+        ext_target.ef31_name,
+        ext_target.target_unit,
+        compartment,
+        raw_unit,
+        false,
+        match_basis,
+    )
+}
+
+fn build_match(
+    ef31_uuid: &'static str,
+    ef31_name: &'static str,
+    target_unit: &'static str,
+    compartment: Compartment,
+    raw_unit: Option<&str>,
+    is_water_flow: bool,
+    match_basis: &'static str,
+) -> LookupOutcome {
     let Some(unit) = raw_unit else {
         return LookupOutcome::Unmatched;
     };
     let Some((unit_scale_factor, cross_property)) =
-        resolve_unit_conversion(unit, entry.target_unit, is_water(flow_id))
+        resolve_unit_conversion(unit, target_unit, is_water_flow)
     else {
         return LookupOutcome::Unmatched;
     };
     LookupOutcome::Matched(CrosswalkMatch {
-        ef31_uuid: entry.ef31_uuid,
-        ef31_name: entry.ef31_name,
-        target_unit: entry.target_unit,
+        ef31_uuid,
+        ef31_name,
+        target_unit,
+        target_category_path: compartment.canonical_category_path_for_target(target_unit),
         unit_scale_factor,
         cross_property,
         match_basis,
     })
+}
+
+fn normalize_cas(raw: &str) -> Option<String> {
+    let trimmed = raw.trim().trim_start_matches('0');
+    let mut parts = trimmed.split('-');
+    let a = parts.next()?;
+    let b = parts.next()?;
+    let c = parts.next()?;
+    if parts.next().is_some()
+        || a.is_empty()
+        || b.is_empty()
+        || c.is_empty()
+        || !a.bytes().all(|byte| byte.is_ascii_digit())
+        || !b.bytes().all(|byte| byte.is_ascii_digit())
+        || !c.bytes().all(|byte| byte.is_ascii_digit())
+    {
+        return None;
+    }
+    Some(trimmed.to_owned())
+}
+
+fn is_valid_cas_checksum(normalized_cas: &str) -> bool {
+    let digits: Vec<u32> = normalized_cas
+        .bytes()
+        .filter(|byte| *byte != b'-')
+        .filter_map(|byte| {
+            if byte.is_ascii_digit() {
+                Some(u32::from(byte - b'0'))
+            } else {
+                None
+            }
+        })
+        .collect();
+    if digits.len() < 5 {
+        return false;
+    }
+    let Some((&check_digit, payload)) = digits.split_last() else {
+        return false;
+    };
+    let checksum: u32 = payload
+        .iter()
+        .rev()
+        .enumerate()
+        .map(|(idx, &digit)| u32::try_from(idx + 1).unwrap_or(0) * digit)
+        .sum();
+    checksum % 10 == check_digit
+}
+
+fn core_cas_for_flow(flow: FlowKey) -> Option<&'static str> {
+    match flow {
+        FlowKey::Co2Fossil | FlowKey::Co2Biogenic | FlowKey::Co2LandUseChange => Some("124-38-9"),
+        FlowKey::Ch4Fossil | FlowKey::Ch4Biogenic | FlowKey::Ch4LandUseChange => Some("74-82-8"),
+        FlowKey::CoFossil | FlowKey::CoBiogenic => Some("630-08-0"),
+        FlowKey::N2o => Some("10024-97-2"),
+        FlowKey::Sf6 => Some("2551-62-4"),
+        FlowKey::So2 => Some("7446-09-5"),
+        FlowKey::Nox => Some("11104-93-1"),
+        FlowKey::No2 => Some("10102-44-0"),
+        FlowKey::No => Some("10102-43-9"),
+        FlowKey::Nh3 => Some("7664-41-7"),
+        FlowKey::Nitrate => Some("14797-55-8"),
+        FlowKey::Phosphate => Some("14265-44-2"),
+        FlowKey::Phosphorus => Some("7723-14-0"),
+        FlowKey::Ammonium => Some("14798-03-9"),
+        FlowKey::Benzene => Some("71-43-2"),
+        FlowKey::Hcl => Some("7647-01-0"),
+        FlowKey::Hf => Some("7664-39-3"),
+        FlowKey::H2s => Some("7783-06-4"),
+        FlowKey::Mercury => Some("7439-97-6"),
+        FlowKey::Lead => Some("7439-92-1"),
+        FlowKey::Cadmium => Some("7440-43-9"),
+        FlowKey::Arsenic => Some("7440-38-2"),
+        FlowKey::Chromium => Some("7440-47-3"),
+        FlowKey::Copper => Some("7440-50-8"),
+        FlowKey::Zinc => Some("7440-66-6"),
+        FlowKey::Nickel => Some("7440-02-0"),
+        FlowKey::Iron => Some("7439-89-6"),
+        FlowKey::Aluminium => Some("7429-90-5"),
+        FlowKey::Carbon14 => Some("14762-75-5"),
+        FlowKey::Radon222 => Some("14859-67-7"),
+        FlowKey::Krypton85 => Some("13983-27-2"),
+        FlowKey::Tritium => Some("10028-17-8"),
+        FlowKey::Iodine129 => Some("15046-84-1"),
+        FlowKey::Cesium137 => Some("10045-97-3"),
+        FlowKey::Uranium => Some("7440-61-1"),
+        FlowKey::WaterRiver
+        | FlowKey::WaterLake
+        | FlowKey::WaterGround
+        | FlowKey::WaterCooling
+        | FlowKey::WaterTurbine
+        | FlowKey::WaterUnspecified => Some("7732-18-5"),
+        _ => None,
+    }
 }
 
 fn same_chemical(left: FlowKey, right: FlowKey) -> bool {
@@ -2261,6 +2623,19 @@ fn resolve_unit_conversion(
             "kJ" | "KJ" => Some((Some("0.001"), false)),
             _ => None,
         },
+        "m2" => match trimmed {
+            "m2" | "m^2" | "m²" => Some((None, false)),
+            "ha" => Some((Some("10000"), false)),
+            "km2" | "km^2" | "km²" => Some((Some("1000000"), false)),
+            _ => None,
+        },
+        "m2*a" => match trimmed {
+            "m2*a" | "m2a" | "m2*yr" | "m2*year" | "m2*y" | "m^2*a" | "m²*a" => {
+                Some((None, false))
+            }
+            "ha*a" | "ha*yr" | "ha*year" => Some((Some("10000"), false)),
+            _ => None,
+        },
         _ => None,
     }
 }
@@ -2465,6 +2840,1138 @@ mod tests {
         assert_eq!(
             benzene_unknown_cas.ef31_uuid,
             "08a91e70-3ddc-11dd-9202-0050c2490048"
+        );
+    }
+
+    #[test]
+    fn extended_tables_are_strictly_sorted_and_valid() {
+        for window in extended::RECOGNIZED_EXTENDED_CAS.windows(2) {
+            assert!(
+                window[0] < window[1],
+                "RECOGNIZED_EXTENDED_CAS not strictly sorted at {window:?}"
+            );
+        }
+        for (index, entry) in extended::EXTENDED_BY_CAS.iter().enumerate() {
+            assert!(
+                Uuid::parse_str(entry.target.ef31_uuid).is_ok(),
+                "invalid extended CAS UUID at {index}"
+            );
+            assert!(
+                resolve_unit_conversion(entry.target.target_unit, entry.target.target_unit, false)
+                    .is_some(),
+                "unsupported extended CAS target unit {}",
+                entry.target.target_unit
+            );
+        }
+        for window in extended::EXTENDED_BY_CAS.windows(2) {
+            let left = (window[0].cas, window[0].compartment);
+            let right = (window[1].cas, window[1].compartment);
+            assert!(
+                left < right,
+                "EXTENDED_BY_CAS not strictly sorted at {left:?} vs {right:?}"
+            );
+        }
+        for (index, entry) in extended::EXTENDED_BY_NAME.iter().enumerate() {
+            assert!(
+                Uuid::parse_str(entry.target.ef31_uuid).is_ok(),
+                "invalid extended name UUID at {index}"
+            );
+            assert!(
+                resolve_unit_conversion(entry.target.target_unit, entry.target.target_unit, false)
+                    .is_some(),
+                "unsupported extended name target unit {}",
+                entry.target.target_unit
+            );
+        }
+        for window in extended::EXTENDED_BY_NAME.windows(2) {
+            let left = (window[0].name_key, window[0].compartment);
+            let right = (window[1].name_key, window[1].compartment);
+            assert!(
+                left < right,
+                "EXTENDED_BY_NAME not strictly sorted at {left:?} vs {right:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn extended_conflict_and_blocked_tables_are_sorted_and_exhaustive() {
+        for window in extended::CONFLICT_ONLY_NAME_CAS.windows(2) {
+            assert!(
+                window[0].0 < window[1].0,
+                "CONFLICT_ONLY_NAME_CAS not strictly sorted at {:?} vs {:?}",
+                window[0].0,
+                window[1].0
+            );
+        }
+        for window in extended::MULTI_CAS_CONFLICT_NAMES.windows(2) {
+            assert!(
+                window[0].0 < window[1].0,
+                "MULTI_CAS_CONFLICT_NAMES not strictly sorted at {:?} vs {:?}",
+                window[0].0,
+                window[1].0
+            );
+        }
+        for &(name_key, cas_list) in extended::MULTI_CAS_CONFLICT_NAMES {
+            assert!(
+                !cas_list.is_empty(),
+                "empty MULTI_CAS_CONFLICT_NAMES for {name_key:?}"
+            );
+            assert!(
+                extended::CONFLICT_ONLY_NAME_CAS
+                    .binary_search_by_key(&name_key, |&(k, _)| k)
+                    .is_err(),
+                "MULTI_CAS_CONFLICT_NAMES key {name_key:?} duplicates CONFLICT_ONLY_NAME_CAS"
+            );
+            assert!(
+                extended::EXTENDED_BY_NAME
+                    .binary_search_by_key(&name_key, |e| e.name_key)
+                    .is_err(),
+                "MULTI_CAS_CONFLICT_NAMES key {name_key:?} duplicates EXTENDED_BY_NAME"
+            );
+            for &cas in cas_list {
+                assert!(
+                    extended::is_recognized_extended_cas(cas)
+                        || match_flow_by_cas(cas, name_key, Compartment::AirUnspecified).is_some(),
+                    "MULTI_CAS_CONFLICT_NAMES entry ({name_key:?}, {cas:?}) CAS is not recognized"
+                );
+            }
+        }
+        for &(name_key, maybe_cas) in extended::CONFLICT_ONLY_NAME_CAS {
+            if let Some(cas) = maybe_cas {
+                assert!(
+                    extended::is_recognized_extended_cas(cas)
+                        || match_flow_by_cas(cas, name_key, Compartment::AirUnspecified).is_some(),
+                    "CONFLICT_ONLY_NAME_CAS entry ({name_key:?}, Some({cas:?})) CAS is not recognized"
+                );
+            }
+        }
+        for window in extended::BLOCKED_CAS_FALLBACK_NAMES.windows(2) {
+            assert!(
+                window[0] < window[1],
+                "BLOCKED_CAS_FALLBACK_NAMES not strictly sorted at {window:?}"
+            );
+        }
+        // Exhaustive invariant: every blocked CAS-fallback name must remain conflict-recognized
+        // so unrelated CAS pairings emit `Conflict` instead of silently falling to `Unmatched`.
+        for &blocked_name in extended::BLOCKED_CAS_FALLBACK_NAMES {
+            assert_ne!(
+                extended::recognize_extended_name(blocked_name),
+                extended::ExtendedNameRecognition::Unknown,
+                "BLOCKED_CAS_FALLBACK_NAMES entry {blocked_name:?} is not recognized for conflict detection"
+            );
+        }
+        // Exhaustive invariant (P2-3): every embedded canonical `ef31_name` in EXTENDED_BY_CAS
+        // and EXTENDED_BY_NAME must be recognized for conflict detection.
+        for entry in extended::EXTENDED_BY_CAS {
+            let norm = normalize_name(entry.target.ef31_name);
+            assert_ne!(
+                extended::recognize_extended_name(&norm),
+                extended::ExtendedNameRecognition::Unknown,
+                "EXTENDED_BY_CAS target ef31_name {:?} is not recognized for conflict detection",
+                entry.target.ef31_name
+            );
+        }
+        for entry in extended::EXTENDED_BY_NAME {
+            let norm = normalize_name(entry.target.ef31_name);
+            assert_ne!(
+                extended::recognize_extended_name(&norm),
+                extended::ExtendedNameRecognition::Unknown,
+                "EXTENDED_BY_NAME target ef31_name {:?} is not recognized for conflict detection",
+                entry.target.ef31_name
+            );
+        }
+    }
+
+    #[test]
+    fn extended_crosswalk_maps_bafu_ghgs_biosphere_co2_industrial_soil_elements_and_land() {
+        // Halogenated GHG (HFC-134a) by name + CAS.
+        let hfc134a = expect_matched(lookup(
+            "Ethane, 1,1,1,2-tetrafluoro-, HFC-134a",
+            Some("000811-97-2"),
+            "Emissions to air, unspecified",
+            false,
+            Some("kg"),
+        ));
+        assert_eq!(hfc134a.ef31_uuid, "fe0acd60-3ddc-11dd-a6d2-0050c2490048");
+
+        // CFC-14 (tetrafluoromethane) and HCFC-22.
+        let cfc14 = expect_matched(lookup(
+            "Methane, tetrafluoro-, CFC-14",
+            Some("000075-73-0"),
+            "Emissions to air, unspecified",
+            false,
+            Some("kg"),
+        ));
+        assert!(Uuid::parse_str(cfc14.ef31_uuid).is_ok());
+
+        // Biosphere CO2 uptake maps to canonical biogenic CO2 from air.
+        let bio_co2 = expect_matched(lookup(
+            "Carbon dioxide, in air",
+            None,
+            "Resources from biosphere",
+            true,
+            Some("kg"),
+        ));
+        assert_eq!(bio_co2.ef31_uuid, "da174fac-e567-42d3-99b5-a688913dc88e");
+        assert_eq!(
+            bio_co2.target_category_path,
+            &[
+                "Resources",
+                "Resources from air",
+                "Renewable material resources from air"
+            ]
+        );
+
+        // Other emissions to industrial soil routes to canonical non-agricultural soil.
+        let cd_ind = expect_matched(lookup(
+            "Cadmium",
+            Some("007440-43-9"),
+            "Other emissions to industrial soil",
+            false,
+            Some("kg"),
+        ));
+        assert!(Uuid::parse_str(cd_ind.ef31_uuid).is_ok());
+        assert_eq!(
+            cd_ind.target_category_path,
+            &[
+                "Emissions",
+                "Emissions to soil",
+                "Emissions to non-agricultural soil"
+            ]
+        );
+
+        // Land transformation (input: from forest) in m2 and land occupation in m2*a.
+        let land_tr = expect_matched(lookup(
+            "Transformation, from forest, extensive",
+            None,
+            "Land transformation",
+            true,
+            Some("m2"),
+        ));
+        assert_eq!(land_tr.target_unit, "m2");
+
+        let land_occ = expect_matched(lookup(
+            "Occupation, forest, intensive",
+            None,
+            "Land occupation",
+            true,
+            Some("m2a"),
+        ));
+        assert_eq!(land_occ.target_unit, "m2*a");
+
+        // Cross-table conflict: Benzene paired with Chloroform CAS (67-66-3) must Conflict.
+        assert_eq!(
+            lookup(
+                "Benzene",
+                Some("000067-66-3"),
+                "Emissions to air, unspecified",
+                false,
+                Some("kg"),
+            ),
+            LookupOutcome::Conflict
+        );
+    }
+
+    #[test]
+    fn extended_name_table_maintains_cross_compartment_cas_and_by_cas_invariants() {
+        let mut cas_by_name = std::collections::BTreeMap::<&str, Option<&str>>::new();
+        for entry in extended::EXTENDED_BY_NAME {
+            if let Some(&prev_cas) = cas_by_name.get(entry.name_key) {
+                assert_eq!(
+                    prev_cas, entry.canonical_cas,
+                    "name_key `{}` has inconsistent canonical_cas across compartments: {prev_cas:?} vs {:?} ({:?})",
+                    entry.name_key, entry.canonical_cas, entry.compartment
+                );
+            } else {
+                cas_by_name.insert(entry.name_key, entry.canonical_cas);
+            }
+
+            if let Some(cas) = entry.canonical_cas {
+                assert!(
+                    extended::is_recognized_extended_cas(cas),
+                    "canonical_cas `{cas}` for `{}` ({:?}) missing from RECOGNIZED_EXTENDED_CAS",
+                    entry.name_key,
+                    entry.compartment
+                );
+                if let Some(cas_target) = extended::lookup_by_cas(cas, entry.compartment) {
+                    assert_eq!(
+                        cas_target, entry.target,
+                        "EXTENDED_BY_NAME `{}` ({:?}) disagrees with EXTENDED_BY_CAS `{cas}`",
+                        entry.name_key, entry.compartment
+                    );
+                }
+            }
+
+            if let Some(core_flow) = match_flow_by_name(entry.name_key, entry.compartment)
+                && let Some(core_cas) = core_cas_for_flow(core_flow)
+            {
+                assert_eq!(
+                    entry.canonical_cas,
+                    Some(core_cas),
+                    "EXTENDED_BY_NAME `{}` ({:?}) canonical_cas disagrees with core flow {core_flow:?}",
+                    entry.name_key,
+                    entry.compartment
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn generic_aluminium_and_chromium_water_unspecified_resolve_generic_and_detect_speciation_conflict()
+     {
+        // Aluminium without CAS -> generic aluminium (not aluminium (iii))
+        let al_no_cas = expect_matched(lookup(
+            "Aluminium",
+            None,
+            "Emissions to water, unspecified",
+            false,
+            Some("kg"),
+        ));
+        assert_eq!(al_no_cas.ef31_uuid, "fe0acd60-3ddc-11dd-a734-0050c2490048");
+        assert_eq!(al_no_cas.ef31_name, "aluminium");
+
+        // Aluminium with matching generic CAS -> generic aluminium (no false conflict)
+        let al_generic_cas = expect_matched(lookup(
+            "Aluminium",
+            Some("7429-90-5"),
+            "Emissions to water, unspecified",
+            false,
+            Some("kg"),
+        ));
+        assert_eq!(
+            al_generic_cas.ef31_uuid,
+            "fe0acd60-3ddc-11dd-a734-0050c2490048"
+        );
+        assert_eq!(al_generic_cas.ef31_name, "aluminium");
+
+        // Aluminium with Al(III) CAS -> explicit Conflict
+        assert_eq!(
+            lookup(
+                "Aluminium",
+                Some("22537-23-1"),
+                "Emissions to water, unspecified",
+                false,
+                Some("kg"),
+            ),
+            LookupOutcome::Conflict
+        );
+
+        // Chromium without CAS -> generic chromium (not chromium (vi))
+        let cr_no_cas = expect_matched(lookup(
+            "Chromium",
+            None,
+            "Emissions to water, unspecified",
+            false,
+            Some("kg"),
+        ));
+        assert_eq!(cr_no_cas.ef31_uuid, "08a91e70-3ddc-11dd-9f75-0050c2490048");
+        assert_eq!(cr_no_cas.ef31_name, "chromium");
+
+        // Chromium with matching generic CAS -> generic chromium (no false conflict)
+        let cr_generic_cas = expect_matched(lookup(
+            "Chromium",
+            Some("7440-47-3"),
+            "Emissions to water, unspecified",
+            false,
+            Some("kg"),
+        ));
+        assert_eq!(
+            cr_generic_cas.ef31_uuid,
+            "08a91e70-3ddc-11dd-9f75-0050c2490048"
+        );
+        assert_eq!(cr_generic_cas.ef31_name, "chromium");
+
+        // Chromium with Cr(VI) CAS -> explicit Conflict
+        assert_eq!(
+            lookup(
+                "Chromium",
+                Some("18540-29-9"),
+                "Emissions to water, unspecified",
+                false,
+                Some("kg"),
+            ),
+            LookupOutcome::Conflict
+        );
+    }
+
+    #[test]
+    fn cross_compartment_extended_name_conflict_blocks_mismatched_cas_lookup() {
+        // HFC-134a is only present in air compartments; pairing it with Chloroform CAS (67-66-3)
+        // in fresh water must Conflict instead of silently binding to Chloroform.
+        assert_eq!(
+            lookup(
+                "Ethane, 1,1,1,2-tetrafluoro-, HFC-134a",
+                Some("67-66-3"),
+                "Emissions to fresh water",
+                false,
+                Some("kg"),
+            ),
+            LookupOutcome::Conflict
+        );
+        assert_eq!(
+            lookup(
+                "Ethane, 1,1,1,2-tetrafluoro-, HFC-134a",
+                Some("000067-66-3"),
+                "Emissions to fresh water",
+                false,
+                Some("kg"),
+            ),
+            LookupOutcome::Conflict
+        );
+        // Extended air-only name paired with a core CAS (Benzene) in fresh water -> Conflict.
+        assert_eq!(
+            lookup(
+                "Ethane, 1,1,1,2-tetrafluoro-, HFC-134a",
+                Some("71-43-2"),
+                "Emissions to fresh water",
+                false,
+                Some("kg"),
+            ),
+            LookupOutcome::Conflict
+        );
+        // Extended name paired with shared carbon CAS (CO2) -> Conflict.
+        assert_eq!(
+            lookup(
+                "Ethane, 1,1,1,2-tetrafluoro-, HFC-134a",
+                Some("124-38-9"),
+                "Emissions to air, unspecified",
+                false,
+                Some("kg"),
+            ),
+            LookupOutcome::Conflict
+        );
+        // Extended name with unrecognized CAS still matches in its own compartment and is
+        // Unmatched (not Conflict) in an absent compartment.
+        let hfc_unknown_cas = expect_matched(lookup(
+            "Ethane, 1,1,1,2-tetrafluoro-, HFC-134a",
+            Some("99999-99-9"),
+            "Emissions to air, unspecified",
+            false,
+            Some("kg"),
+        ));
+        assert_eq!(
+            hfc_unknown_cas.ef31_uuid,
+            "fe0acd60-3ddc-11dd-a6d2-0050c2490048"
+        );
+        assert_eq!(
+            lookup(
+                "Ethane, 1,1,1,2-tetrafluoro-, HFC-134a",
+                Some("99999-99-9"),
+                "Emissions to fresh water",
+                false,
+                Some("kg"),
+            ),
+            LookupOutcome::Unmatched
+        );
+    }
+
+    #[test]
+    fn every_compartment_canonical_category_path_resolves_in_elementary_taxonomy() {
+        let all_cases = [
+            (Compartment::AirUnspecified, "kg"),
+            (Compartment::AirUrban, "kg"),
+            (Compartment::AirNonUrban, "kg"),
+            (Compartment::AirStratosphere, "kg"),
+            (Compartment::AirLongTerm, "kg"),
+            (Compartment::AirIndoor, "kg"),
+            (Compartment::WaterFresh, "kg"),
+            (Compartment::WaterSea, "kg"),
+            (Compartment::WaterUnspecified, "kg"),
+            (Compartment::WaterLongTerm, "kg"),
+            (Compartment::SoilAgricultural, "kg"),
+            (Compartment::SoilNonAgricultural, "kg"),
+            (Compartment::SoilUnspecified, "kg"),
+            (Compartment::ResourceGround, "kg"),
+            (Compartment::ResourceGround, "MJ"),
+            (Compartment::ResourceWater, "m3"),
+            (Compartment::ResourceAir, "kg"),
+            (Compartment::LandOccupation, "m2*a"),
+            (Compartment::LandTransformation, "m2"),
+        ];
+        for (compartment, target_unit) in all_cases {
+            let path = compartment.canonical_category_path_for_target(target_unit);
+            let raw = serde_json::Map::from_iter([
+                (
+                    "flowType".to_owned(),
+                    serde_json::Value::String("ELEMENTARY_FLOW".to_owned()),
+                ),
+                (
+                    "elementaryCategorization".to_owned(),
+                    serde_json::Value::Array(
+                        path.iter()
+                            .enumerate()
+                            .map(|(level, text)| {
+                                serde_json::json!({"level": level.to_string(), "text": text})
+                            })
+                            .collect(),
+                    ),
+                ),
+            ]);
+            let entity = crate::model::CanonicalEntity {
+                entity_type: "flows".to_owned(),
+                internal_id: "00000000-0000-4000-8000-000000000001".to_owned(),
+                external_id: None,
+                name: Some("test flow".to_owned()),
+                category_path: Vec::new(),
+                raw,
+            };
+            let normalized = crate::normalization::normalize_flow(&entity)
+                .unwrap_or_else(|err| panic!("failed to normalize {compartment:?}: {err}"));
+            assert_eq!(
+                normalized.classification.match_kind, "exact-path",
+                "expected exact-path classification for {compartment:?} ({target_unit})"
+            );
+            let actual_labels: Vec<&str> = normalized
+                .classification
+                .categories
+                .iter()
+                .map(|c| c.label.as_str())
+                .collect();
+            assert_eq!(
+                actual_labels, path,
+                "label mismatch for {compartment:?} ({target_unit})"
+            );
+        }
+    }
+
+    #[test]
+    fn no_cas_names_canonical_aliases_metal_species_uranium_and_hydrates_fail_closed() {
+        // 1. Recognized extended names without canonical CAS must Conflict when paired with any
+        // recognized CAS in another compartment (never silently resolving to Chloroform / Methane).
+        assert_eq!(
+            lookup(
+                "Aldehydes, unspecified",
+                Some("67-66-3"),
+                "Emissions to fresh water",
+                false,
+                Some("kg"),
+            ),
+            LookupOutcome::Conflict
+        );
+        assert_eq!(
+            lookup(
+                "Aldehydes, unspecified",
+                Some("74-82-8"),
+                "Emissions to fresh water",
+                false,
+                Some("kg"),
+            ),
+            LookupOutcome::Conflict
+        );
+        assert_eq!(
+            lookup(
+                "Aldehydes, unspecified",
+                Some("99999-99-9"),
+                "Emissions to fresh water",
+                false,
+                Some("kg"),
+            ),
+            LookupOutcome::Unmatched
+        );
+
+        // 2. Canonical EF names (parenthesized oxidation states & short refrigerant codes) must
+        // never bypass speciation or cross-compartment conflict detection.
+        assert_eq!(
+            lookup(
+                "Chromium (VI)",
+                Some("7440-47-3"),
+                "Emissions to water, unspecified",
+                false,
+                Some("kg"),
+            ),
+            LookupOutcome::Conflict
+        );
+        assert_eq!(
+            lookup(
+                "HFC-134a",
+                Some("67-66-3"),
+                "Emissions to fresh water",
+                false,
+                Some("kg"),
+            ),
+            LookupOutcome::Conflict
+        );
+
+        // 3. Verified EF 3.1 oxidation-state CAS numbers outside mappable targets must Conflict
+        // with generic metal names instead of silently binding to the elemental metal.
+        for (metal, species_cas) in [
+            ("Copper", "15158-11-9"),
+            ("Iron", "15438-31-0"),
+            ("Iron", "20074-52-6"),
+            ("Arsenic", "17428-41-0"),
+        ] {
+            assert_eq!(
+                lookup(
+                    metal,
+                    Some(species_cas),
+                    "Emissions to water, unspecified",
+                    false,
+                    Some("kg"),
+                ),
+                LookupOutcome::Conflict,
+                "expected Conflict for {metal} + {species_cas}"
+            );
+        }
+    }
+
+    #[test]
+    fn uranium_isotopes_hydrates_mixtures_and_cerium_fail_closed() {
+        // Uranium resource with generic CAS 7440-61-1 stays matched, Uranium-238 matches only
+        // by explicit isotope name, and Uranium alpha with 7440-61-1 fails closed (Unmatched).
+        let u_res = expect_matched(lookup(
+            "Uranium",
+            Some("7440-61-1"),
+            "Resources from ground",
+            true,
+            Some("MJ"),
+        ));
+        assert_eq!(u_res.ef31_uuid, "3e4d2966-6556-11dd-ad8b-0800200c9a66");
+        assert_eq!(
+            u_res.target_category_path,
+            &[
+                "Resources",
+                "Resources from ground",
+                "Non-renewable energy resources from ground"
+            ]
+        );
+        assert_eq!(
+            lookup(
+                "Uranium alpha",
+                Some("7440-61-1"),
+                "Emissions to air, unspecified",
+                false,
+                Some("kBq"),
+            ),
+            LookupOutcome::Unmatched
+        );
+        let u238 = expect_matched(lookup(
+            "Uranium-238",
+            Some("7440-61-1"),
+            "Emissions to air, unspecified",
+            false,
+            Some("kBq"),
+        ));
+        assert_eq!(u238.ef31_uuid, "08a91e70-3ddc-11dd-9c44-0050c2490048");
+        assert_eq!(
+            lookup(
+                "Uranium-238",
+                Some("67-66-3"),
+                "Emissions to air, unspecified",
+                false,
+                Some("kBq"),
+            ),
+            LookupOutcome::Conflict
+        );
+    }
+
+    #[test]
+    fn blocked_hydrates_mixtures_cerium_and_ionic_metals_fail_closed() {
+        // Unsupported hydrate/mixture mass equivalences, generic cerium, and unverified ionic
+        // metal aliases fail closed to Unmatched even when paired with their former/parent CAS
+        // (raw or zero-padded), and report Conflict when paired with an unrelated CAS.
+        for (name, parent_cas, padded_cas, leaf, is_input, unit) in [
+            (
+                "Metam-sodium dihydrate",
+                "137-42-8",
+                "000137-42-8",
+                "Emissions to agricultural soil",
+                false,
+                "kg",
+            ),
+            (
+                "Azadirachtin A+B",
+                "11141-17-6",
+                "011141-17-6",
+                "Emissions to agricultural soil",
+                false,
+                "kg",
+            ),
+            (
+                "Cerium",
+                "7440-45-1",
+                "007440-45-1",
+                "Emissions to fresh water",
+                false,
+                "kg",
+            ),
+            (
+                "Uranium alpha",
+                "7440-61-1",
+                "007440-61-1",
+                "Emissions to air, unspecified",
+                false,
+                "kBq",
+            ),
+            (
+                "Arsenic, ion",
+                "7440-38-2",
+                "007440-38-2",
+                "Emissions to air, unspecified",
+                false,
+                "kg",
+            ),
+            (
+                "Iron, ion",
+                "7439-89-6",
+                "007439-89-6",
+                "Emissions to water, unspecified",
+                false,
+                "kg",
+            ),
+            (
+                "Copper ion",
+                "7440-50-8",
+                "007440-50-8",
+                "Emissions to urban air close to ground",
+                false,
+                "kg",
+            ),
+            (
+                "Rhenium(2+)",
+                "7440-15-5",
+                "007440-15-5",
+                "Resources from ground",
+                true,
+                "kg",
+            ),
+        ] {
+            for cas in [None, Some(parent_cas), Some(padded_cas)] {
+                assert_eq!(
+                    lookup(name, cas, leaf, is_input, Some(unit)),
+                    LookupOutcome::Unmatched,
+                    "{name} with cas={cas:?} must not fall back via CAS"
+                );
+            }
+            assert_eq!(
+                lookup(name, Some("67-66-3"), leaf, is_input, Some(unit)),
+                LookupOutcome::Conflict,
+                "{name} with unrelated CAS must report Conflict"
+            );
+        }
+    }
+
+    #[test]
+    fn strontium_cesium_ions_short_aliases_and_unsupported_compartment_conflicts() {
+        // P1-1 & P2-2: Bidirectional oxidation-state & distinct ion checks (Strontium (II),
+        // Cesium (I), Sodium/Sodium ion, plus catalogued metal ions) never silently resolve.
+        for (name, cas, leaf) in [
+            ("Strontium", "22537-39-9", "Emissions to water, unspecified"),
+            (
+                "Strontium (II)",
+                "7440-24-6",
+                "Emissions to water, unspecified",
+            ),
+            ("Cesium", "18459-37-5", "Emissions to fresh water"),
+            ("Cesium (I)", "7440-46-2", "Emissions to fresh water"),
+            ("Sodium", "17341-25-2", "Emissions to fresh water"),
+            ("Sodium, ion", "7440-23-5", "Emissions to fresh water"),
+            ("Sodium, ion", "67-66-3", "Emissions to fresh water"),
+            ("Lithium", "17341-24-1", "Emissions to fresh water"),
+            ("Lithium, ion", "7439-93-2", "Emissions to fresh water"),
+            ("Tin", "22537-50-4", "Emissions to fresh water"),
+            ("Tin, ion", "7440-31-5", "Emissions to fresh water"),
+            ("Vanadium", "22541-77-1", "Emissions to fresh water"),
+            ("Vanadium, ion", "7440-62-2", "Emissions to fresh water"),
+        ] {
+            assert_eq!(
+                lookup(name, Some(cas), leaf, false, Some("kg")),
+                LookupOutcome::Conflict,
+                "{name} + {cas} in {leaf} must fail closed to Conflict"
+            );
+        }
+
+        // P1-2 & P1-3: Space-separated and hyphenated short halon/refrigerant/PFC/FC/HCC aliases
+        // plus embedded canonical ef31_names fail closed against unrelated extended and core CAS.
+        for alias in [
+            "Halon 1211",
+            "Halon-1211",
+            "Halon-2402",
+            "Halon 2402",
+            "FC 14",
+            "FC-14",
+            "FC 13B1",
+            "CFC 13B1",
+            "FC 114B2",
+            "CFC-212ca",
+            "HCFC-226da",
+            "HFC-227ea",
+            "R-142b",
+            "PFC-14",
+            "PFC 14",
+            "PFC-116",
+            "PFC 116",
+            "HCC-30",
+            "HCC 30",
+            "HFC 134a",
+            "CFC 11",
+            "Halon 1301",
+            "4-amino-3,5,6-trichloropyridine-2-carboxylic acid",
+        ] {
+            assert_eq!(
+                lookup(
+                    alias,
+                    Some("67-66-3"),
+                    "Emissions to fresh water",
+                    false,
+                    Some("kg"),
+                ),
+                LookupOutcome::Conflict,
+                "{alias} + chloroform CAS must fail closed to Conflict"
+            );
+            assert_eq!(
+                lookup(
+                    alias,
+                    Some("74-82-8"),
+                    "Emissions to air, unspecified",
+                    false,
+                    Some("kg"),
+                ),
+                LookupOutcome::Conflict,
+                "{alias} + methane CAS must fail closed to Conflict"
+            );
+        }
+
+        // P2-1: Unsupported compartments still detect compartment-independent identifier conflicts
+        // while keeping valid/consistent pairs Unmatched.
+    }
+
+    #[test]
+    fn unsupported_compartments_still_detect_identifier_conflicts() {
+        assert_eq!(
+            lookup(
+                "HFC-134a",
+                Some("67-66-3"),
+                "Emissions to soil, unspecified (long-term)",
+                false,
+                Some("kg"),
+            ),
+            LookupOutcome::Conflict
+        );
+        assert_eq!(
+            lookup(
+                "Methane",
+                Some("124-38-9"),
+                "Emissions to soil, unspecified (long-term)",
+                false,
+                Some("kg"),
+            ),
+            LookupOutcome::Conflict
+        );
+        assert_eq!(
+            lookup(
+                "Carbon dioxide",
+                Some("124-38-9"),
+                "Emissions to soil, unspecified (long-term)",
+                false,
+                Some("kg"),
+            ),
+            LookupOutcome::Unmatched
+        );
+    }
+
+    #[test]
+    fn multi_cas_paraquat_and_mecoprop_p_disambiguate_by_explicit_cas() {
+        // P1 (multi-CAS agricultural soil disambiguation): Paraquat and Mecoprop-p require
+        // explicit matching CAS and fail closed when given the distinct catalogued salt/racemate
+        // CAS or absent CAS, while still emitting Conflict on unrelated CAS.
+        let paraquat_cation = expect_matched(lookup(
+            "Paraquat",
+            Some("4685-14-7"),
+            "Emissions to agricultural soil",
+            false,
+            Some("kg"),
+        ));
+        assert_eq!(paraquat_cation.ef31_name, "1,1'-dimethyl-4,4'-bipyridinium");
+        assert_eq!(
+            lookup(
+                "Paraquat",
+                Some("1910-42-5"),
+                "Emissions to agricultural soil",
+                false,
+                Some("kg"),
+            ),
+            LookupOutcome::Unmatched
+        );
+        assert_eq!(
+            lookup(
+                "Paraquat",
+                None,
+                "Emissions to agricultural soil",
+                false,
+                Some("kg"),
+            ),
+            LookupOutcome::Unmatched
+        );
+        assert_eq!(
+            lookup(
+                "Paraquat",
+                Some("67-66-3"),
+                "Emissions to agricultural soil",
+                false,
+                Some("kg"),
+            ),
+            LookupOutcome::Conflict
+        );
+
+        let mecoprop_r = expect_matched(lookup(
+            "Mecoprop-p",
+            Some("16484-77-8"),
+            "Emissions to agricultural soil",
+            false,
+            Some("kg"),
+        ));
+        assert_eq!(
+            mecoprop_r.ef31_name,
+            "(R)-2-(4-chloro-2-methylphenoxy)propionic acid"
+        );
+        assert_eq!(
+            lookup(
+                "Mecoprop-p",
+                Some("7085-19-0"),
+                "Emissions to agricultural soil",
+                false,
+                Some("kg"),
+            ),
+            LookupOutcome::Unmatched
+        );
+        assert_eq!(
+            lookup(
+                "Mecoprop-p",
+                None,
+                "Emissions to agricultural soil",
+                false,
+                Some("kg"),
+            ),
+            LookupOutcome::Unmatched
+        );
+        assert_eq!(
+            lookup(
+                "Mecoprop-p",
+                Some("67-66-3"),
+                "Emissions to agricultural soil",
+                false,
+                Some("kg"),
+            ),
+            LookupOutcome::Conflict
+        );
+    }
+
+    #[test]
+    fn additional_short_code_aliases_fail_closed_on_unrelated_cas() {
+        for alias in [
+            "HCC 1130t",
+            "R 270aa",
+            "R 270fa",
+            "R 270fb",
+            "R 31",
+            "HCFC-224",
+            "Halon-2404",
+            "HBFC-22B1",
+            "HFO-1234yf",
+            "HFE-125",
+            "Freon 11",
+            "Freon 12-B2",
+            "Freon R-22",
+            "Refrigerant R134a",
+            "HFA 134a",
+            "R-C 318",
+            "PFC-9-1-18",
+            "Fluorocarbon 12-B2",
+            "Arcton 134a",
+            "Frigen 11",
+            "refrigerantr134a",
+            "refrigerantr22",
+            "refrigerantgasr1150",
+            "Freon(R) 11",
+            "Genetron(R) 113",
+            "algofrene(r)22",
+            "forane\u{00e2}\u{00ae}134a",
+            "solkane\u{00e2}\u{00ae}134a",
+            "suva\u{00e2}\u{00ae}236fa",
+        ] {
+            assert_eq!(
+                lookup(
+                    alias,
+                    Some("74-82-8"),
+                    "Emissions to air, unspecified",
+                    false,
+                    Some("kg"),
+                ),
+                LookupOutcome::Conflict,
+                "{alias} + methane CAS must fail closed to Conflict"
+            );
+            assert_eq!(
+                lookup(
+                    alias,
+                    Some("67-66-3"),
+                    "Emissions to fresh water",
+                    false,
+                    Some("kg"),
+                ),
+                LookupOutcome::Conflict,
+                "{alias} + chloroform CAS must fail closed to Conflict"
+            );
+            assert_eq!(
+                lookup(alias, Some("74-82-8"), "Unsupported", false, Some("kg")),
+                LookupOutcome::Conflict,
+                "{alias} + methane CAS in unsupported category must fail closed to Conflict"
+            );
+            assert_eq!(
+                lookup(alias, Some("67-66-3"), "", false, Some("kg")),
+                LookupOutcome::Conflict,
+                "{alias} + chloroform CAS in missing category must fail closed to Conflict"
+            );
+        }
+        // Refrigerant R20 legitimately identifies chloroform (67-66-3) and conflicts with methane.
+        assert_eq!(
+            lookup(
+                "Refrigerant R20",
+                Some("74-82-8"),
+                "Emissions to air, unspecified",
+                false,
+                Some("kg"),
+            ),
+            LookupOutcome::Conflict
+        );
+        let r20_chloroform = expect_matched(lookup(
+            "Refrigerant R20",
+            Some("67-66-3"),
+            "Emissions to fresh water",
+            false,
+            Some("kg"),
+        ));
+        assert_eq!(r20_chloroform.ef31_name, "chloroform");
+    }
+
+    #[test]
+    fn synonym_collisions_and_valid_checksum_cas_mismatches_fail_closed() {
+        // Explicit-CAS disambiguation for catalog acid/salt and isomer synonym collisions.
+        let acid_24d = expect_matched(lookup(
+            "2,4-D",
+            Some("94-75-7"),
+            "Emissions to agricultural soil",
+            false,
+            Some("kg"),
+        ));
+        assert_eq!(acid_24d.ef31_uuid, "08a91e70-3ddc-11dd-918a-0050c2490048");
+        assert_eq!(
+            lookup(
+                "2,4-D",
+                Some("2702-72-9"),
+                "Emissions to agricultural soil",
+                false,
+                Some("kg"),
+            ),
+            LookupOutcome::Unmatched
+        );
+        assert_eq!(
+            lookup(
+                "2,4-D",
+                None,
+                "Emissions to agricultural soil",
+                false,
+                Some("kg"),
+            ),
+            LookupOutcome::Unmatched
+        );
+        assert_eq!(
+            lookup(
+                "2,4-D",
+                Some("67-66-3"),
+                "Emissions to agricultural soil",
+                false,
+                Some("kg"),
+            ),
+            LookupOutcome::Conflict
+        );
+
+        let dcp = expect_matched(lookup(
+            "Phenol, 2,4-dichloro-",
+            Some("120-83-2"),
+            "Emissions to urban air close to ground",
+            false,
+            Some("kg"),
+        ));
+        assert_eq!(dcp.ef31_name, "2,4-dichlorophenol");
+        assert_eq!(
+            lookup(
+                "Phenol, 2,4-dichloro-",
+                Some("3757-76-4"),
+                "Emissions to urban air close to ground",
+                false,
+                Some("kg"),
+            ),
+            LookupOutcome::Unmatched
+        );
+
+        let dce = expect_matched(lookup(
+            "Ethene, 1,2-dichloro-",
+            Some("540-59-0"),
+            "Emissions to air, unspecified",
+            false,
+            Some("kg"),
+        ));
+        assert_eq!(dce.ef31_name, "1,2-dichloroethylene");
+        for isomer_cas in ["156-59-2", "156-60-5"] {
+            assert_eq!(
+                lookup(
+                    "Ethene, 1,2-dichloro-",
+                    Some(isomer_cas),
+                    "Emissions to air, unspecified",
+                    false,
+                    Some("kg"),
+                ),
+                LookupOutcome::Unmatched
+            );
+        }
+    }
+
+    #[test]
+    fn valid_checksum_explicit_cas_mismatch_blocks_name_fallback() {
+        // Valid-checksum explicit CAS that disagrees with a name's canonical CAS must never
+        // bind to the wrong chemical (even when the alternative CAS is not in RECOGNIZED_EXTENDED_CAS).
+        for (name, alt_cas, leaf) in [
+            ("Xylene", "106-42-3", "Emissions to air, unspecified"),
+            ("Butane", "87741-01-3", "Emissions to air, unspecified"),
+            (
+                "Sulfuric acid",
+                "39156-41-7",
+                "Emissions to urban air close to ground",
+            ),
+            ("Chloride", "563-41-7", "Emissions to fresh water"),
+            (
+                "Aldehydes, unspecified",
+                "106-42-3",
+                "Emissions to air, unspecified",
+            ),
+            ("Benzene", "106-42-3", "Emissions to air, unspecified"),
+        ] {
+            assert_eq!(
+                lookup(name, Some(alt_cas), leaf, false, Some("kg")),
+                LookupOutcome::Unmatched,
+                "{name} with valid alternative CAS {alt_cas} must fail closed"
+            );
+        }
+        // Known conflicting catalog CAS numbers still emit explicit Conflict.
+        assert_eq!(
+            lookup(
+                "1-Propanol",
+                Some("78-83-1"),
+                "Emissions to air, unspecified",
+                false,
+                Some("kg"),
+            ),
+            LookupOutcome::Conflict
+        );
+        assert_eq!(
+            lookup(
+                "Benzene, 1,2-dichloro-",
+                Some("25321-22-6"),
+                "Emissions to air, unspecified",
+                false,
+                Some("kg"),
+            ),
+            LookupOutcome::Conflict
         );
     }
 }
