@@ -55,6 +55,26 @@ pub(super) fn lookup_by_name(
         .map(|idx| &EXTENDED_BY_NAME[idx])
 }
 
+/// Returns the canonical CAS for `normalized_name` if it appears in `EXTENDED_BY_NAME`
+/// in any compartment with a single consistent `canonical_cas`.
+pub(super) fn recognized_canonical_cas_for_name(normalized_name: &str) -> Option<&'static str> {
+    let idx = EXTENDED_BY_NAME.partition_point(|entry| entry.name_key < normalized_name);
+    let mut cas: Option<&'static str> = None;
+    for entry in &EXTENDED_BY_NAME[idx..] {
+        if entry.name_key != normalized_name {
+            break;
+        }
+        if let Some(entry_cas) = entry.canonical_cas {
+            match cas {
+                None => cas = Some(entry_cas),
+                Some(existing) if existing == entry_cas => {}
+                Some(_) => return None,
+            }
+        }
+    }
+    cas
+}
+
 pub(super) fn is_recognized_extended_cas(cas: &str) -> bool {
     RECOGNIZED_EXTENDED_CAS.binary_search(&cas).is_ok()
 }
@@ -12638,10 +12658,10 @@ pub(super) const EXTENDED_BY_NAME: &[ExtendedNameEntry] = &[
     ExtendedNameEntry {
         name_key: "aluminium",
         compartment: Compartment::WaterUnspecified,
-        canonical_cas: Some("22537-23-1"),
+        canonical_cas: Some("7429-90-5"),
         target: ExtendedTarget {
-            ef31_uuid: "c9b156f3-7d47-4bb2-ad51-385b54c8612a",
-            ef31_name: "aluminium (iii)",
+            ef31_uuid: "fe0acd60-3ddc-11dd-a734-0050c2490048",
+            ef31_name: "aluminium",
             target_unit: "kg",
         },
     },
@@ -15128,10 +15148,10 @@ pub(super) const EXTENDED_BY_NAME: &[ExtendedNameEntry] = &[
     ExtendedNameEntry {
         name_key: "chromium",
         compartment: Compartment::WaterUnspecified,
-        canonical_cas: Some("18540-29-9"),
+        canonical_cas: Some("7440-47-3"),
         target: ExtendedTarget {
-            ef31_uuid: "4d9a8790-3ddd-11dd-9c1d-0050c2490048",
-            ef31_name: "chromium (vi)",
+            ef31_uuid: "08a91e70-3ddc-11dd-9f75-0050c2490048",
+            ef31_name: "chromium",
             target_unit: "kg",
         },
     },

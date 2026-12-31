@@ -479,6 +479,9 @@ fn assert_units_missing_amounts_and_crosswalk(
     assert_eq!(meta(cd_ind)["unitName"], "kg");
     assert_eq!(meta(cd_ind)["crosswalkMatched"], true);
     assert_eq!(meta(cd_ind)["crosswalkVersion"], "bafu-ecospold1-ef31.v2");
+
+    assert_crosswalk_flow_categorizations(exchanges, flows);
+
     assert_eq!(
         meta(ex_by_num(exchanges, "75"))["amountNormalization"]["crossProperty"],
         true
@@ -499,6 +502,54 @@ fn assert_units_missing_amounts_and_crosswalk(
     assert_eq!(ex_by_num(exchanges, "84")["meanAmount"], "0.25");
     assert_eq!(meta(ex_by_num(exchanges, "84"))["unitName"], "kg");
     assert_eq!(meta(ex_by_num(exchanges, "84"))["crosswalkMatched"], false);
+}
+
+fn assert_crosswalk_flow_categorizations(exchanges: &[Value], flows: &BTreeMap<String, Value>) {
+    // Cross-compartment crosswalk matches must synchronize the emitted Flow JSON's
+    // elementary categorization to the canonical EF 3.1 compartment while preserving
+    // original EcoSpold1 categories in sourceTrace.
+    let bio_co2_fid = ex_by_num(exchanges, "85")["referenceToFlowDataSet"]["@refObjectId"]
+        .as_str()
+        .unwrap();
+    let bio_co2_cats: Vec<&str> = flows[bio_co2_fid]["flowDataSet"]["flowInformation"]
+        ["dataSetInformation"]["classificationInformation"]["common:elementaryFlowCategorization"]
+        ["common:category"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|cat| cat["#text"].as_str().unwrap())
+        .collect();
+    assert_eq!(bio_co2_cats, vec!["Resources", "Resources from air"]);
+    assert_eq!(
+        flows[bio_co2_fid]["flowDataSet"]["flowInformation"]["dataSetInformation"]["common:other"]
+            ["tidasimport:sourceTrace"]["payload"]["sourceClassification"]["subCategory"],
+        "biotic"
+    );
+
+    let cd_ind_fid = ex_by_num(exchanges, "86")["referenceToFlowDataSet"]["@refObjectId"]
+        .as_str()
+        .unwrap();
+    let cd_ind_cats: Vec<&str> = flows[cd_ind_fid]["flowDataSet"]["flowInformation"]
+        ["dataSetInformation"]["classificationInformation"]["common:elementaryFlowCategorization"]
+        ["common:category"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|cat| cat["#text"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        cd_ind_cats,
+        vec![
+            "Emissions",
+            "Emissions to soil",
+            "Emissions to non-agricultural soil"
+        ]
+    );
+    assert_eq!(
+        flows[cd_ind_fid]["flowDataSet"]["flowInformation"]["dataSetInformation"]["common:other"]["tidasimport:sourceTrace"]
+            ["payload"]["sourceClassification"]["subCategory"],
+        "industrial"
+    );
 }
 
 fn assert_issues_and_mapping(out_a: &Path) {

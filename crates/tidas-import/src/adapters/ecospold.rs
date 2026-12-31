@@ -855,6 +855,21 @@ fn resolve_flow_entity(
         });
         match outcome {
             LookupOutcome::Matched(matched) => {
+                // Synchronize the canonical elementary categorization with the matched EF 3.1
+                // target compartment (for example biosphere CO2 uptake -> Resources from air,
+                // industrial soil -> Emissions to non-agricultural soil). The original EcoSpold1
+                // category/subCategory remain preserved in `sourceClassification` / `sourceTrace`.
+                raw.insert(
+                    "elementaryCategorization".to_owned(),
+                    Value::Array(
+                        matched
+                            .target_category_path
+                            .iter()
+                            .enumerate()
+                            .map(|(level, text)| json!({"level": level.to_string(), "text": text}))
+                            .collect(),
+                    ),
+                );
                 crosswalk = Some(matched);
                 cross_property = matched.cross_property;
                 (
