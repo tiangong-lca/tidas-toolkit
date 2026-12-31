@@ -29,9 +29,9 @@ checkPaths:
   - .github/actions/native-xml/**
   - .githooks/pre-push
   - scripts/**
-lastReviewedAt: 2026-12-30
-lastReviewedCommit: 434e7d901d3590ae439de6f2d28e8a753d7d569c
-lastReviewedNote: "Issue #360: Documented EcoSpold1 non-urban air subcompartment precedence, crosswalk_identifier_conflict diagnostics, and unit/dimension-checked provider fallback in tidas-import."
+lastReviewedAt: 2026-12-31
+lastReviewedCommit: 91af6f6ca5d1a1c1362c35e5ce8953f7a3f0b5ec
+lastReviewedNote: "Issue #362: Documented expanded EcoSpold1/BAFU -> EF 3.1 crosswalk v2 (bafu-ecospold1-ef31.v2) and dedicated extended lookup module in tidas-import."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
@@ -176,8 +176,9 @@ normalized TIDAS allocations, handles BAFU singular/waste/immaterial
 compartments (matching non-urban/low-population/high-stack air subcompartments
 before urban air), long locations, and SI unit conversions, and maps verified
 EcoSpold 1 elementary flows via the Rust-embedded versioned
-`bafu-ecospold1-ef31.v1` crosswalk in
-`crates/tidas-import/src/normalization/ecospold_ef31_crosswalk.rs` (keeping
+`bafu-ecospold1-ef31.v2` crosswalk in
+`crates/tidas-import/src/normalization/ecospold_ef31_crosswalk.rs` and
+`ecospold_ef31_crosswalk_extended.rs` (keeping
 `assets/asset-lock.v1.json` untouched) while warning via
 `crosswalk_identifier_conflict` on conflicting recognized name/CAS identifiers
 and `unmapped_elementary_flow` for unmapped elementary flows.

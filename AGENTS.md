@@ -33,9 +33,9 @@ checkPaths:
   - .github/workflows/**
   - .github/actions/native-xml/**
   - .githooks/pre-push
-lastReviewedAt: 2026-12-30
-lastReviewedCommit: 434e7d901d3590ae439de6f2d28e8a753d7d569c
-lastReviewedNote: "Issue #360: Reviewed repo contract for EcoSpold1 non-urban air precedence, crosswalk name/CAS conflict diagnostics, and unit/dimension-checked provider fallback; crate ownership, asset locks, and CLI boundaries are unchanged."
+lastReviewedAt: 2026-12-31
+lastReviewedCommit: 91af6f6ca5d1a1c1362c35e5ce8953f7a3f0b5ec
+lastReviewedNote: "Issue #362: Reviewed repo contract for expanded EcoSpold1/BAFU -> EF 3.1 elementary flow crosswalk v2 (bafu-ecospold1-ef31.v2, industrial soil & land occupation/transformation compartments, biosphere CO2 uptake); crate ownership, asset locks, and CLI boundaries are unchanged."
 related:
   - .docpact/config.yaml
   - docs/agents/repo-architecture.md

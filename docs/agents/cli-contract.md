@@ -28,9 +28,9 @@ checkPaths:
   - contracts/**
   - README.md
   - README_CN.md
-lastReviewedAt: 2026-12-30
-lastReviewedCommit: 434e7d901d3590ae439de6f2d28e8a753d7d569c
-lastReviewedNote: "Issue #360: Documented EcoSpold1 non-urban air subcompartment precedence, crosswalk_identifier_conflict warnings for disagreeing name/CAS identifiers, and unit/dimension-checked provider name fallback."
+lastReviewedAt: 2026-12-31
+lastReviewedCommit: 91af6f6ca5d1a1c1362c35e5ce8953f7a3f0b5ec
+lastReviewedNote: "Issue #362: Documented expanded EcoSpold1/BAFU -> EF 3.1 crosswalk v2 (bafu-ecospold1-ef31.v2) covering CAS/name mappings across EF 3.1 compartments, industrial soil, biosphere CO2 uptake, and land occupation/transformation units."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
@@ -308,8 +308,10 @@ and `pkm`) with exact amount/bound and normal-distribution `2*SD` rescaling
 while leaving dimensionless log-normal dispersion unchanged, preserves merged
 flow metadata across datasets, excludes drifting `category`/`subCategory`
 labels from generated technosphere UUIDv5 flow seeds, and applies the versioned
-`bafu-ecospold1-ef31.v1` elementary-flow crosswalk to verified canonical EF 3.1
-UUIDs and reference units while emitting `crosswalk_identifier_conflict` when
+`bafu-ecospold1-ef31.v2` elementary-flow crosswalk to verified canonical EF 3.1
+UUIDs and reference units (including extended halogenated GHG, organic/inorganic
+pollutant, biosphere CO2 uptake, industrial soil, mineral/element resource, and
+land-use entries) while emitting `crosswalk_identifier_conflict` when
 recognized name and CAS identifiers disagree and `unmapped_elementary_flow`
 warnings for unmapped EcoSpold1 elementary flows.
 
