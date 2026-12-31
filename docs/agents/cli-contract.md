@@ -303,8 +303,9 @@ subcompartments before urban air), `Waste`/`Waste / ecopoints 97`/`Waste to ...`
 `Immaterial emission(s)` compartments plus long BAFU locations, expands SI unit
 canonicalization (`t`/`tonne`/`Mg`/`g`/`mg` -> `kg`, `l`/`L`/`dm3` -> `m3`,
 `km`/`cm`/`mm` -> `m`, `Bq`/`MBq` -> `kBq`, `kWh`/`MWh`/`Wh`/`GJ`/`kJ` -> `MJ`,
-`Nm3` -> `m3`, `unit`/`item`/`piece` -> `p`, preserving `m2a`, `m2*a`, `tkm`,
-and `pkm`) with exact amount/bound and normal-distribution `2*SD` rescaling
+`Nm3` -> `m3`, `unit`/`item`/`piece` -> `p`, preserving general `m2a`, `m2*a`,
+`tkm`, and `pkm` while matched EF 3.1 land-occupation crosswalk flows normalize
+`m2a` -> `m2*a`) with exact amount/bound and normal-distribution `2*SD` rescaling
 while leaving dimensionless log-normal dispersion unchanged, preserves merged
 flow metadata across datasets, excludes drifting `category`/`subCategory`
 labels from generated technosphere UUIDv5 flow seeds, and applies the versioned

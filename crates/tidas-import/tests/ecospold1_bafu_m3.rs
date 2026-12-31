@@ -519,7 +519,14 @@ fn assert_crosswalk_flow_categorizations(exchanges: &[Value], flows: &BTreeMap<S
         .iter()
         .map(|cat| cat["#text"].as_str().unwrap())
         .collect();
-    assert_eq!(bio_co2_cats, vec!["Resources", "Resources from air"]);
+    assert_eq!(
+        bio_co2_cats,
+        vec![
+            "Resources",
+            "Resources from air",
+            "Renewable material resources from air"
+        ]
+    );
     assert_eq!(
         flows[bio_co2_fid]["flowDataSet"]["flowInformation"]["dataSetInformation"]["common:other"]
             ["tidasimport:sourceTrace"]["payload"]["sourceClassification"]["subCategory"],

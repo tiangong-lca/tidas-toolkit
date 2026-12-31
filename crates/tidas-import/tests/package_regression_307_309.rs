@@ -417,7 +417,10 @@ fn assert_ecospold1_flow_semantics(tidas_dir: &Path) {
         nitrate_leaves["Emissions to water, unspecified"]
     );
     assert!(collected.elem_leaves_by_name["Zinc"].contains_key("Emissions to agricultural soil"));
-    assert!(collected.elem_leaves_by_name["Iron"].contains_key("Resources from ground"));
+    assert!(
+        collected.elem_leaves_by_name["Iron"]
+            .contains_key("Non-renewable element resources from ground")
+    );
     assert!(
         collected.elem_leaves_by_name["Wood, soft, standing"]
             .contains_key("Resources from biosphere")
