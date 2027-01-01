@@ -99,7 +99,8 @@ pub fn administrative_for_entity(category: &str, entity: &CanonicalEntity, proce
         .raw
         .get("version")
         .and_then(Value::as_str)
-        .filter(|value| !value.trim().is_empty())
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
         .unwrap_or(DEFAULT_VERSION);
     administrative_version(category, &entity.internal_id, process, version)
 }
