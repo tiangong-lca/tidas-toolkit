@@ -58,7 +58,7 @@ active Python tree after the Rust parity and cutover gates passed.
 | `tidas-contracts` | versioned reports, diagnostics, artifacts, completeness, and exit classes |
 | `tidas-runtime` | cancellation, explicit memory reservations, bounded queues, and streaming JSONL spool summaries |
 | `tidas-assets` | executable asset embedding, classification, integrity, and deterministic lock |
-| `tidas-xml` | strict streaming XML inspection plus the serialized libxml2/libxslt compatibility boundary |
+| `tidas-xml` | strict streaming XML inspection plus the serialized libxml2 XSD compatibility boundary |
 | `tidas-cli` | final command tree, output routing, parse guidance, and thin domain dispatch only |
 
 The final removal slice (#126) re-ran this inventory and established the

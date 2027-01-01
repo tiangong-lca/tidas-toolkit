@@ -155,14 +155,14 @@ The native release workflow qualifies one exact `tidas` binary for Linux
 x86_64/ARM64, macOS Apple Silicon, and Windows x86_64. It builds every
 archive twice, compares the bytes, verifies SHA-256, runs packaged `version`,
 help, JSON `version`, and `ruleset` probes, generates an SPDX SBOM, and creates
-GitHub OIDC provenance/SBOM attestations. Pinned static libxml2/libxslt inputs
+GitHub OIDC provenance/SBOM attestations. Pinned static libxml2 inputs
 keep the archives independent of Homebrew, vcpkg, Java, Node.js, or a
 development toolchain at runtime.
 
 The same `v<version>` release publishes the `tidas` source package and all
 reusable domain crates to crates.io before the immutable GitHub Release is
-created. Developers who already have Rust 1.98.1+ and the platform libxml2 /
-libxslt development dependencies can install the unified executable from
+created. Developers who already have Rust 1.98.1+ and the platform libxml2
+development dependencies can install the unified executable from
 source:
 
 ```bash
@@ -203,7 +203,7 @@ download. macOS Intel and Windows ARM64 are not supported.
 
 ## Development
 
-Rust 1.98.1 or newer is required. Install the platform libxml2/libxslt development packages, then run:
+Rust 1.98.1 or newer is required. Install the platform libxml2 development packages, then run:
 
 ```bash
 scripts/audit-rust-only.sh

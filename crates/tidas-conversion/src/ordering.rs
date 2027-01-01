@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::OnceLock;
 
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::{Reader, XmlVersion};
@@ -67,20 +68,65 @@ struct SchemaDocument {
     root: XsdNode,
 }
 
-type ChildSpec = (String, QName, XsdNode, BTreeMap<String, String>);
+type ChildSpec<'a> = (String, QName, &'a XsdNode, &'a BTreeMap<String, String>);
+
+#[derive(Clone, Debug, Default)]
+struct CompiledModel {
+    children: Vec<(String, usize)>,
+    allows_any: bool,
+}
+
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+enum ModelCacheKey {
+    GlobalElement(QName),
+    ComplexType(QName),
+}
+
+struct SchemaCompiler {
+    elements: BTreeMap<QName, (XsdNode, BTreeMap<String, String>)>,
+    complex_types: BTreeMap<QName, (XsdNode, BTreeMap<String, String>)>,
+    groups: BTreeMap<QName, (XsdNode, BTreeMap<String, String>)>,
+    models: Vec<CompiledModel>,
+    cache: BTreeMap<ModelCacheKey, usize>,
+}
+
+const EMPTY_MODEL_ID: usize = 0;
+
+static BUNDLED_ORDERER: OnceLock<IlcdSchemaOrderer> = OnceLock::new();
 
 /// Orders TIDAS JSON members according to the target eILCD XSD content model.
 /// JSON object order is not semantic, while XML children must obey `xs:sequence`.
 pub struct IlcdSchemaOrderer {
-    elements: BTreeMap<QName, (XsdNode, BTreeMap<String, String>)>,
-    complex_types: BTreeMap<QName, (XsdNode, BTreeMap<String, String>)>,
-    groups: BTreeMap<QName, (XsdNode, BTreeMap<String, String>)>,
+    roots: BTreeMap<String, Result<usize, ConversionErrorKind>>,
+    models: Vec<CompiledModel>,
 }
 
-/// Compatibility alias for the original public API name.
-pub type TidasSchemaOrderer = IlcdSchemaOrderer;
+#[derive(Clone, Debug)]
+enum ConversionErrorKind {
+    Missing(String),
+    Reference(String),
+    Cycle(String),
+}
+
+impl ConversionErrorKind {
+    fn to_error(&self) -> ConversionError {
+        match self {
+            Self::Missing(name) => ConversionError::OrderingSchemaMissing(name.clone()),
+            Self::Reference(name) => ConversionError::OrderingSchemaReference(name.clone()),
+            Self::Cycle(name) => ConversionError::OrderingSchemaCycle(name.clone()),
+        }
+    }
+}
 
 impl IlcdSchemaOrderer {
+    pub(crate) fn bundled() -> Result<&'static Self, ConversionError> {
+        if let Some(orderer) = BUNDLED_ORDERER.get() {
+            return Ok(orderer);
+        }
+        let loaded = Self::from_bundled_assets()?;
+        Ok(BUNDLED_ORDERER.get_or_init(|| loaded))
+    }
+
     pub fn from_bundled_assets() -> Result<Self, ConversionError> {
         let documents = bundled_assets()
             .into_iter()
@@ -89,10 +135,12 @@ impl IlcdSchemaOrderer {
             })
             .map(|asset| parse_schema(&asset.path, asset.bytes))
             .collect::<Result<Vec<_>, _>>()?;
-        let mut catalog = Self {
+        let mut compiler = SchemaCompiler {
             elements: BTreeMap::new(),
             complex_types: BTreeMap::new(),
             groups: BTreeMap::new(),
+            models: vec![CompiledModel::default()],
+            cache: BTreeMap::new(),
         };
         for document in documents {
             for node in &document.root.children {
@@ -106,19 +154,48 @@ impl IlcdSchemaOrderer {
                 let entry = (node.clone(), document.namespaces.clone());
                 match node.name.as_str() {
                     "element" => {
-                        catalog.elements.insert(key, entry);
+                        compiler.elements.insert(key, entry);
                     }
                     "complexType" => {
-                        catalog.complex_types.insert(key, entry);
+                        compiler.complex_types.insert(key, entry);
                     }
                     "group" => {
-                        catalog.groups.insert(key, entry);
+                        compiler.groups.insert(key, entry);
                     }
                     _ => {}
                 }
             }
         }
-        Ok(catalog)
+        let mut local_counts: BTreeMap<String, Vec<QName>> = BTreeMap::new();
+        for qname in compiler.elements.keys() {
+            local_counts
+                .entry(qname.local.clone())
+                .or_default()
+                .push(qname.clone());
+        }
+        let mut roots = BTreeMap::new();
+        for (local, qnames) in local_counts {
+            if qnames.len() == 1 {
+                let root_model =
+                    match compiler.compile_global_element(&qnames[0], &mut BTreeSet::new()) {
+                        Ok(model_id) => Ok(model_id),
+                        Err(ConversionError::OrderingSchemaReference(reference)) => {
+                            Err(ConversionErrorKind::Reference(reference))
+                        }
+                        Err(ConversionError::OrderingSchemaCycle(cycle)) => {
+                            Err(ConversionErrorKind::Cycle(cycle))
+                        }
+                        Err(other) => return Err(other),
+                    };
+                roots.insert(local, root_model);
+            } else {
+                roots.insert(local.clone(), Err(ConversionErrorKind::Missing(local)));
+            }
+        }
+        Ok(Self {
+            roots,
+            models: compiler.models,
+        })
     }
 
     pub fn order_document(
@@ -145,90 +222,60 @@ impl IlcdSchemaOrderer {
             )));
         }
         let (root_name, value) = object.iter().next().expect("one root member");
-        let candidates = self
-            .elements
-            .iter()
-            .filter(|(name, _)| name.local == *root_name)
-            .collect::<Vec<_>>();
-        if candidates.len() != 1 {
-            return Err(ConversionError::OrderingSchemaMissing(root_name.clone()));
-        }
-        let (qname, (schema, namespaces)) = candidates[0];
+        let model_id = match self.roots.get(root_name) {
+            Some(Ok(model_id)) => *model_id,
+            Some(Err(kind)) => return Err(kind.to_error()),
+            None => return Err(ConversionError::OrderingSchemaMissing(root_name.clone())),
+        };
         let mut diagnostics = OrderingDiagnostics::default();
         let mut ordered = Map::new();
         ordered.insert(
             root_name.clone(),
-            self.order_element(
-                value,
-                qname,
-                schema,
-                namespaces,
-                &mut BTreeSet::new(),
-                root_name,
-                &mut diagnostics,
-            )?,
+            self.order_element(value, model_id, root_name, &mut diagnostics),
         );
         Ok((Value::Object(ordered), diagnostics))
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn order_element(
         &self,
         value: &Value,
-        element_name: &QName,
-        element: &XsdNode,
-        namespaces: &BTreeMap<String, String>,
-        resolving: &mut BTreeSet<QName>,
+        model_id: usize,
         path: &str,
         diagnostics: &mut OrderingDiagnostics,
-    ) -> Result<Value, ConversionError> {
+    ) -> Value {
         if let Value::Array(items) = value {
-            return items
-                .iter()
-                .map(|item| {
-                    self.order_element(
-                        item,
-                        element_name,
-                        element,
-                        namespaces,
-                        resolving,
-                        path,
-                        diagnostics,
-                    )
-                })
-                .collect::<Result<Vec<_>, _>>()
-                .map(Value::Array);
+            return Value::Array(
+                items
+                    .iter()
+                    .map(|item| self.order_element(item, model_id, path, diagnostics))
+                    .collect(),
+            );
         }
         let Value::Object(object) = value else {
-            return Ok(value.clone());
+            return value.clone();
         };
-        let children = self.element_children(element_name, element, namespaces, resolving)?;
+        let model = &self.models[model_id];
         let mut ordered = Map::new();
-        for (key, child_name, child_schema, child_namespaces) in children {
-            if let Some(child_value) = object.get(&key) {
+        for (key, child_model_id) in &model.children {
+            if let Some(child_value) = object.get(key) {
                 ordered.insert(
                     key.clone(),
                     self.order_element(
                         child_value,
-                        &child_name,
-                        &child_schema,
-                        &child_namespaces,
-                        resolving,
+                        *child_model_id,
                         &format!("{path}/{key}"),
                         diagnostics,
-                    )?,
+                    ),
                 );
             }
         }
-        let allows_any =
-            self.content_allows_any(element_name, element, namespaces, &mut BTreeSet::new())?;
         let mut remaining = Vec::new();
         for name in object.keys() {
             if ordered.contains_key(name) || name.starts_with('@') || name.starts_with('#') {
                 continue;
             }
             remaining.push(name.clone());
-            if !allows_any {
+            if !model.allows_any {
                 diagnostics.record(path, name);
             }
         }
@@ -241,158 +288,159 @@ impl IlcdSchemaOrderer {
                 ordered.insert(name.clone(), object[name].clone());
             }
         }
-        Ok(Value::Object(ordered))
+        Value::Object(ordered)
     }
+}
 
-    fn element_children(
-        &self,
-        element_name: &QName,
-        element: &XsdNode,
-        namespaces: &BTreeMap<String, String>,
+impl SchemaCompiler {
+    fn compile_global_element(
+        &mut self,
+        qname: &QName,
         resolving: &mut BTreeSet<QName>,
-    ) -> Result<Vec<ChildSpec>, ConversionError> {
-        if !resolving.insert(element_name.clone()) {
+    ) -> Result<usize, ConversionError> {
+        let cache_key = ModelCacheKey::GlobalElement(qname.clone());
+        if let Some(&id) = self.cache.get(&cache_key) {
+            return Ok(id);
+        }
+        if !resolving.insert(qname.clone()) {
             return Err(ConversionError::OrderingSchemaCycle(format!(
                 "{}:{}",
-                element_name.namespace, element_name.local
+                qname.namespace, qname.local
             )));
         }
-        let result = if let Some(complex) = child(element, "complexType") {
-            self.complex_children(complex, namespaces)
-        } else if let Some(type_name) = element.attributes.get("type") {
-            let qname = resolve_qname(type_name, namespaces, &element_name.namespace)?;
-            match self.complex_types.get(&qname) {
-                Some((complex, type_namespaces)) => self.complex_children(complex, type_namespaces),
-                None => Ok(Vec::new()),
-            }
-        } else if let Some(reference) = element.attributes.get("ref") {
-            let qname = resolve_qname(reference, namespaces, &element_name.namespace)?;
-            let (target, target_namespaces) = self
-                .elements
-                .get(&qname)
-                .ok_or_else(|| ConversionError::OrderingSchemaReference(reference.clone()))?;
-            self.element_children(&qname, target, target_namespaces, resolving)
-        } else {
-            Ok(Vec::new())
+        let (element, namespaces) = self
+            .elements
+            .get(qname)
+            .cloned()
+            .ok_or_else(|| ConversionError::OrderingSchemaReference(qname.local.clone()))?;
+        let model_id = self.models.len();
+        self.models.push(CompiledModel::default());
+        self.cache.insert(cache_key, model_id);
+        let compiled = self.build_element_model(qname, &element, &namespaces, resolving)?;
+        self.models[model_id] = compiled;
+        resolving.remove(qname);
+        Ok(model_id)
+    }
+
+    fn compile_complex_type(&mut self, qname: &QName) -> Result<usize, ConversionError> {
+        let cache_key = ModelCacheKey::ComplexType(qname.clone());
+        if let Some(&id) = self.cache.get(&cache_key) {
+            return Ok(id);
+        }
+        let Some((complex, namespaces)) = self.complex_types.get(qname).cloned() else {
+            return Ok(EMPTY_MODEL_ID);
         };
-        resolving.remove(element_name);
-        result
+        let model_id = self.models.len();
+        self.models.push(CompiledModel::default());
+        self.cache.insert(cache_key, model_id);
+        let compiled = self.compile_complex_node(&complex, &namespaces)?;
+        self.models[model_id] = compiled;
+        Ok(model_id)
     }
 
-    fn complex_children(
-        &self,
-        complex: &XsdNode,
+    fn compile_element_node(
+        &mut self,
+        element_name: &QName,
+        element: &XsdNode,
         namespaces: &BTreeMap<String, String>,
-    ) -> Result<Vec<ChildSpec>, ConversionError> {
-        if let Some(content) = child(complex, "complexContent")
-            && let Some(extension) = child(content, "extension")
-        {
-            let mut result = Vec::new();
-            if let Some(base) = extension.attributes.get("base") {
-                let qname = resolve_qname(base, namespaces, "")?;
-                if let Some((base_type, base_namespaces)) = self.complex_types.get(&qname) {
-                    result.extend(self.complex_children(base_type, base_namespaces)?);
-                }
-            }
-            result.extend(self.particle_children(extension, namespaces)?);
-            return Ok(result);
+    ) -> Result<usize, ConversionError> {
+        if let Some(reference) = element.attributes.get("ref") {
+            let qname = resolve_qname(reference, namespaces, &element_name.namespace)?;
+            return self.compile_global_element(&qname, &mut BTreeSet::new());
         }
-        self.particle_children(complex, namespaces)
+        if let Some(complex) = child(element, "complexType") {
+            let compiled = self.compile_complex_node(complex, namespaces)?;
+            let model_id = self.models.len();
+            self.models.push(compiled);
+            return Ok(model_id);
+        }
+        if let Some(type_name) = element.attributes.get("type") {
+            let qname = resolve_qname(type_name, namespaces, &element_name.namespace)?;
+            return self.compile_complex_type(&qname);
+        }
+        Ok(EMPTY_MODEL_ID)
     }
 
-    fn particle_children(
-        &self,
-        node: &XsdNode,
-        namespaces: &BTreeMap<String, String>,
-    ) -> Result<Vec<ChildSpec>, ConversionError> {
-        let mut result = Vec::new();
-        for particle in &node.children {
-            match particle.name.as_str() {
-                "sequence" | "choice" | "all" => {
-                    result.extend(self.particle_children(particle, namespaces)?);
-                }
-                "group" => {
-                    if let Some(reference) = particle.attributes.get("ref") {
-                        let qname = resolve_qname(reference, namespaces, "")?;
-                        let (group, group_namespaces) =
-                            self.groups.get(&qname).ok_or_else(|| {
-                                ConversionError::OrderingSchemaReference(reference.clone())
-                            })?;
-                        result.extend(self.particle_children(group, group_namespaces)?);
-                    }
-                }
-                "element" => result.push(self.resolve_element(particle, namespaces)?),
-                _ => {}
-            }
-        }
-        Ok(result)
-    }
-
-    fn content_allows_any(
-        &self,
+    fn build_element_model(
+        &mut self,
         element_name: &QName,
         element: &XsdNode,
         namespaces: &BTreeMap<String, String>,
         resolving: &mut BTreeSet<QName>,
-    ) -> Result<bool, ConversionError> {
-        if !resolving.insert(element_name.clone()) {
-            return Ok(false);
+    ) -> Result<CompiledModel, ConversionError> {
+        if let Some(complex) = child(element, "complexType") {
+            return self.compile_complex_node(complex, namespaces);
         }
-        let result = if let Some(complex) = child(element, "complexType") {
-            self.complex_allows_any(complex, namespaces)
-        } else if let Some(type_name) = element.attributes.get("type") {
+        if let Some(type_name) = element.attributes.get("type") {
             let qname = resolve_qname(type_name, namespaces, &element_name.namespace)?;
-            match self.complex_types.get(&qname) {
-                Some((complex, type_namespaces)) => {
-                    self.complex_allows_any(complex, type_namespaces)
-                }
-                None => Ok(false),
-            }
-        } else if let Some(reference) = element.attributes.get("ref") {
+            let type_model_id = self.compile_complex_type(&qname)?;
+            return Ok(self.models[type_model_id].clone());
+        }
+        if let Some(reference) = element.attributes.get("ref") {
             let qname = resolve_qname(reference, namespaces, &element_name.namespace)?;
-            let (target, target_namespaces) = self
-                .elements
-                .get(&qname)
-                .ok_or_else(|| ConversionError::OrderingSchemaReference(reference.clone()))?;
-            self.content_allows_any(&qname, target, target_namespaces, resolving)
-        } else {
-            Ok(false)
-        };
-        resolving.remove(element_name);
-        result
+            let target_id = self.compile_global_element(&qname, resolving)?;
+            return Ok(self.models[target_id].clone());
+        }
+        Ok(CompiledModel::default())
     }
 
-    fn complex_allows_any(
-        &self,
+    fn compile_complex_node(
+        &mut self,
         complex: &XsdNode,
         namespaces: &BTreeMap<String, String>,
+    ) -> Result<CompiledModel, ConversionError> {
+        let mut raw_children = Vec::new();
+        let allows_any = self.collect_complex_particles(complex, namespaces, &mut raw_children)?;
+        let owned: Vec<(String, QName, XsdNode, BTreeMap<String, String>)> = raw_children
+            .into_iter()
+            .map(|(k, q, n, ns)| (k, q, n.clone(), ns.clone()))
+            .collect();
+        let mut children = Vec::with_capacity(owned.len());
+        for (key, child_qname, child_node, child_namespaces) in owned {
+            let child_model_id =
+                self.compile_element_node(&child_qname, &child_node, &child_namespaces)?;
+            children.push((key, child_model_id));
+        }
+        Ok(CompiledModel {
+            children,
+            allows_any,
+        })
+    }
+
+    fn collect_complex_particles<'a>(
+        &'a self,
+        complex: &'a XsdNode,
+        namespaces: &'a BTreeMap<String, String>,
+        out: &mut Vec<ChildSpec<'a>>,
     ) -> Result<bool, ConversionError> {
         if let Some(content) = child(complex, "complexContent")
             && let Some(extension) = child(content, "extension")
         {
-            let mut allowed = false;
+            let mut allows_any = false;
             if let Some(base) = extension.attributes.get("base") {
                 let qname = resolve_qname(base, namespaces, "")?;
                 if let Some((base_type, base_namespaces)) = self.complex_types.get(&qname) {
-                    allowed = self.complex_allows_any(base_type, base_namespaces)?;
+                    allows_any |=
+                        self.collect_complex_particles(base_type, base_namespaces, out)?;
                 }
             }
-            allowed |= self.particle_allows_any(extension, namespaces)?;
-            return Ok(allowed);
+            allows_any |= self.collect_particles(extension, namespaces, out)?;
+            return Ok(allows_any);
         }
-        self.particle_allows_any(complex, namespaces)
+        self.collect_particles(complex, namespaces, out)
     }
 
-    fn particle_allows_any(
-        &self,
-        node: &XsdNode,
-        namespaces: &BTreeMap<String, String>,
+    fn collect_particles<'a>(
+        &'a self,
+        node: &'a XsdNode,
+        namespaces: &'a BTreeMap<String, String>,
+        out: &mut Vec<ChildSpec<'a>>,
     ) -> Result<bool, ConversionError> {
-        let mut allowed = false;
+        let mut allows_any = false;
         for particle in &node.children {
             match particle.name.as_str() {
                 "sequence" | "choice" | "all" => {
-                    allowed |= self.particle_allows_any(particle, namespaces)?;
+                    allows_any |= self.collect_particles(particle, namespaces, out)?;
                 }
                 "group" => {
                     if let Some(reference) = particle.attributes.get("ref") {
@@ -401,33 +449,31 @@ impl IlcdSchemaOrderer {
                             self.groups.get(&qname).ok_or_else(|| {
                                 ConversionError::OrderingSchemaReference(reference.clone())
                             })?;
-                        allowed |= self.particle_allows_any(group, group_namespaces)?;
+                        allows_any |= self.collect_particles(group, group_namespaces, out)?;
                     }
                 }
-                "any" => allowed = true,
+                "element" => {
+                    out.push(self.resolve_element_ref(particle, namespaces)?);
+                }
+                "any" => allows_any = true,
                 _ => {}
             }
         }
-        Ok(allowed)
+        Ok(allows_any)
     }
 
-    fn resolve_element(
-        &self,
-        element: &XsdNode,
-        namespaces: &BTreeMap<String, String>,
-    ) -> Result<ChildSpec, ConversionError> {
+    fn resolve_element_ref<'a>(
+        &'a self,
+        element: &'a XsdNode,
+        namespaces: &'a BTreeMap<String, String>,
+    ) -> Result<ChildSpec<'a>, ConversionError> {
         if let Some(reference) = element.attributes.get("ref") {
             let qname = resolve_qname(reference, namespaces, "")?;
             let (target, target_namespaces) = self
                 .elements
                 .get(&qname)
                 .ok_or_else(|| ConversionError::OrderingSchemaReference(reference.clone()))?;
-            return Ok((
-                json_key(&qname),
-                qname,
-                target.clone(),
-                target_namespaces.clone(),
-            ));
+            return Ok((json_key(&qname), qname, target, target_namespaces));
         }
         let local = element
             .attributes
@@ -437,7 +483,7 @@ impl IlcdSchemaOrderer {
             namespace: namespaces.get("").cloned().unwrap_or_default(),
             local: local.clone(),
         };
-        Ok((json_key(&qname), qname, element.clone(), namespaces.clone()))
+        Ok((json_key(&qname), qname, element, namespaces))
     }
 }
 

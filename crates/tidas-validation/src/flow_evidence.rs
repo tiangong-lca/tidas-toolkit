@@ -23,20 +23,48 @@ impl FlowEvidenceIndex {
         request: &ValidationRequest,
     ) -> Result<(), ValidationError> {
         request.cancellation.check()?;
-        let size = fs::metadata(path)?.len();
+        let metadata = fs::symlink_metadata(path)?;
+        if metadata.file_type().is_symlink() {
+            return Err(ValidationError::Symlink(path.to_path_buf()));
+        }
+        let size = metadata.len();
         let estimate = size
             .checked_mul(8)
             .and_then(|v| v.checked_add(4096))
             .ok_or(ValidationError::SizeOverflow)?;
         let _document = request.memory_budget.reserve(estimate)?;
         let bytes = fs::read(path)?;
+        if u64::try_from(bytes.len()).map_err(|_| ValidationError::SizeOverflow)? != size {
+            return Err(ValidationError::SourceChanged(path.to_path_buf()));
+        }
         let hash = sha256_hex(&bytes);
+        self.add_bytes(path, &bytes, hash, request)
+    }
+
+    pub(crate) fn add_verified_bytes(
+        &mut self,
+        path: &Path,
+        bytes: &[u8],
+        hash: String,
+        request: &ValidationRequest,
+    ) -> Result<(), ValidationError> {
+        request.cancellation.check()?;
+        self.add_bytes(path, bytes, hash, request)
+    }
+
+    fn add_bytes(
+        &mut self,
+        path: &Path,
+        bytes: &[u8],
+        hash: String,
+        request: &ValidationRequest,
+    ) -> Result<(), ValidationError> {
         let path_cost =
             u64::try_from(path.as_os_str().len()).map_err(|_| ValidationError::SizeOverflow)?;
         self.reservations
             .push(request.memory_budget.reserve(path_cost + 256)?);
         self.sources.insert(path.to_owned(), hash.clone());
-        let Ok(json) = serde_json::from_slice::<Value>(&bytes) else {
+        let Ok(json) = serde_json::from_slice::<Value>(bytes) else {
             return Ok(());
         };
         let Some(uuid) = json

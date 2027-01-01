@@ -1,8 +1,8 @@
 //! XML portability boundary selected by issue #118.
 //!
-//! Streaming inspection uses pure Rust `quick-xml`. XSD 1.0 validation and
-//! XSLT 1.0 transformation are isolated behind a serialized libxml2/libxslt
-//! boundary so later crates do not depend on native wrapper details.
+//! Streaming inspection uses pure Rust `quick-xml`. XSD 1.0 validation is
+//! isolated behind a serialized libxml2 boundary so later crates do not depend
+//! on native wrapper details.
 
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard};
@@ -10,7 +10,6 @@ use std::sync::{Mutex, MutexGuard};
 use libxml::error::{StructuredError, XmlErrorLevel};
 use libxml::parser::{Parser, ParserOptions};
 use libxml::schemas::{SchemaParserContext, SchemaValidationContext};
-use libxslt::parser as xslt_parser;
 use quick_xml::events::Event;
 use quick_xml::reader::Reader;
 use serde::{Deserialize, Serialize};
@@ -84,11 +83,11 @@ impl CompiledXsd {
 pub fn engine_decision() -> XmlEngineDecisionV1 {
     XmlEngineDecisionV1 {
         schema_version: "tidas.xml-engine-decision.v1".to_owned(),
-        streaming_parser: "quick-xml-0.41".to_owned(),
+        streaming_parser: "quick-xml-0.42".to_owned(),
         xsd_engine: "libxml2-via-libxml-0.3".to_owned(),
-        xslt_engine: "libxslt-via-libxslt-0.1".to_owned(),
+        xslt_engine: "none".to_owned(),
         concurrency: "serialized-native-engine-boundary".to_owned(),
-        network_access: "disabled-for-xml-and-xsd;-xslt-production-resolver-pending".to_owned(),
+        network_access: "disabled-for-xml-and-xsd".to_owned(),
         linking: "dynamic-development;controlled-static-release".to_owned(),
     }
 }
@@ -146,19 +145,6 @@ pub fn validate_xsd(xml: &[u8], xsd: &[u8]) -> Result<(), XmlError> {
     validation
         .validate_document(&document)
         .map_err(|errors| XmlError::SchemaValidation(format_errors(&errors)))
-}
-
-pub fn transform_xslt(xml: &[u8], stylesheet: &[u8]) -> Result<Vec<u8>, XmlError> {
-    let _guard = native_engine_guard()?;
-    let parser = Parser::default();
-    let document = parser.parse_string_with_options(xml, strict_parser_options())?;
-    let mut stylesheet =
-        xslt_parser::parse_bytes(stylesheet.to_vec(), "embedded-tidas-stylesheet.xsl")
-            .map_err(XmlError::Stylesheet)?;
-    let transformed = stylesheet
-        .transform(document, Vec::new())
-        .map_err(|error| XmlError::Transform(error.to_string()))?;
-    Ok(transformed.to_string().into_bytes())
 }
 
 fn native_engine_guard() -> Result<MutexGuard<'static, ()>, XmlError> {
@@ -230,10 +216,6 @@ pub enum XmlError {
     NonUtf8SchemaPath,
     #[error("XSD validation failed: {0}")]
     SchemaValidation(String),
-    #[error("XSLT stylesheet compilation failed: {0}")]
-    Stylesheet(String),
-    #[error("XSLT transformation failed: {0}")]
-    Transform(String),
     #[error("native XML engine lock is poisoned")]
     EnginePoisoned,
 }
@@ -245,7 +227,6 @@ mod tests {
     const XML: &[u8] = include_bytes!("../tests/fixtures/simple.xml");
     const INVALID_XML: &[u8] = include_bytes!("../tests/fixtures/simple-invalid.xml");
     const XSD: &[u8] = include_bytes!("../tests/fixtures/simple.xsd");
-    const XSLT: &[u8] = include_bytes!("../tests/fixtures/simple.xsl");
 
     #[test]
     fn pure_rust_streaming_parser_is_strict_and_bounded() {
@@ -278,20 +259,12 @@ mod tests {
     }
 
     #[test]
-    fn native_xslt_transform_is_repeatable() {
-        let first = transform_xslt(XML, XSLT).unwrap();
-        let second = transform_xslt(XML, XSLT).unwrap();
-        assert_eq!(first, second);
-        let output = String::from_utf8(first).unwrap();
-        assert!(output.contains("<count>2</count>"), "{output}");
-    }
-
-    #[test]
-    fn decision_contract_records_all_three_engine_boundaries() {
+    fn decision_contract_records_engine_boundaries() {
         let decision = engine_decision();
-        assert!(decision.streaming_parser.starts_with("quick-xml"));
+        assert_eq!(decision.streaming_parser, "quick-xml-0.42");
         assert!(decision.xsd_engine.contains("libxml"));
-        assert!(decision.xslt_engine.contains("libxslt"));
+        assert_eq!(decision.xslt_engine, "none");
+        assert_eq!(decision.network_access, "disabled-for-xml-and-xsd");
         assert!(decision.concurrency.contains("serialized"));
     }
 }

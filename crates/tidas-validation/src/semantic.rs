@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::OnceLock;
 
 use serde::Deserialize;
 use serde_json::Value;
@@ -28,7 +29,17 @@ struct ProductCategory {
     text: String,
 }
 
+static BUNDLED_SEMANTIC_CATALOG: OnceLock<SemanticCatalog> = OnceLock::new();
+
 impl SemanticCatalog {
+    pub(crate) fn bundled() -> Result<&'static Self, SemanticError> {
+        if let Some(catalog) = BUNDLED_SEMANTIC_CATALOG.get() {
+            return Ok(catalog);
+        }
+        let loaded = Self::load()?;
+        Ok(BUNDLED_SEMANTIC_CATALOG.get_or_init(|| loaded))
+    }
+
     pub(crate) fn load() -> Result<Self, SemanticError> {
         let data_types = asset_json(DATA_TYPES_PATH, AssetKind::JsonSchema)?;
         let languages = data_types
@@ -50,7 +61,7 @@ impl SemanticCatalog {
                 .cloned()
                 .ok_or(SemanticError::MissingProductEntries)?,
         )?;
-        RulesetCatalog::load()?;
+        RulesetCatalog::cached()?;
         Ok(Self {
             languages,
             product_categories,
@@ -90,7 +101,6 @@ impl SemanticCatalog {
                         "dataSetInformation",
                         "classificationInformation",
                         "common:classification",
-                        "common:class",
                     ],
                     category,
                     emit,
@@ -106,7 +116,6 @@ impl SemanticCatalog {
                     "dataSetInformation",
                     "classificationInformation",
                     "common:classification",
-                    "common:class",
                 ],
                 category,
                 emit,
@@ -117,7 +126,9 @@ impl SemanticCatalog {
         if category != TidasCategory::Processes {
             return Ok(None);
         }
-        let analysis = crate::analyze_process_semantics(instance, flows);
+        let flow_index = crate::ExactFlowIndex::new(flows);
+        let analysis =
+            crate::process_semantics::validate_process_semantics_indexed(instance, &flow_index);
         for raw in &analysis.validation_issues {
             let canonical_code = raw["code"].as_str().unwrap_or("process_semantics_invalid");
             let code = if canonical_code == "allocation_target_missing" {
@@ -442,20 +453,52 @@ impl SemanticCatalog {
     fn validate_process_like(
         instance: &Value,
         file_path: &str,
-        path: &[&str],
+        classification_path: &[&str],
         category: TidasCategory,
         emit: &mut impl FnMut(ValidationIssueV1) -> Result<(), crate::ValidationError>,
     ) -> Result<(), crate::ValidationError> {
-        let Some(items) = value_at(instance, path).and_then(Value::as_array) else {
+        let Some(classifications) = value_at(instance, classification_path) else {
             return Ok(());
         };
+        let classification_entries: Vec<&Value> = match classifications {
+            Value::Array(items) => items.iter().collect(),
+            Value::Object(_) => vec![classifications],
+            _ => return Ok(()),
+        };
+        for classification in classification_entries {
+            let Some(raw_classes) = classification.get("common:class") else {
+                continue;
+            };
+            let items: Vec<&Value> = match raw_classes {
+                Value::Array(items) => items.iter().collect(),
+                Value::Object(_) => vec![raw_classes],
+                _ => continue,
+            };
+            Self::validate_process_class_items(&items, file_path, category, emit)?;
+        }
+        Ok(())
+    }
+
+    fn validate_process_class_items(
+        items: &[&Value],
+        file_path: &str,
+        category: TidasCategory,
+        emit: &mut impl FnMut(ValidationIssueV1) -> Result<(), crate::ValidationError>,
+    ) -> Result<(), crate::ValidationError> {
         for (index, item) in items.iter().enumerate() {
             let Some(level) = item
                 .get("@level")
                 .and_then(Value::as_str)
                 .and_then(|value| value.parse::<usize>().ok())
             else {
-                return Ok(());
+                emit(hierarchy_issue(
+                    category,
+                    file_path,
+                    format!(
+                        "Processes classification level parsing error: missing or invalid '@level' at index {index}"
+                    ),
+                ))?;
+                continue;
             };
             if level != index {
                 emit(hierarchy_issue(
@@ -468,8 +511,8 @@ impl SemanticCatalog {
             }
         }
         for index in 1..items.len() {
-            let parent = &items[index - 1];
-            let child = &items[index];
+            let parent = items[index - 1];
+            let child = items[index];
             let (Some(parent_id), Some(child_id), Some(parent_level), Some(child_level)) = (
                 parent.get("@classId").and_then(Value::as_str),
                 child.get("@classId").and_then(Value::as_str),
@@ -482,7 +525,7 @@ impl SemanticCatalog {
                     .and_then(Value::as_str)
                     .and_then(|value| value.parse::<usize>().ok()),
             ) else {
-                return Ok(());
+                continue;
             };
             let valid = if parent_level == 0 && child_level == 1 {
                 valid_process_level_one(parent_id, child_id)
@@ -669,7 +712,14 @@ fn validate_prefix_hierarchy(
             .and_then(Value::as_str)
             .and_then(|value| value.parse::<usize>().ok())
         else {
-            return Ok(());
+            emit(hierarchy_issue(
+                category,
+                file_path,
+                format!(
+                    "{label} classification level parsing error: missing or invalid '@level' at index {index}"
+                ),
+            ))?;
+            continue;
         };
         if level != index {
             emit(hierarchy_issue(
@@ -686,7 +736,7 @@ fn validate_prefix_hierarchy(
             items[index - 1].get(id_key).and_then(Value::as_str),
             items[index].get(id_key).and_then(Value::as_str),
         ) else {
-            return Ok(());
+            continue;
         };
         if !child.starts_with(parent) {
             emit(hierarchy_issue(
@@ -1038,6 +1088,61 @@ mod tests {
         assert!(
             valid_issues.is_empty(),
             "unexpected issues: {valid_issues:?}"
+        );
+    }
+
+    #[test]
+    fn array_process_classifications_and_invalid_levels_are_not_skipped() {
+        let catalog = SemanticCatalog::bundled().unwrap();
+        let instance = serde_json::json!({
+            "processDataSet": {
+                "processInformation": {
+                    "dataSetInformation": {
+                        "classificationInformation": {
+                            "common:classification": [
+                                {
+                                    "common:class": [
+                                        {"@level": "0", "@classId": "C", "#text": "Manufacturing"},
+                                        {"@level": "1", "@classId": "24", "#text": "Metals"}
+                                    ]
+                                },
+                                {
+                                    "common:class": [
+                                        {"@level": "bad", "@classId": "C", "#text": "Invalid level"},
+                                        {"@level": "1", "@classId": "24", "#text": "Metals"},
+                                        {"@level": "2", "@classId": "999", "#text": "Mismatched child"}
+                                    ]
+                                }
+                            ]
+                        }
+                    },
+                    "quantitativeReference": {"@type": "Reference flow(s)", "referenceToReferenceFlow": "0"}
+                },
+                "exchanges": {"exchange": {"@dataSetInternalID": "0", "exchangeDirection": "Output"}}
+            }
+        });
+        let mut issues = Vec::new();
+        catalog
+            .validate(
+                &instance,
+                TidasCategory::Processes,
+                "process.json",
+                &mut |issue| {
+                    issues.push(issue);
+                    Ok(())
+                },
+            )
+            .unwrap();
+        assert_eq!(
+            issues.len(),
+            2,
+            "expected both level parse error and mismatched child code: {issues:?}"
+        );
+        assert!(issues[0].message.contains("level parsing error"));
+        assert!(
+            issues[1]
+                .message
+                .contains("does not correspond to parent code")
         );
     }
 }

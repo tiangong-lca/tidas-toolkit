@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
-use std::io::{BufRead, BufReader, Read, Seek};
+use std::io::{BufRead, BufReader, BufWriter, Read, Seek};
 use std::path::{Component, Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -8,10 +8,12 @@ use sha2::{Digest, Sha256};
 use tempfile::NamedTempFile;
 use tidas_assets::asset_fingerprint;
 use tidas_rulesets::{RulesetCatalog, RulesetDescriptionV1, RulesetError};
-use tidas_runtime::{JsonlSpool, SpoolSummaryV1, digest_hex};
+use tidas_runtime::{JsonlSpool, SpoolSummaryV1, digest_hex, sha256_hex};
 
 use crate::contracts::{SeverityV1, ValidationIssueV1};
-use crate::pipeline::{PROGRESS_DOCUMENT_INTERVAL, ValidationError, ValidationRequest};
+use crate::pipeline::{
+    PROGRESS_DOCUMENT_INTERVAL, ValidationError, ValidationRequest, validate_parsed_document,
+};
 use crate::schema::{SchemaCatalog, TidasCategory, TidasValidator};
 use crate::semantic::SemanticCatalog;
 use crate::spool_destination::SpoolDestination;
@@ -167,7 +169,7 @@ struct BatchDocument {
 pub fn describe_document_validation(
     asset_fingerprint: String,
 ) -> Result<ValidationDescribeV1, RulesetError> {
-    let rulesets = RulesetCatalog::load()?;
+    let rulesets = RulesetCatalog::cached()?;
     Ok(ValidationDescribeV1 {
         schema_version: VALIDATION_DESCRIBE_SCHEMA_V1.to_owned(),
         package: PackageFingerprintV1 {
@@ -182,9 +184,9 @@ pub fn describe_document_validation(
             VALIDATION_FINAL_EVENT_SCHEMA_V1.to_owned(),
         ],
         engines: EngineFingerprintV1 {
-            rust_minimum: "1.88".to_owned(),
-            jsonschema: "0.40".to_owned(),
-            xml: "libxml2/libxslt".to_owned(),
+            rust_minimum: env!("CARGO_PKG_RUST_VERSION").to_owned(),
+            jsonschema: "0.65".to_owned(),
+            xml: "libxml2".to_owned(),
         },
         asset_fingerprint,
         ruleset_catalog: rulesets.description().clone(),
@@ -220,15 +222,25 @@ pub fn run_document_validation_batch(
         .validation
         .memory_budget
         .reserve(manifest_estimate)?;
-    let documents = load_batch_manifest(&canonical_root, &request.input_manifest, request)?;
-    let catalog = SchemaCatalog::load()?;
-    let semantic = SemanticCatalog::load()?;
+    let _hash_reservation = request
+        .validation
+        .memory_budget
+        .reserve(u64::try_from(HASH_BUFFER_LEN).map_err(|_| ValidationError::SizeOverflow)?)?;
+    let mut hash_buffer = vec![0_u8; HASH_BUFFER_LEN];
+    let documents = load_batch_manifest(
+        &canonical_root,
+        &request.input_manifest,
+        request,
+        &mut hash_buffer,
+    )?;
+    let catalog = SchemaCatalog::bundled()?;
+    let semantic = SemanticCatalog::bundled()?;
     let mut global_spool = EventSpool::new(request.event_spool.as_deref())?;
     let document_count =
         u64::try_from(documents.len()).map_err(|_| ValidationError::SizeOverflow)?;
     report_batch_progress(request, "started", 0, document_count, 0, true);
     let (final_summary, logical_issue_stream_sha256) =
-        validate_documents(&documents, &catalog, &semantic, request, &mut global_spool)?;
+        validate_documents(&documents, catalog, semantic, request, &mut global_spool)?;
     let fingerprints = describe_document_validation(asset_fingerprint()?)?;
     let final_event = ValidationFinalEventV1 {
         event_type: "final".to_owned(),
@@ -257,7 +269,6 @@ pub fn run_document_validation_batch(
     })
 }
 
-#[allow(clippy::too_many_lines)] // Atomic per-document spool, hash and evidence lifecycle.
 fn validate_documents(
     documents: &[BatchDocument],
     catalog: &SchemaCatalog,
@@ -271,9 +282,13 @@ fn validate_documents(
         .iter()
         .filter(|d| d.category == TidasCategory::Flows)
     {
-        assert_document_hash(document, request)?;
-        flow_index.add(&document.path, &request.validation)?;
-        assert_document_hash(document, request)?;
+        let (bytes, _reservation) = read_verified_document(document, request)?;
+        flow_index.add_verified_bytes(
+            &document.path,
+            &bytes,
+            document.content_sha256.clone(),
+            &request.validation,
+        )?;
     }
     let mut logical_hasher = Sha256::new();
     let mut summary = ValidationFinalSummaryV1 {
@@ -287,66 +302,40 @@ fn validate_documents(
     };
     for (document_ordinal, document) in documents.iter().enumerate() {
         request.validation.cancellation.check()?;
-        assert_document_hash(document, request)?;
-        let validator = validators
+        let validator = *validators
             .get(&document.category)
             .expect("every manifest category is compiled before validation");
-        let file_bytes = fs::metadata(&document.path)?.len();
-        let estimated_bytes = file_bytes
-            .checked_mul(JSON_MEMORY_MULTIPLIER)
-            .and_then(|value| value.checked_add(JSON_MEMORY_OVERHEAD))
-            .ok_or(ValidationError::SizeOverflow)?;
-        let _file_reservation = request.validation.memory_budget.reserve(estimated_bytes)?;
-        let bytes = fs::read(&document.path)?;
+        let (bytes, _file_reservation, estimated_bytes) =
+            read_verified_document_with_estimate(document, request)?;
         let instance: serde_json::Value = serde_json::from_slice(&bytes).map_err(|error| {
             ValidationError::BatchProtocol(format!(
                 "{} is not valid JSON: {error}",
                 document.relative_path
             ))
         })?;
-        let mut document_spool = JsonlSpool::new(NamedTempFile::new()?, MAX_EVENT_BYTES);
+        let mut document_spool: Option<JsonlSpool<BufWriter<NamedTempFile>>> = None;
         let document_ordinal =
             u64::try_from(document_ordinal).map_err(|_| ValidationError::SizeOverflow)?;
         let mut issue_ordinal = 0_u64;
-        for issue in validator.issues(&instance, &document.relative_path) {
-            request.validation.cancellation.check()?;
-            spool_batch_issue(
-                &mut document_spool,
-                request,
-                document,
-                document_ordinal,
-                issue_ordinal,
-                issue,
-                &mut summary,
-            )?;
-            issue_ordinal = issue_ordinal
-                .checked_add(1)
-                .ok_or(ValidationError::SizeOverflow)?;
-        }
-        let (flows, _flow_memory) = flow_index.for_process(&instance, &request.validation)?;
-        let _analysis_memory = if document.category == TidasCategory::Processes {
-            Some(
-                request.validation.memory_budget.reserve(
-                    estimated_bytes
-                        .checked_mul(8)
-                        .ok_or(ValidationError::SizeOverflow)?,
-                )?,
-            )
-        } else {
-            None
-        };
-        let projection_bytes = crate::process_semantic_projection_memory_bytes(&instance)
-            .ok_or(ValidationError::SizeOverflow)?;
-        let _projection_memory = request.validation.memory_budget.reserve(projection_bytes)?;
-        let analysis = semantic.validate_with_flows(
+        let analysis = validate_parsed_document(
             &instance,
-            document.category,
             &document.relative_path,
-            &flows,
-            &mut |issue| {
-                request.validation.cancellation.check()?;
+            document.category,
+            estimated_bytes,
+            validator,
+            semantic,
+            &flow_index,
+            &request.validation,
+            |issue| {
+                let spool = match document_spool.as_mut() {
+                    Some(spool) => spool,
+                    None => document_spool.insert(JsonlSpool::new(
+                        BufWriter::new(NamedTempFile::new()?),
+                        MAX_EVENT_BYTES,
+                    )),
+                };
                 spool_batch_issue(
-                    &mut document_spool,
+                    spool,
                     request,
                     document,
                     document_ordinal,
@@ -366,17 +355,8 @@ fn validate_documents(
                 .get_or_insert_with(Default::default)
                 .record(&analysis);
         }
-        let (mut document_events, _) = document_spool.finish()?;
-        assert_document_hash(document, request)?;
-        document_events.rewind()?;
-        let reader = BufReader::new(document_events);
-        for line in reader.lines() {
-            request.validation.cancellation.check()?;
-            let mut line = line?;
-            line.push('\n');
-            logical_hasher.update(line.as_bytes());
-            let event: serde_json::Value = serde_json::from_str(&line)?;
-            global_spool.push(&event)?;
+        if let Some(spool) = document_spool {
+            flush_document_spool(spool, request, &mut logical_hasher, global_spool)?;
         }
         let documents_processed = document_ordinal
             .checked_add(1)
@@ -394,16 +374,78 @@ fn validate_documents(
     Ok((summary, digest_hex(logical_hasher.finalize())))
 }
 
-fn compile_batch_validators(
+fn flush_document_spool(
+    spool: JsonlSpool<BufWriter<NamedTempFile>>,
+    request: &BatchValidationRequest,
+    logical_hasher: &mut Sha256,
+    global_spool: &mut EventSpool,
+) -> Result<(), ValidationError> {
+    let (buffered, _) = spool.finish()?;
+    let mut document_events = buffered
+        .into_inner()
+        .map_err(|error| ValidationError::Io(error.into_error()))?;
+    document_events.rewind()?;
+    let reader = BufReader::new(document_events);
+    for line in reader.lines() {
+        request.validation.cancellation.check()?;
+        let mut line = line?;
+        line.push('\n');
+        logical_hasher.update(line.as_bytes());
+        let event: serde_json::Value = serde_json::from_str(&line)?;
+        global_spool.push(&event)?;
+    }
+    Ok(())
+}
+
+fn read_verified_document(
+    document: &BatchDocument,
+    request: &BatchValidationRequest,
+) -> Result<(Vec<u8>, tidas_runtime::MemoryReservation), ValidationError> {
+    let (bytes, reservation, _) = read_verified_document_with_estimate(document, request)?;
+    Ok((bytes, reservation))
+}
+
+fn read_verified_document_with_estimate(
+    document: &BatchDocument,
+    request: &BatchValidationRequest,
+) -> Result<(Vec<u8>, tidas_runtime::MemoryReservation, u64), ValidationError> {
+    let metadata = fs::symlink_metadata(&document.path)?;
+    if metadata.file_type().is_symlink() || !metadata.is_file() {
+        return Err(ValidationError::BatchProtocol(format!(
+            "manifest document is not a regular file: {}",
+            document.relative_path
+        )));
+    }
+    let file_bytes = metadata.len();
+    let estimated_bytes = file_bytes
+        .checked_mul(JSON_MEMORY_MULTIPLIER)
+        .and_then(|value| value.checked_add(JSON_MEMORY_OVERHEAD))
+        .ok_or(ValidationError::SizeOverflow)?;
+    let reservation = request.validation.memory_budget.reserve(estimated_bytes)?;
+    let bytes = fs::read(&document.path)?;
+    if u64::try_from(bytes.len()).map_err(|_| ValidationError::SizeOverflow)? != file_bytes {
+        return Err(ValidationError::SourceChanged(document.path.clone()));
+    }
+    let actual = sha256_hex(&bytes);
+    if actual != document.content_sha256 {
+        return Err(ValidationError::BatchProtocol(format!(
+            "content hash mismatch for {}: expected {}, got {actual}",
+            document.relative_path, document.content_sha256
+        )));
+    }
+    Ok((bytes, reservation, estimated_bytes))
+}
+
+fn compile_batch_validators<'a>(
     documents: &[BatchDocument],
-    catalog: &SchemaCatalog,
-) -> Result<BTreeMap<TidasCategory, TidasValidator>, ValidationError> {
+    catalog: &'a SchemaCatalog,
+) -> Result<BTreeMap<TidasCategory, &'a TidasValidator>, ValidationError> {
     let mut validators = BTreeMap::new();
     for document in documents {
         if let std::collections::btree_map::Entry::Vacant(entry) =
             validators.entry(document.category)
         {
-            entry.insert(catalog.validator(document.category)?);
+            entry.insert(catalog.cached_validator(document.category)?);
         }
     }
     Ok(validators)
@@ -431,7 +473,7 @@ fn report_batch_progress(
 
 #[allow(clippy::too_many_arguments)]
 fn spool_batch_issue(
-    spool: &mut JsonlSpool<NamedTempFile>,
+    spool: &mut JsonlSpool<BufWriter<NamedTempFile>>,
     request: &BatchValidationRequest,
     document: &BatchDocument,
     document_ordinal: u64,
@@ -469,6 +511,7 @@ fn load_batch_manifest(
     root: &Path,
     manifest_path: &Path,
     request: &BatchValidationRequest,
+    hash_buffer: &mut [u8],
 ) -> Result<Vec<BatchDocument>, ValidationError> {
     let manifest = BufReader::new(File::open(manifest_path)?);
     let mut documents = Vec::new();
@@ -525,7 +568,7 @@ fn load_batch_manifest(
             identity: item.identity,
             path,
         };
-        assert_document_hash(&document, request)?;
+        assert_document_hash(&document, request, hash_buffer)?;
         documents.push(document);
     }
     Ok(documents)
@@ -616,6 +659,7 @@ fn safe_regular_file(
 fn assert_document_hash(
     document: &BatchDocument,
     request: &BatchValidationRequest,
+    buffer: &mut [u8],
 ) -> Result<(), ValidationError> {
     if fs::symlink_metadata(&document.path)?
         .file_type()
@@ -627,16 +671,11 @@ fn assert_document_hash(
             document.relative_path
         )));
     }
-    let _hash_reservation = request
-        .validation
-        .memory_budget
-        .reserve(u64::try_from(HASH_BUFFER_LEN).map_err(|_| ValidationError::SizeOverflow)?)?;
     let mut file = File::open(&document.path)?;
-    let mut buffer = vec![0_u8; HASH_BUFFER_LEN];
     let mut hasher = Sha256::new();
     loop {
         request.validation.cancellation.check()?;
-        let read = file.read(&mut buffer)?;
+        let read = file.read(buffer)?;
         if read == 0 {
             break;
         }
@@ -658,7 +697,7 @@ fn is_sha256(value: &str) -> bool {
 
 struct EventSpool {
     target: Option<SpoolDestination>,
-    spool: Option<JsonlSpool<NamedTempFile>>,
+    spool: Option<JsonlSpool<BufWriter<NamedTempFile>>>,
 }
 
 impl EventSpool {
@@ -669,7 +708,7 @@ impl EventSpool {
                 let temporary = destination.temporary()?;
                 (
                     Some(destination),
-                    Some(JsonlSpool::new(temporary, MAX_EVENT_BYTES)),
+                    Some(JsonlSpool::new(BufWriter::new(temporary), MAX_EVENT_BYTES)),
                 )
             }
             None => (None, None),
@@ -691,7 +730,10 @@ impl EventSpool {
         let target = self
             .target
             .expect("a configured event spool always has a target");
-        let (temporary, summary) = spool.finish()?;
+        let (buffered, summary) = spool.finish()?;
+        let temporary = buffered
+            .into_inner()
+            .map_err(|error| ValidationError::Io(error.into_error()))?;
         Ok((Some(target.persist(temporary)?), Some(summary)))
     }
 }

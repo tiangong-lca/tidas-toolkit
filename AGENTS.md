@@ -34,8 +34,8 @@ checkPaths:
   - .github/actions/native-xml/**
   - .githooks/pre-push
 lastReviewedAt: 2027-01-01
-lastReviewedCommit: 984502ba271d5f7137bbffced2a7f2914c880cd3
-lastReviewedNote: "Issue #367: Reviewed repo contract after hardening tidas-release (build_packages semantic closure gate, parent-dir symlink checks, ZIP64 >= threshold, indexed flow lookups, shared tidas-references, removed unused tidas-assets dep/dead error variants) and tidas-export (array GlobalReferenceType normalization, Unix/ZIP64 pre-publish hashed archives, S3 0-byte folder markers + bounded concurrency, DB timeouts/cancellation, removed unused uuid/regex/tokio-macros); crate ownership and CLI boundaries are unchanged."
+lastReviewedCommit: 35d937d137cc61d28ae0d77555d709bf241630ef
+lastReviewedNote: "Issue #369: Removed unused libxslt native dependency across Cargo, vcpkg, tidas-xml, tidas-dist, CI/release workflows, and docs while keeping bundled eILCD stylesheets; hardened tidas-conversion, tidas-validation, tidas-rulesets, tidas-contracts, and tidas-runtime."
 related:
   - .docpact/config.yaml
   - docs/agents/repo-architecture.md
@@ -173,9 +173,9 @@ For workspace-tracked delivery, also follow the root workspace
 - Stdout contains only the requested report or completion; diagnostics,
   progress, and file-write confirmations use stderr.
 - Configuration precedence is CLI, then `TIDAS_*`, then documented defaults.
-- Network or arbitrary filesystem resolution is not part of schema/XSD/XSLT
+- Network or arbitrary filesystem resolution is not part of schema/XSD
   validation.
-- `quick-xml` owns streaming inspection; libxml2/libxslt calls remain serialized
+- `quick-xml` owns streaming inspection; libxml2 calls remain serialized
   behind the compatibility boundary.
 - Windows ARM64 and macOS Intel are not supported targets. The required
   matrix is Linux x86_64/ARM64, macOS Apple Silicon, and Windows x86_64.

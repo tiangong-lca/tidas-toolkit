@@ -2,7 +2,10 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
+use quick_xml::XmlVersion;
+use quick_xml::escape::resolve_predefined_entity;
 use quick_xml::events::Event;
 use quick_xml::name::ResolveResult;
 use quick_xml::reader::NsReader;
@@ -13,7 +16,8 @@ use walkdir::WalkDir;
 
 use crate::contracts::{CategorySummaryV1, ValidationIssueV1, ValidationSummaryV1};
 use crate::pipeline::{
-    IssueSink, ValidationError, ValidationOutput, ValidationRequest, record_issue, report_progress,
+    IssueSink, ValidationError, ValidationOutput, ValidationRequest, is_real_directory,
+    record_issue, report_progress,
 };
 use crate::schema::is_valid_cas_number;
 
@@ -118,7 +122,7 @@ pub fn validate_ilcd_package(
         ));
     }
 
-    let staged_schemas = StagedXsdCatalog::new()?;
+    let staged_schemas = StagedXsdCatalog::shared()?;
     let mut validators = BTreeMap::<String, CompiledXsd>::new();
     let mut summary = ValidationSummaryV1::new("ilcd-xml", asset_fingerprint()?);
     let mut categories = BTreeMap::<String, CategorySummaryV1>::new();
@@ -140,7 +144,7 @@ pub fn validate_ilcd_package(
         validate_ilcd_file(
             &request.input_dir,
             &file_path,
-            &staged_schemas,
+            staged_schemas,
             &mut validators,
             request,
             &mut summary,
@@ -178,6 +182,27 @@ pub fn validate_ilcd_package(
     })
 }
 
+fn read_ilcd_bytes(
+    file_path: &Path,
+    request: &ValidationRequest,
+) -> Result<(Vec<u8>, tidas_runtime::MemoryReservation), ValidationError> {
+    let metadata = fs::symlink_metadata(file_path)?;
+    if metadata.file_type().is_symlink() {
+        return Err(ValidationError::Symlink(file_path.to_path_buf()));
+    }
+    let file_bytes = metadata.len();
+    let estimated_bytes = file_bytes
+        .checked_mul(XML_MEMORY_MULTIPLIER)
+        .and_then(|value| value.checked_add(XML_MEMORY_OVERHEAD))
+        .ok_or(ValidationError::SizeOverflow)?;
+    let reservation = request.memory_budget.reserve(estimated_bytes)?;
+    let bytes = fs::read(file_path)?;
+    if u64::try_from(bytes.len()).map_err(|_| ValidationError::SizeOverflow)? != file_bytes {
+        return Err(ValidationError::SourceChanged(file_path.to_path_buf()));
+    }
+    Ok((bytes, reservation))
+}
+
 #[allow(clippy::too_many_arguments)]
 fn validate_ilcd_file(
     package_root: &Path,
@@ -190,13 +215,7 @@ fn validate_ilcd_file(
     sink: &mut IssueSink,
 ) -> Result<(), ValidationError> {
     let relative_path = normalized_relative_path(package_root, file_path)?;
-    let file_bytes = fs::metadata(file_path)?.len();
-    let estimated_bytes = file_bytes
-        .checked_mul(XML_MEMORY_MULTIPLIER)
-        .and_then(|value| value.checked_add(XML_MEMORY_OVERHEAD))
-        .ok_or(ValidationError::SizeOverflow)?;
-    let _file_reservation = request.memory_budget.reserve(estimated_bytes)?;
-    let bytes = fs::read(file_path)?;
+    let (bytes, _file_reservation) = read_ilcd_bytes(file_path, request)?;
 
     let root = match inspect_root(&bytes) {
         Ok(root) => root,
@@ -367,6 +386,9 @@ fn inspect_root(bytes: &[u8]) -> Result<IlcdRoot, String> {
             Event::Empty(element) if root.is_none() => {
                 root = Some(resolve_root(namespace, &element)?);
             }
+            Event::DocType(_) => {
+                return Err("XML document types are forbidden".to_owned());
+            }
             Event::End(_) => {
                 open_depth = open_depth
                     .checked_sub(1)
@@ -412,6 +434,7 @@ fn record_invalid_cas_numbers(
     let mut reader = NsReader::from_reader(bytes);
     let mut buffer = Vec::new();
     let mut in_cas_number = false;
+    let mut cas_text = String::new();
     loop {
         let (namespace, event) = reader
             .read_resolved_event_into(&mut buffer)
@@ -424,9 +447,36 @@ fn record_invalid_cas_numbers(
                         ResolveResult::Bound(value)
                             if value.as_ref() == "http://lca.jrc.it/ILCD/Flow"
                     );
+                if in_cas_number {
+                    cas_text.clear();
+                }
             }
             Event::Text(text) if in_cas_number => {
-                let value: &str = &text;
+                cas_text.push_str(&text.xml_content(XmlVersion::Implicit1_0));
+            }
+            Event::CData(text) if in_cas_number => {
+                cas_text.push_str(&text);
+            }
+            Event::GeneralRef(reference) if in_cas_number => {
+                if let Some(character) = reference
+                    .resolve_char_ref()
+                    .map_err(|error| ValidationError::InvalidXml(error.to_string()))?
+                {
+                    cas_text.push(character);
+                } else if let Some(resolved) = resolve_predefined_entity(&reference) {
+                    cas_text.push_str(resolved);
+                } else {
+                    return Err(ValidationError::InvalidXml(format!(
+                        "unrecognized XML entity &{};",
+                        &*reference
+                    )));
+                }
+            }
+            Event::End(element)
+                if in_cas_number && element.local_name().as_ref() == "CASNumber" =>
+            {
+                in_cas_number = false;
+                let value = cas_text.trim();
                 if has_cas_number_shape(value) && !is_valid_cas_number(value) {
                     let mut issue = ValidationIssueV1::error(
                         "cas_number_checksum_error",
@@ -440,9 +490,7 @@ fn record_invalid_cas_numbers(
                         .insert("validator".to_owned(), "cas-number".into());
                     record_issue(summary, category, sink, issue)?;
                 }
-            }
-            Event::End(element) if element.local_name().as_ref() == "CASNumber" => {
-                in_cas_number = false;
+                cas_text.clear();
             }
             Event::Eof => break,
             _ => {}
@@ -473,13 +521,23 @@ fn schema_for_root(namespace: &str, local_name: &str) -> Option<&'static IlcdSch
         .find(|schema| schema.namespace == namespace && schema.root == local_name)
 }
 
+static SHARED_XSD_CATALOG: OnceLock<StagedXsdCatalog> = OnceLock::new();
+
 struct StagedXsdCatalog {
     directory: TempDir,
 }
 
 impl StagedXsdCatalog {
+    fn shared() -> Result<&'static Self, ValidationError> {
+        if let Some(catalog) = SHARED_XSD_CATALOG.get() {
+            return Ok(catalog);
+        }
+        let staged = Self::new()?;
+        Ok(SHARED_XSD_CATALOG.get_or_init(|| staged))
+    }
+
     fn new() -> Result<Self, ValidationError> {
-        let directory = tempfile::tempdir()?;
+        let directory = tempfile::Builder::new().prefix("tidas-xsd-").tempdir()?;
         for asset in bundled_assets()
             .into_iter()
             .filter(|asset| asset.kind == AssetKind::Xsd)
@@ -503,7 +561,11 @@ fn sorted_ilcd_xml_files(
     budget: &tidas_runtime::MemoryBudget,
 ) -> Result<(Vec<PathBuf>, tidas_runtime::MemoryReservation), ValidationError> {
     let data = input.join("data");
-    let search_root = if data.is_dir() { data.as_path() } else { input };
+    let search_root = if is_real_directory(&data)? {
+        data.as_path()
+    } else {
+        input
+    };
     let mut estimated_bytes = 0_u64;
     for item in WalkDir::new(search_root).follow_links(false) {
         let item = item.map_err(|error| ValidationError::Walk(error.to_string()))?;
@@ -670,5 +732,43 @@ mod tests {
                 tidas_runtime::RuntimeError::Cancelled
             ))
         ));
+    }
+
+    #[test]
+    fn doctype_is_rejected_and_cdata_or_charref_invalid_cas_is_caught() {
+        let directory = tempfile::tempdir().unwrap();
+        fs::write(
+            directory.path().join("doctype.xml"),
+            b"<!DOCTYPE flowDataSet [<!ENTITY x \"1\">]><flowDataSet xmlns=\"http://lca.jrc.it/ILCD/Flow\"/>",
+        )
+        .unwrap();
+        let spool = directory.path().join("issues.jsonl");
+        let output =
+            validate_ilcd_package(&request(directory.path(), Some(spool.clone()))).unwrap();
+        assert!(!output.summary.ok);
+        let events = fs::read_to_string(&spool).unwrap();
+        assert!(events.contains("document types are forbidden"), "{events}");
+
+        let cas_dir = tempfile::tempdir().unwrap();
+        fs::write(
+            cas_dir.path().join("flow-cdata.xml"),
+            br#"<flowDataSet xmlns="http://lca.jrc.it/ILCD/Flow" version="1.1"><flowInformation><dataSetInformation><UUID>00000000-0000-0000-0000-000000000000</UUID><name><baseName xml:lang="en">Flow</baseName></name><CASNumber><![CDATA[64-17-6]]></CASNumber></dataSetInformation></flowInformation></flowDataSet>"#,
+        )
+        .unwrap();
+        fs::write(
+            cas_dir.path().join("flow-charref.xml"),
+            br#"<flowDataSet xmlns="http://lca.jrc.it/ILCD/Flow" version="1.1"><flowInformation><dataSetInformation><UUID>00000000-0000-0000-0000-000000000000</UUID><name><baseName xml:lang="en">Flow</baseName></name><CASNumber>64-17-&#54;</CASNumber></dataSetInformation></flowInformation></flowDataSet>"#,
+        )
+        .unwrap();
+        let cas_spool = cas_dir.path().join("cas-issues.jsonl");
+        let cas_output =
+            validate_ilcd_package(&request(cas_dir.path(), Some(cas_spool.clone()))).unwrap();
+        assert!(!cas_output.summary.ok);
+        let cas_events = fs::read_to_string(&cas_spool).unwrap();
+        assert_eq!(
+            cas_events.matches("cas_number_checksum_error").count(),
+            2,
+            "{cas_events}"
+        );
     }
 }

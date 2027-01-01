@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -42,11 +42,15 @@ pub fn project_tidas_to_eilcd(
     let source_semantic_sha256 = semantic_sha256(document)?;
     let mut builder = RecoveryBuilder::default();
     adapt_value(&mut projected, "", category, &mut builder);
-    let recovery = (!builder.restorations.is_empty()).then_some(EilcdProjectionRecoveryV1 {
+    let recovery = (!builder.restorations.is_empty()).then(|| EilcdProjectionRecoveryV1 {
         schema_version: EILCD_PROJECTION_RECOVERY_SCHEMA_V1.to_owned(),
         source_semantic_sha256,
         adaptations: builder.adaptations,
-        restorations: builder.restorations,
+        restorations: builder
+            .restorations
+            .into_iter()
+            .map(|(path, original)| ProjectionRestorationV1 { path, original })
+            .collect(),
     });
     Ok(EilcdProjectionV1 {
         document: projected,
@@ -63,8 +67,14 @@ pub fn restore_tidas_projection(
             recovery.schema_version.clone(),
         ));
     }
+    let restored_paths: BTreeSet<&str> = recovery
+        .restorations
+        .iter()
+        .map(|item| item.path.as_str())
+        .collect();
     for restoration in &recovery.restorations {
         set_pointer(document, &restoration.path, restoration.original.clone())?;
+        cleanup_synthesized_rename_target(document, &restoration.path, recovery, &restored_paths);
     }
     let actual = semantic_sha256(document)?;
     if actual != recovery.source_semantic_sha256 {
@@ -74,6 +84,43 @@ pub fn restore_tidas_projection(
         });
     }
     Ok(())
+}
+
+fn cleanup_synthesized_rename_target(
+    document: &mut Value,
+    restored_path: &str,
+    recovery: &EilcdProjectionRecoveryV1,
+    restored_paths: &BTreeSet<&str>,
+) {
+    const RENAMES: [(&str, &str, &str); 3] = [
+        (
+            "map-process-exchange-data-source",
+            "/referenceToDataSource",
+            "referencesToDataSource",
+        ),
+        (
+            "map-process-time-description",
+            "/timeRepresentativenessDescription",
+            "common:timeRepresentativenessDescription",
+        ),
+        (
+            "map-lifecycle-model-flow-properties",
+            "/flowProperties",
+            "functionalUnitFlowProperties",
+        ),
+    ];
+    for (rule, suffix, synthesized_key) in RENAMES {
+        if !recovery.adaptations.contains_key(rule) {
+            continue;
+        }
+        let Some(parent_path) = restored_path.strip_suffix(suffix) else {
+            continue;
+        };
+        let target_path = join_pointer(parent_path, &escape_pointer(synthesized_key));
+        if !restored_paths.contains(target_path.as_str()) {
+            remove_pointer_key(document, parent_path, synthesized_key);
+        }
+    }
 }
 
 /// XML has no JSON scalar/object type tags. Apply only the Process shapes that
@@ -180,39 +227,48 @@ pub(crate) fn semantic_sha256(document: &Value) -> Result<String, ConversionErro
 
 #[derive(Default)]
 struct RecoveryBuilder {
-    restorations: Vec<ProjectionRestorationV1>,
+    restorations: BTreeMap<String, Value>,
     adaptations: BTreeMap<String, u64>,
+    suppressed_prefixes: Vec<String>,
 }
 
 impl RecoveryBuilder {
     fn record(&mut self, path: &str, original: &Value, rule: &str) {
+        self.record_entry(path, original);
+        self.increment(rule);
+    }
+
+    fn record_entry(&mut self, path: &str, original: &Value) {
         if self
-            .restorations
+            .suppressed_prefixes
             .iter()
-            .any(|item| is_same_or_ancestor(&item.path, path))
+            .any(|prefix| is_same_or_ancestor(prefix, path))
+            || self
+                .restorations
+                .keys()
+                .any(|existing| is_same_or_ancestor(existing, path))
         {
-            self.increment(rule);
             return;
         }
-        let mut reconstructed = original.clone();
-        for descendant in self
+        let descendants: Vec<String> = self
             .restorations
-            .iter()
-            .filter(|item| is_same_or_ancestor(path, &item.path))
-        {
-            let relative = descendant.path.strip_prefix(path).unwrap_or_default();
-            set_pointer(&mut reconstructed, relative, descendant.original.clone())
-                .expect("a descendant recovery path must fit its recorded ancestor");
+            .keys()
+            .filter(|existing| is_same_or_ancestor(path, existing))
+            .cloned()
+            .collect();
+        let mut reconstructed = original.clone();
+        for descendant_path in descendants {
+            if let Some(descendant_original) = self.restorations.remove(&descendant_path) {
+                let relative = descendant_path.strip_prefix(path).unwrap_or_default();
+                set_pointer(&mut reconstructed, relative, descendant_original)
+                    .expect("a descendant recovery path must fit its recorded ancestor");
+            }
         }
-        self.restorations
-            .retain(|item| !is_same_or_ancestor(path, &item.path));
-        self.restorations.push(ProjectionRestorationV1 {
-            path: path.to_owned(),
-            original: reconstructed,
-        });
-        self.restorations
-            .sort_by(|left, right| left.path.cmp(&right.path));
-        self.increment(rule);
+        self.restorations.insert(path.to_owned(), reconstructed);
+    }
+
+    fn suppress(&mut self, path: String) {
+        self.suppressed_prefixes.push(path);
     }
 
     fn increment(&mut self, rule: &str) {
@@ -224,13 +280,39 @@ fn adapt_value(value: &mut Value, path: &str, category: &str, recovery: &mut Rec
     match value {
         Value::Object(object) => adapt_object(object, path, category, recovery),
         Value::Array(items) => {
+            if items.len() == 1
+                && let Some(text) = items[0].as_str()
+            {
+                let projected = project_xml_text(text);
+                if projected.is_empty() || projected != text {
+                    recovery.record(
+                        path,
+                        &Value::Array(items.clone()),
+                        "normalize-xml-character-data",
+                    );
+                    items[0] = if projected.is_empty() {
+                        Value::Null
+                    } else {
+                        Value::String(projected)
+                    };
+                }
+                return;
+            }
             for (index, child) in items.iter_mut().enumerate() {
-                adapt_value(
-                    child,
-                    &join_pointer(path, &index.to_string()),
-                    category,
-                    recovery,
-                );
+                let child_path = join_pointer(path, &index.to_string());
+                if let Some(text) = child.as_str() {
+                    let projected = project_xml_text(text);
+                    if projected.is_empty() || projected != text {
+                        recovery.record(&child_path, child, "normalize-xml-character-data");
+                        *child = if projected.is_empty() {
+                            Value::Null
+                        } else {
+                            Value::String(projected)
+                        };
+                    }
+                } else {
+                    adapt_value(child, &child_path, category, recovery);
+                }
             }
         }
         _ => {}
@@ -247,8 +329,18 @@ fn adapt_object(
         && is_process_exchange_object(path)
         && object.contains_key("referenceToDataSource")
     {
-        let original = Value::Object(object.clone());
-        recovery.record(path, &original, "map-process-exchange-data-source");
+        let source_path = join_pointer(path, "referenceToDataSource");
+        let original = object
+            .get("referenceToDataSource")
+            .expect("key exists")
+            .clone();
+        recovery.record(&source_path, &original, "map-process-exchange-data-source");
+        let target_path = join_pointer(path, "referencesToDataSource");
+        if let Some(existing_target) = object.get("referencesToDataSource").cloned() {
+            recovery.record_entry(&target_path, &existing_target);
+        } else {
+            recovery.suppress(target_path);
+        }
         if let Some(value) = object.remove("referenceToDataSource") {
             let mut wrapper = Map::new();
             wrapper.insert("referenceToDataSource".to_owned(), value);
@@ -290,24 +382,7 @@ fn adapt_object(
     for key in empty_array_keys {
         remove_key(object, path, &key, "omit-empty-array", recovery);
     }
-    let normalized_text_keys: Vec<String> = object
-        .iter()
-        .filter_map(|(key, value)| {
-            let text = value.as_str()?;
-            (!key.starts_with('@') && text != project_xml_text(text)).then(|| key.clone())
-        })
-        .collect();
-    for key in normalized_text_keys {
-        let field_path = join_pointer(path, &escape_pointer(&key));
-        let original = object.get(&key).expect("key exists").clone();
-        recovery.record(&field_path, &original, "normalize-xml-character-data");
-        if let Some(text) = original.as_str() {
-            object.insert(key, Value::String(project_xml_text(text)));
-        }
-    }
-    if object.get("#text").is_some_and(is_empty_scalar) {
-        remove_key(object, path, "#text", "omit-empty-text", recovery);
-    }
+    adapt_object_strings(object, path, recovery);
 
     remove_empty_optional_children(object, path, recovery);
     let keys: Vec<String> = object.keys().cloned().collect();
@@ -322,6 +397,58 @@ fn adapt_object(
         }
     }
     remove_empty_optional_children(object, path, recovery);
+}
+
+fn adapt_object_strings(
+    object: &mut Map<String, Value>,
+    path: &str,
+    recovery: &mut RecoveryBuilder,
+) {
+    let normalized_attr_keys: Vec<String> = object
+        .iter()
+        .filter_map(|(key, value)| {
+            let text = value.as_str()?;
+            (key.starts_with('@') && text != normalize_xml_attr(text)).then(|| key.clone())
+        })
+        .collect();
+    for key in normalized_attr_keys {
+        let field_path = join_pointer(path, &escape_pointer(&key));
+        let original = object.get(&key).expect("key exists").clone();
+        recovery.record(&field_path, &original, "normalize-xml-attribute-whitespace");
+        if let Some(text) = original.as_str() {
+            object.insert(key, Value::String(normalize_xml_attr(text)));
+        }
+    }
+    if object.get("#text").is_some_and(is_empty_scalar) {
+        remove_key(object, path, "#text", "omit-empty-text", recovery);
+    }
+    let normalized_text_keys: Vec<String> = object
+        .iter()
+        .filter_map(|(key, value)| {
+            let text = value.as_str()?;
+            if key.starts_with('@') {
+                return None;
+            }
+            let projected = project_xml_text(text);
+            (projected.is_empty() || text != projected).then(|| key.clone())
+        })
+        .collect();
+    for key in normalized_text_keys {
+        let field_path = join_pointer(path, &escape_pointer(&key));
+        let original = object.get(&key).expect("key exists").clone();
+        recovery.record(&field_path, &original, "normalize-xml-character-data");
+        if let Some(text) = original.as_str() {
+            let projected = project_xml_text(text);
+            object.insert(
+                key,
+                if projected.is_empty() {
+                    Value::Null
+                } else {
+                    Value::String(projected)
+                },
+            );
+        }
+    }
 }
 
 fn adapt_reference_uri(
@@ -438,8 +565,21 @@ fn adapt_process_object(
     if path.ends_with("/processInformation/time")
         && object.contains_key("timeRepresentativenessDescription")
     {
-        let original = Value::Object(object.clone());
-        recovery.record(path, &original, "map-process-time-description");
+        let source_path = join_pointer(path, "timeRepresentativenessDescription");
+        let original = object
+            .get("timeRepresentativenessDescription")
+            .expect("key exists")
+            .clone();
+        recovery.record(&source_path, &original, "map-process-time-description");
+        let target_path = join_pointer(path, "common:timeRepresentativenessDescription");
+        if let Some(existing_target) = object
+            .get("common:timeRepresentativenessDescription")
+            .cloned()
+        {
+            recovery.record_entry(&target_path, &existing_target);
+        } else {
+            recovery.suppress(target_path);
+        }
         if let Some(value) = object.remove("timeRepresentativenessDescription") {
             object.insert("common:timeRepresentativenessDescription".to_owned(), value);
         }
@@ -623,8 +763,19 @@ fn adapt_lifecycle_model_object(
         }
     }
     if path.ends_with("/name") && object.contains_key("flowProperties") {
-        let original = Value::Object(object.clone());
-        recovery.record(path, &original, "map-lifecycle-model-flow-properties");
+        let source_path = join_pointer(path, "flowProperties");
+        let original = object.get("flowProperties").expect("key exists").clone();
+        recovery.record(
+            &source_path,
+            &original,
+            "map-lifecycle-model-flow-properties",
+        );
+        let target_path = join_pointer(path, "functionalUnitFlowProperties");
+        if let Some(existing_target) = object.get("functionalUnitFlowProperties").cloned() {
+            recovery.record_entry(&target_path, &existing_target);
+        } else {
+            recovery.suppress(target_path);
+        }
         if let Some(value) = object.remove("flowProperties") {
             let mut combined = as_repeated_items(
                 object
@@ -906,6 +1057,45 @@ fn set_pointer_parts(
     ))
 }
 
+fn remove_pointer_key(root: &mut Value, parent_pointer: &str, key: &str) {
+    let parts: Vec<String> = if parent_pointer.is_empty() {
+        Vec::new()
+    } else {
+        parent_pointer
+            .split('/')
+            .skip(1)
+            .map(|part| part.replace("~1", "/").replace("~0", "~"))
+            .collect()
+    };
+    remove_pointer_key_parts(root, &parts, key);
+}
+
+fn remove_pointer_key_parts(current: &mut Value, parts: &[String], key: &str) {
+    let Some((part, remaining)) = parts.split_first() else {
+        if let Value::Object(object) = current {
+            object.remove(key);
+        }
+        return;
+    };
+    match current {
+        Value::Object(object) => {
+            if part == "0" && !object.contains_key(part) {
+                remove_pointer_key_parts(current, remaining, key);
+            } else if let Some(child) = object.get_mut(part) {
+                remove_pointer_key_parts(child, remaining, key);
+            }
+        }
+        Value::Array(items) => {
+            if let Ok(index) = part.parse::<usize>()
+                && let Some(child) = items.get_mut(index)
+            {
+                remove_pointer_key_parts(child, remaining, key);
+            }
+        }
+        _ => {}
+    }
+}
+
 fn normalize(value: Value, field_name: Option<&str>) -> Value {
     match value {
         Value::Object(object) => {
@@ -956,6 +1146,10 @@ fn project_xml_text(text: &str) -> String {
         .replace('\r', "\n")
         .trim()
         .to_owned()
+}
+
+fn normalize_xml_attr(text: &str) -> String {
+    text.replace("\r\n", " ").replace(['\r', '\n', '\t'], " ")
 }
 
 fn is_same_or_ancestor(ancestor: &str, path: &str) -> bool {
@@ -1081,6 +1275,75 @@ mod tests {
         let mut restored = projection.document;
         restore_tidas_projection(&mut restored, projection.recovery.as_ref().unwrap()).unwrap();
         assert_eq!(restored, source);
+    }
+
+    #[test]
+    fn field_level_rename_recovery_detects_sibling_xml_edits() {
+        let source = json!({
+            "processDataSet": {
+                "processInformation": {
+                    "time": {
+                        "common:referenceYear": "2024",
+                        "timeRepresentativenessDescription": {"#text": "reference year"}
+                    }
+                },
+                "exchanges": {
+                    "exchange": {
+                        "@dataSetInternalID": "1",
+                        "meanAmount": "10",
+                        "referenceToDataSource": {
+                            "@refObjectId": "acf91156-39fd-4b1f-9a95-915e12a8008e",
+                            "@uri": "../sources/src.json"
+                        }
+                    }
+                }
+            }
+        });
+        let projection = project_tidas_to_eilcd(&source, "processes").unwrap();
+        let recovery = projection.recovery.as_ref().unwrap();
+
+        let mut edited = projection.document.clone();
+        edited["processDataSet"]["exchanges"]["exchange"]["meanAmount"] = json!("99");
+        assert!(matches!(
+            restore_tidas_projection(&mut edited, recovery),
+            Err(ConversionError::ProjectionRecoveryMismatch { .. })
+        ));
+
+        let mut edited_year = projection.document.clone();
+        edited_year["processDataSet"]["processInformation"]["time"]["common:referenceYear"] =
+            json!("2025");
+        assert!(matches!(
+            restore_tidas_projection(&mut edited_year, recovery),
+            Err(ConversionError::ProjectionRecoveryMismatch { .. })
+        ));
+
+        let mut clean = projection.document;
+        restore_tidas_projection(&mut clean, recovery).unwrap();
+        assert_eq!(clean, source);
+    }
+
+    #[test]
+    fn empty_strings_array_whitespace_and_attribute_whitespace_roundtrip_via_xml() {
+        let source = json!({
+            "processDataSet": {
+                "@note": "line1\tline2\nline3",
+                "emptyField": "",
+                "blankField": "   ",
+                "singleTag": ["  padded  "],
+                "multiTags": ["", "  mid  ", "ok"]
+            }
+        });
+        let projection = project_tidas_to_eilcd(&source, "processes").unwrap();
+        let xml = crate::format::json_value_to_xml(
+            &projection.document,
+            &tidas_runtime::CancellationToken::default(),
+        )
+        .unwrap();
+        let mut reparsed =
+            crate::format::xml_to_value(&xml, &tidas_runtime::CancellationToken::default())
+                .unwrap();
+        restore_tidas_projection(&mut reparsed, projection.recovery.as_ref().unwrap()).unwrap();
+        assert_eq!(reparsed, source);
     }
 
     #[test]

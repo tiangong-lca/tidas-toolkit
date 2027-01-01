@@ -3,7 +3,6 @@
 mod format;
 mod ordering;
 mod projection;
-mod transaction;
 
 use std::fs::{self, File};
 use std::io::Read;
@@ -15,16 +14,12 @@ use sha2::{Digest, Sha256};
 use thiserror::Error;
 use tidas_assets::{AssetError, asset_fingerprint, bundled_assets};
 use tidas_runtime::{
-    BoundedReceiver, CancellationToken, MemoryBudget, RuntimeError, bounded_queue, digest_hex,
-    is_portable_component,
+    CancellationToken, MemoryBudget, RuntimeError, StagedDirectory, StagedDirectoryError,
+    digest_hex, is_portable_component,
 };
 use walkdir::WalkDir;
 
-use transaction::StagedDirectory;
-
-pub use ordering::{
-    IlcdSchemaOrderer, MAX_REPORTED_UNSUPPORTED_ELEMENTS, TidasSchemaOrderer, UnsupportedElementV1,
-};
+pub use ordering::{IlcdSchemaOrderer, MAX_REPORTED_UNSUPPORTED_ELEMENTS, UnsupportedElementV1};
 pub use projection::{
     EILCD_PROJECTION_RECOVERY_SCHEMA_V1, EilcdProjectionRecoveryV1, EilcdProjectionV1,
     ProjectionRestorationV1, normalize_semantic_value, project_tidas_to_eilcd,
@@ -39,7 +34,6 @@ pub const CONVERSION_REPORT_JSON_SCHEMA_V1: &str = include_str!(concat!(
 const FILE_MEMORY_MULTIPLIER: u64 = 8;
 const FILE_MEMORY_OVERHEAD: u64 = 4096;
 const HASH_BUFFER_BYTES: usize = 1024 * 1024;
-const PATH_JOB_OVERHEAD: u64 = 256;
 const PROGRESS_FILE_INTERVAL: u64 = 1_000;
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -159,9 +153,14 @@ pub fn convert_directory(
         ));
     }
     reject_nested_output(&request.input_dir, &request.output_dir)?;
-    let staging = StagedDirectory::new(&request.output_dir)?;
+    let staging = StagedDirectory::new(
+        &request.output_dir,
+        ".tidas-conversion-",
+        ".tidas-conversion-backup-",
+    )
+    .map_err(map_staged_error)?;
     let orderer = (request.direction == ConversionDirection::TidasToIlcd)
-        .then(IlcdSchemaOrderer::from_bundled_assets)
+        .then(IlcdSchemaOrderer::bundled)
         .transpose()?;
     let mut report = ConversionReportV1 {
         schema_version: CONVERSION_REPORT_SCHEMA_V1.to_owned(),
@@ -180,8 +179,8 @@ pub fn convert_directory(
         unsupported_elements_truncated: false,
     };
     report_progress(request, "started", &report, true)?;
-    if request.output_dir.exists() {
-        if !request.output_dir.is_dir() {
+    if let Ok(metadata) = fs::symlink_metadata(&request.output_dir) {
+        if metadata.file_type().is_symlink() || !metadata.is_dir() {
             return Err(ConversionError::OutputNotDirectory(
                 request.output_dir.clone(),
             ));
@@ -202,7 +201,7 @@ pub fn convert_directory(
         &data_dir,
         request,
         Some(request.direction),
-        orderer.as_ref(),
+        orderer,
         &mut report,
     )?;
     write_direction_assets(staging.path(), request, &mut report)?;
@@ -212,9 +211,25 @@ pub fn convert_directory(
     report.output_tree_sha256 = output_tree_sha256;
     report.peak_accounted_memory_bytes = request.memory_budget.peak();
     request.cancellation.check()?;
-    staging.commit()?;
+    staging.commit().map_err(map_staged_error)?;
     report_progress(request, "completed", &report, true)?;
     Ok(report)
+}
+
+fn map_staged_error(error: StagedDirectoryError) -> ConversionError {
+    match error {
+        StagedDirectoryError::OutputNotDirectory(path) => ConversionError::OutputNotDirectory(path),
+        StagedDirectoryError::CommitRollback {
+            backup_path,
+            source,
+            restore,
+        } => ConversionError::CommitRollback {
+            backup_path,
+            source,
+            restore,
+        },
+        StagedDirectoryError::Io(source) => ConversionError::Io(source),
+    }
 }
 
 fn copy_tree(
@@ -225,10 +240,7 @@ fn copy_tree(
     orderer: Option<&IlcdSchemaOrderer>,
     report: &mut ConversionReportV1,
 ) -> Result<(), ConversionError> {
-    let (sender, receiver) =
-        bounded_queue::<FileJob>(request.queue_capacity, request.memory_budget.clone());
-    let mut queued = 0_usize;
-    let entries = WalkDir::new(source_root)
+    let mut entries = WalkDir::new(source_root)
         .follow_links(false)
         .sort_by(|left, right| {
             left.file_name()
@@ -236,7 +248,7 @@ fn copy_tree(
                 .cmp(&right.file_name().to_string_lossy())
         })
         .into_iter();
-    for entry in entries {
+    while let Some(entry) = entries.next() {
         request.cancellation.check()?;
         let entry = entry?;
         if entry.file_type().is_symlink() {
@@ -244,6 +256,17 @@ fn copy_tree(
         }
         let relative = safe_relative(source_root, entry.path())?;
         if relative.as_os_str().is_empty() {
+            continue;
+        }
+        // When preserving unrelated files in an existing output directory, do not
+        // copy prior converted `data/` trees so deleted datasets and stale
+        // envelope/recovery sidecars cannot leak into the new output.
+        if conversion.is_none()
+            && entry.depth() == 1
+            && entry.file_type().is_dir()
+            && entry.file_name() == "data"
+        {
+            entries.skip_current_dir();
             continue;
         }
         let target = target_root.join(relative);
@@ -254,67 +277,43 @@ fn copy_tree(
                 && (is_envelope_sidecar(entry.path())
                     || is_projection_recovery_sidecar(entry.path()))
             {
-                let dataset = dataset_path_for_sidecar(entry.path())?;
-                if !dataset.is_file() {
+                if !has_matching_xml_dataset(entry.path())? {
                     return Err(ConversionError::OrphanEnvelopeSidecar(entry.into_path()));
                 }
                 continue;
             }
-            let job = FileJob {
-                source: entry.into_path(),
-                target,
-            };
-            let estimated = path_job_estimate(&job)?;
-            sender.send(job, estimated, &request.cancellation)?;
-            queued += 1;
-            if queued == request.queue_capacity {
-                process_next_file(source_root, &receiver, conversion, orderer, request, report)?;
-                queued -= 1;
-            }
+            process_file(
+                source_root,
+                entry.path(),
+                &target,
+                conversion,
+                orderer,
+                request,
+                report,
+            )?;
         }
-    }
-    while queued > 0 {
-        process_next_file(source_root, &receiver, conversion, orderer, request, report)?;
-        queued -= 1;
     }
     Ok(())
 }
 
-#[derive(Debug)]
-struct FileJob {
-    source: PathBuf,
-    target: PathBuf,
-}
-
-fn path_job_estimate(job: &FileJob) -> Result<u64, ConversionError> {
-    let source =
-        u64::try_from(job.source.as_os_str().len()).map_err(|_| ConversionError::SizeOverflow)?;
-    let target =
-        u64::try_from(job.target.as_os_str().len()).map_err(|_| ConversionError::SizeOverflow)?;
-    source
-        .checked_add(target)
-        .and_then(|value| value.checked_add(PATH_JOB_OVERHEAD))
-        .ok_or(ConversionError::SizeOverflow)
-}
-
-fn process_next_file(
+fn process_file(
     source_root: &Path,
-    receiver: &BoundedReceiver<FileJob>,
+    source: &Path,
+    target: &Path,
     conversion: Option<ConversionDirection>,
     orderer: Option<&IlcdSchemaOrderer>,
     request: &ConversionRequest,
     report: &mut ConversionReportV1,
 ) -> Result<(), ConversionError> {
-    let job = receiver.recv(&request.cancellation)?.into_inner();
-    let direction = conversion.filter(|direction| is_convertible(&job.source, *direction));
+    let direction = conversion.filter(|direction| is_convertible(source, *direction));
     if let Some(direction) = direction {
-        let target = job.target.with_extension(match direction {
+        let target = target.with_extension(match direction {
             ConversionDirection::TidasToIlcd => "xml",
             ConversionDirection::IlcdToTidas => "json",
         });
         convert_file(
             source_root,
-            &job.source,
+            source,
             &target,
             direction,
             orderer,
@@ -322,11 +321,11 @@ fn process_next_file(
             report,
         )?;
     } else {
-        ensure_parent(&job.target)?;
-        fs::copy(&job.source, &job.target)?;
+        ensure_parent(target)?;
+        fs::copy(source, target)?;
         if conversion.is_some() {
             checked_increment(&mut report.copied_file_count)?;
-            checked_add(&mut report.input_bytes, fs::metadata(&job.source)?.len())?;
+            checked_add(&mut report.input_bytes, fs::metadata(source)?.len())?;
         }
     }
     if conversion.is_some() {
@@ -392,23 +391,16 @@ fn convert_file(
             )
         }
         ConversionDirection::IlcdToTidas => {
-            let converted = format::xml_to_value(&bytes, &request.cancellation)?;
-            (
-                merge_envelope(
-                    source,
-                    merge_projection_recovery(
-                        source,
-                        converted,
-                        dataset_category(source_root, source),
-                        request,
-                        report,
-                    )?,
-                    request,
-                    report,
-                )?,
-                None,
-                None,
-            )
+            let mut document = format::xml_to_value(&bytes, &request.cancellation)?;
+            merge_projection_recovery(
+                source,
+                &mut document,
+                dataset_category(source_root, source),
+                request,
+                report,
+            )?;
+            merge_envelope(source, &mut document, request, report)?;
+            (format::serialize_json(&document)?, None, None)
         }
     };
     ensure_parent(target)?;
@@ -628,13 +620,13 @@ fn split_envelope(
 
 fn merge_envelope(
     source: &Path,
-    converted: Vec<u8>,
+    document: &mut serde_json::Value,
     request: &ConversionRequest,
     report: &mut ConversionReportV1,
-) -> Result<Vec<u8>, ConversionError> {
+) -> Result<(), ConversionError> {
     let sidecar_path = envelope_sidecar_path(source);
     if !sidecar_path.is_file() {
-        return Ok(converted);
+        return Ok(());
     }
     let sidecar_len = fs::metadata(&sidecar_path)?.len();
     let sidecar_estimated = sidecar_len
@@ -651,7 +643,6 @@ fn merge_envelope(
         &mut report.input_bytes,
         u64::try_from(sidecar_bytes.len()).map_err(|_| ConversionError::SizeOverflow)?,
     )?;
-    let mut document: serde_json::Value = serde_json::from_slice(&converted)?;
     let envelope: serde_json::Value = serde_json::from_slice(&sidecar_bytes)?;
     let document = document
         .as_object_mut()
@@ -667,10 +658,8 @@ fn merge_envelope(
             });
         }
     }
-    let mut merged = serde_json::to_vec_pretty(&serde_json::Value::Object(document.clone()))?;
-    merged.push(b'\n');
     checked_increment(&mut report.envelope_sidecar_count)?;
-    Ok(merged)
+    Ok(())
 }
 
 fn envelope_sidecar_path(path: &Path) -> PathBuf {
@@ -701,11 +690,11 @@ fn serialize_projection_recovery(
 
 fn merge_projection_recovery(
     source: &Path,
-    mut document: serde_json::Value,
+    document: &mut serde_json::Value,
     category: Option<&str>,
     request: &ConversionRequest,
     report: &mut ConversionReportV1,
-) -> Result<Vec<u8>, ConversionError> {
+) -> Result<(), ConversionError> {
     let sidecar_path = projection_recovery_sidecar_path(source);
     if sidecar_path.is_file() {
         let sidecar_len = fs::metadata(&sidecar_path)?.len();
@@ -714,9 +703,14 @@ fn merge_projection_recovery(
             .and_then(|value| value.checked_add(FILE_MEMORY_OVERHEAD))
             .ok_or(ConversionError::SizeOverflow)?;
         let _reservation = request.memory_budget.reserve(estimated)?;
-        let recovery: EilcdProjectionRecoveryV1 =
-            serde_json::from_slice(&fs::read(&sidecar_path)?)?;
-        restore_tidas_projection(&mut document, &recovery).map_err(|error| {
+        let sidecar_bytes = fs::read(&sidecar_path)?;
+        if u64::try_from(sidecar_bytes.len()).map_err(|_| ConversionError::SizeOverflow)?
+            != sidecar_len
+        {
+            return Err(ConversionError::SourceChanged(sidecar_path));
+        }
+        let recovery: EilcdProjectionRecoveryV1 = serde_json::from_slice(&sidecar_bytes)?;
+        restore_tidas_projection(document, &recovery).map_err(|error| {
             ConversionError::ProjectionRecoveryFailed {
                 path: sidecar_path.clone(),
                 message: error.to_string(),
@@ -726,12 +720,12 @@ fn merge_projection_recovery(
         checked_increment(&mut report.envelope_sidecar_count)?;
     }
     match category {
-        Some("flows") => projection::restore_flow_schema_types(&mut document),
-        Some("processes") => projection::restore_process_schema_types(&mut document),
-        Some("lifecyclemodels") => projection::restore_lifecycle_model_schema_types(&mut document),
+        Some("flows") => projection::restore_flow_schema_types(document),
+        Some("processes") => projection::restore_process_schema_types(document),
+        Some("lifecyclemodels") => projection::restore_lifecycle_model_schema_types(document),
         _ => {}
     }
-    format::serialize_json(&document)
+    Ok(())
 }
 
 fn is_envelope_sidecar(path: &Path) -> bool {
@@ -744,7 +738,7 @@ fn is_projection_recovery_sidecar(path: &Path) -> bool {
         .is_some_and(|name| name.to_string_lossy().ends_with(".tidas-recovery.json"))
 }
 
-fn dataset_path_for_sidecar(path: &Path) -> Result<PathBuf, ConversionError> {
+fn has_matching_xml_dataset(path: &Path) -> Result<bool, ConversionError> {
     let name = path
         .file_name()
         .and_then(std::ffi::OsStr::to_str)
@@ -753,7 +747,25 @@ fn dataset_path_for_sidecar(path: &Path) -> Result<PathBuf, ConversionError> {
         .strip_suffix(".tidas-envelope.json")
         .or_else(|| name.strip_suffix(".tidas-recovery.json"))
         .ok_or_else(|| ConversionError::InvalidEnvelope(path.to_path_buf()))?;
-    Ok(path.with_file_name(format!("{stem}.xml")))
+    if path.with_file_name(format!("{stem}.xml")).is_file() {
+        return Ok(true);
+    }
+    let parent = tidas_runtime::parent_dir_or_current(path);
+    for entry in fs::read_dir(parent)? {
+        let entry = entry?;
+        if !entry.file_type()?.is_file() {
+            continue;
+        }
+        let candidate = entry.path();
+        if candidate.file_stem().and_then(std::ffi::OsStr::to_str) == Some(stem)
+            && candidate
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("xml"))
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 fn expected_dataset_root(source_root: &Path, source: &Path) -> Option<&'static str> {
@@ -870,12 +882,17 @@ pub enum ConversionError {
     UnclosedElements,
     #[error("XML document types are forbidden")]
     DoctypeForbidden,
+    #[error("XML nesting depth exceeds maximum supported depth ({0})")]
+    XmlDepthExceeded(usize),
     #[error("conversion size cannot be represented safely")]
     SizeOverflow,
     #[error("input file changed while it was being converted: {0}")]
     SourceChanged(PathBuf),
-    #[error("atomic output commit failed and rollback also failed: {source}; {restore}")]
+    #[error(
+        "atomic output commit failed and rollback also failed (preserved backup at {backup_path}): {source}; {restore}"
+    )]
     CommitRollback {
+        backup_path: PathBuf,
         source: std::io::Error,
         restore: std::io::Error,
     },
@@ -1593,5 +1610,70 @@ mod tests {
         );
         assert_eq!(progress.last().unwrap().files_processed, 1);
         assert_eq!(progress.last().unwrap().converted_file_count, 1);
+    }
+
+    #[test]
+    fn deeply_nested_xml_is_rejected_and_interleaved_elements_preserve_key_order() {
+        let cancellation = CancellationToken::default();
+        let deep = format!("{}<leaf/>{}", "<a>".repeat(130), "</a>".repeat(130));
+        assert!(matches!(
+            convert_xml_to_json(deep.as_bytes(), &cancellation),
+            Err(ConversionError::XmlDepthExceeded(128))
+        ));
+
+        let interleaved = b"<root><a>1</a><b>2</b><a>3</a><c>4</c></root>";
+        let json_bytes = convert_xml_to_json(interleaved, &cancellation).unwrap();
+        let text = String::from_utf8(json_bytes).unwrap();
+        let pos_a = text.find("\"a\"").unwrap();
+        let pos_b = text.find("\"b\"").unwrap();
+        let pos_c = text.find("\"c\"").unwrap();
+        assert!(
+            pos_a < pos_b && pos_b < pos_c,
+            "expected a < b < c key order, got:\n{text}"
+        );
+    }
+
+    #[test]
+    fn reconversion_drops_stale_data_sidecars_and_uppercase_xml_sidecars_match() {
+        let directory = tempdir().unwrap();
+        let input = directory.path().join("input");
+        let output = directory.path().join("output");
+        fs::create_dir_all(input.join("flows")).unwrap();
+        fs::write(
+            input.join("flows/new.json"),
+            br#"{"flowDataSet":{"a":"1"}}"#,
+        )
+        .unwrap();
+
+        fs::create_dir_all(output.join("data/flows")).unwrap();
+        fs::write(output.join("keep.txt"), b"keep").unwrap();
+        fs::write(output.join("data/flows/stale.tidas-recovery.json"), b"{}").unwrap();
+
+        convert_directory(&request(&input, &output, ConversionDirection::TidasToIlcd)).unwrap();
+        assert_eq!(fs::read(output.join("keep.txt")).unwrap(), b"keep");
+        assert!(!output.join("data/flows/stale.tidas-recovery.json").exists());
+        assert!(output.join("data/flows/new.xml").is_file());
+
+        let xml_input = directory.path().join("xml-upper");
+        let json_output = directory.path().join("json-upper");
+        fs::create_dir_all(xml_input.join("flows")).unwrap();
+        fs::write(
+            xml_input.join("flows/UPPER.XML"),
+            b"<flowDataSet><name>x</name></flowDataSet>",
+        )
+        .unwrap();
+        fs::write(
+            xml_input.join("flows/UPPER.tidas-envelope.json"),
+            br#"{"version":"01.00.000"}"#,
+        )
+        .unwrap();
+        let report = convert_directory(&request(
+            &xml_input,
+            &json_output,
+            ConversionDirection::IlcdToTidas,
+        ))
+        .unwrap();
+        assert_eq!(report.converted_file_count, 1);
+        assert_eq!(report.envelope_sidecar_count, 1);
     }
 }

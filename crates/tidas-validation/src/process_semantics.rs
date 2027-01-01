@@ -202,10 +202,35 @@ pub fn analyze_process_semantics(
 
 /// Variant of [`analyze_process_semantics`] reusing a pre-built [`ExactFlowIndex`] across processes.
 #[must_use]
-#[allow(clippy::too_many_lines)] // Shared policy state machine preserves deterministic finding order.
 pub fn analyze_process_semantics_indexed(
     process: &Value,
     flow_index: &ExactFlowIndex<'_>,
+) -> ProcessSemanticAnalysis {
+    analyze_process_semantics_core(process, flow_index, true)
+}
+
+/// Validation-only variant that omits unused `interpretations` projections while
+/// producing identical `complete`, `valid`, `coverage`, `validation_issues`, and `reference`.
+#[must_use]
+pub(crate) fn validate_process_semantics_indexed(
+    process: &Value,
+    flow_index: &ExactFlowIndex<'_>,
+) -> ProcessSemanticAnalysis {
+    analyze_process_semantics_core(process, flow_index, false)
+}
+
+struct LegacyAllocation {
+    interpretation_index: usize,
+    fraction: f64,
+    path: Vec<Value>,
+    direction: String,
+    raw_fraction: Value,
+}
+
+fn analyze_process_semantics_core(
+    process: &Value,
+    flow_index: &ExactFlowIndex<'_>,
+    include_interpretations: bool,
 ) -> ProcessSemanticAnalysis {
     let mut r = ProcessSemanticAnalysis {
         profile: PROCESS_SEMANTIC_PROFILE,
@@ -224,6 +249,45 @@ pub fn analyze_process_semantics_indexed(
         json!("exchange"),
     ];
     let exchanges = entries(&dataset["exchanges"]["exchange"], &ex_path);
+    let indexed = index_exchanges(&exchanges, &mut r);
+    let ids = validate_quantitative_reference(dataset, &indexed, &mut r);
+    let (legacy, explicit_count) = validate_exchange_allocations(
+        &exchanges,
+        &indexed,
+        &ids,
+        flow_index,
+        include_interpretations,
+        &mut r,
+    );
+    if !legacy.is_empty() {
+        validate_legacy_allocations(
+            &legacy,
+            explicit_count,
+            &ids,
+            include_interpretations,
+            &mut r,
+        );
+    }
+    if !r
+        .coverage
+        .iter()
+        .any(|c| c["check"] == "allocation-target-type")
+    {
+        r.check(
+            "allocation-target-type",
+            &ex_path,
+            "not-applicable",
+            "",
+            json!({}),
+        );
+    }
+    r
+}
+
+fn index_exchanges(
+    exchanges: &[(&Value, Vec<Value>)],
+    r: &mut ProcessSemanticAnalysis,
+) -> BTreeMap<String, Vec<usize>> {
     let mut indexed: BTreeMap<String, Vec<usize>> = BTreeMap::new();
     for (i, (ex, p)) in exchanges.iter().enumerate() {
         if let Some(key) = id(&ex["@dataSetInternalID"]) {
@@ -240,7 +304,7 @@ pub fn analyze_process_semantics_indexed(
     }
     // Declaration order is shared with JS Map insertion order.
     let mut recorded = BTreeSet::new();
-    for (ex, _) in &exchanges {
+    for (ex, _) in exchanges {
         if let Some(key) = id(&ex["@dataSetInternalID"])
             && recorded.insert(key.clone())
         {
@@ -260,6 +324,14 @@ pub fn analyze_process_semantics_indexed(
             }
         }
     }
+    indexed
+}
+
+fn validate_quantitative_reference(
+    dataset: &Value,
+    indexed: &BTreeMap<String, Vec<usize>>,
+    r: &mut ProcessSemanticAnalysis,
+) -> Vec<String> {
     let qr_path = vec![
         json!("processDataSet"),
         json!("processInformation"),
@@ -346,23 +418,39 @@ pub fn analyze_process_semantics_indexed(
         );
     }
     r.reference["ids"] = json!(ids);
-    let mut legacy: Vec<(usize, f64, Vec<Value>, String, Value)> = vec![];
+    ids
+}
+
+fn validate_exchange_allocations(
+    exchanges: &[(&Value, Vec<Value>)],
+    indexed: &BTreeMap<String, Vec<usize>>,
+    ids: &[String],
+    flow_index: &ExactFlowIndex<'_>,
+    include_interpretations: bool,
+    r: &mut ProcessSemanticAnalysis,
+) -> (Vec<LegacyAllocation>, usize) {
+    let mut legacy = vec![];
     let mut explicit_count = 0;
-    for (ex, p) in &exchanges {
+    for (ex, p) in exchanges {
         let key = id(&ex["@dataSetInternalID"]).unwrap_or_default();
         let raw = &ex["allocations"]["allocation"];
         let ap = path(&path(p, "allocations"), "allocation");
-        let mut interpretation = json!({"exchangeId":key,"mode":"invalid","coefficients":[]});
+        let mut interpretation = include_interpretations
+            .then(|| json!({"exchangeId":key,"mode":"invalid","coefficients":[]}));
         if ex.get("allocations").is_none() || raw.as_object().is_some_and(serde_json::Map::is_empty)
         {
-            interpretation["mode"] = json!(if ex.get("allocations").is_none() {
-                "undeclared"
-            } else {
-                "legacy-scalar-empty"
-            });
-            interpretation["coefficients"] = coefficients(&ids, |_| 1.0);
+            if let Some(interp) = interpretation.as_mut() {
+                interp["mode"] = json!(if ex.get("allocations").is_none() {
+                    "undeclared"
+                } else {
+                    "legacy-scalar-empty"
+                });
+                interp["coefficients"] = coefficients(ids, |_| 1.0);
+            }
             r.check("allocation-vector", &ap, "not-applicable", "", json!({}));
-            r.interpretations.push(interpretation);
+            if let Some(interp) = interpretation {
+                r.interpretations.push(interp);
+            }
             continue;
         }
         let allocations = entries(raw, &ap);
@@ -378,7 +466,9 @@ pub fn analyze_process_semantics_indexed(
                 "allocation_vector_malformed",
                 json!({}),
             );
-            r.interpretations.push(interpretation);
+            if let Some(interp) = interpretation {
+                r.interpretations.push(interp);
+            }
             continue;
         }
         let targeted = allocations
@@ -393,204 +483,260 @@ pub fn analyze_process_semantics_indexed(
                 "allocation_mixed_modes",
                 json!({}),
             );
-            r.interpretations.push(interpretation);
+            if let Some(interp) = interpretation {
+                r.interpretations.push(interp);
+            }
             continue;
         }
         if targeted == 0 {
-            if allocations.len() != 1 {
-                r.check(
-                    "allocation-vector",
-                    &ap,
-                    "invalid",
-                    "allocation_targetless_malformed",
-                    json!({}),
-                );
-            } else if let Some(n) = legacy_fraction(&allocations[0].0["@allocatedFraction"]) {
-                legacy.push((
-                    r.interpretations.len(),
-                    n,
-                    ap,
-                    ex["exchangeDirection"].as_str().unwrap_or("").to_owned(),
-                    allocations[0].0["@allocatedFraction"].clone(),
-                ));
-            } else {
-                r.check(
-                    "allocation-fraction",
-                    &path(&allocations[0].1, "@allocatedFraction"),
-                    "invalid",
-                    "allocation_fraction_invalid",
-                    json!({}),
-                );
+            record_targetless_allocation(&allocations, &ap, ex, &mut legacy, r);
+            if let Some(interp) = interpretation {
+                r.interpretations.push(interp);
             }
-            r.interpretations.push(interpretation);
             continue;
         }
         explicit_count += 1;
-        let mut seen = BTreeSet::new();
-        let mut amounts = BTreeMap::new();
-        let mut total = 0.0;
-        let mut fractions_valid = true;
-        let initial = r.validation_issues.len();
-        for (a, p) in &allocations {
-            let target = id(&a["@internalReferenceToCoProduct"]);
-            let tp = path(p, "@internalReferenceToCoProduct");
-            let matches = target.as_ref().and_then(|t| indexed.get(t));
-            let count = matches.map_or(0, Vec::len);
-            let code = match target.as_ref() {
-                None => "allocation_target_id_invalid",
-                Some(t) if seen.contains(t) => "allocation_target_duplicate",
-                _ if count == 0 => "allocation_coproduct_reference_missing",
-                _ if count > 1 => "allocation_target_ambiguous",
-                _ => "",
-            };
-            r.check(
-                "allocation-target",
-                &tp,
-                if code.is_empty() { "passed" } else { "invalid" },
-                code,
-                json!({}),
-            );
-            if let Some(t) = &target {
-                seen.insert(t.clone());
-            }
-            if count == 1 {
-                let target_ex = exchanges[matches.unwrap()[0]].0;
-                let direction = target_ex["exchangeDirection"].as_str().unwrap_or("");
-                r.check(
-                    "allocation-target-direction",
-                    &tp,
-                    if ["Input", "Output"].contains(&direction) {
-                        "passed"
-                    } else {
-                        "invalid"
-                    },
-                    "allocation_target_direction_invalid",
-                    json!({}),
-                );
-                let reference = &target_ex["referenceToFlowDataSet"];
-                let (status, code) = match (
-                    reference["@refObjectId"].as_str(),
-                    reference["@version"].as_str(),
-                ) {
-                    (Some(uuid), Some(version)) if !uuid.is_empty() && !version.is_empty() => {
-                        flow_index.lookup(uuid, version)
-                    }
-                    _ => ("unresolved", "allocation_flow_reference_inexact"),
-                };
-                r.check("allocation-target-type", &tp, status, code, json!({}));
-            }
-            let n = fraction(&a["@allocatedFraction"]);
-            r.check(
-                "allocation-fraction",
-                &path(p, "@allocatedFraction"),
-                if n.is_some() { "passed" } else { "invalid" },
-                "allocation_fraction_invalid",
-                json!({}),
-            );
-            if let Some(n) = n {
-                total += n;
-                if let Some(t) = target {
-                    amounts.insert(t, n / 100.0);
-                }
-            } else {
-                fractions_valid = false;
-            }
+        validate_explicit_allocation_vector(
+            &allocations,
+            &ap,
+            exchanges,
+            indexed,
+            ids,
+            flow_index,
+            interpretation.as_mut(),
+            r,
+        );
+        if let Some(interp) = interpretation {
+            r.interpretations.push(interp);
         }
-        if fractions_valid {
+    }
+    (legacy, explicit_count)
+}
+
+fn record_targetless_allocation(
+    allocations: &[(&Value, Vec<Value>)],
+    ap: &[Value],
+    ex: &Value,
+    legacy: &mut Vec<LegacyAllocation>,
+    r: &mut ProcessSemanticAnalysis,
+) {
+    if allocations.len() != 1 {
+        r.check(
+            "allocation-vector",
+            ap,
+            "invalid",
+            "allocation_targetless_malformed",
+            json!({}),
+        );
+    } else if let Some(n) = legacy_fraction(&allocations[0].0["@allocatedFraction"]) {
+        legacy.push(LegacyAllocation {
+            interpretation_index: r.interpretations.len(),
+            fraction: n,
+            path: ap.to_vec(),
+            direction: ex["exchangeDirection"].as_str().unwrap_or("").to_owned(),
+            raw_fraction: allocations[0].0["@allocatedFraction"].clone(),
+        });
+    } else {
+        r.check(
+            "allocation-fraction",
+            &path(&allocations[0].1, "@allocatedFraction"),
+            "invalid",
+            "allocation_fraction_invalid",
+            json!({}),
+        );
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn validate_explicit_allocation_vector(
+    allocations: &[(&Value, Vec<Value>)],
+    ap: &[Value],
+    exchanges: &[(&Value, Vec<Value>)],
+    indexed: &BTreeMap<String, Vec<usize>>,
+    ids: &[String],
+    flow_index: &ExactFlowIndex<'_>,
+    interpretation: Option<&mut Value>,
+    r: &mut ProcessSemanticAnalysis,
+) {
+    let mut seen = BTreeSet::new();
+    let mut amounts = BTreeMap::new();
+    let mut total = 0.0;
+    let mut fractions_valid = true;
+    let initial = r.validation_issues.len();
+    for (a, p) in allocations {
+        let target = id(&a["@internalReferenceToCoProduct"]);
+        let tp = path(p, "@internalReferenceToCoProduct");
+        let matches = target.as_ref().and_then(|t| indexed.get(t));
+        let count = matches.map_or(0, Vec::len);
+        let code = match target.as_ref() {
+            None => "allocation_target_id_invalid",
+            Some(t) if seen.contains(t) => "allocation_target_duplicate",
+            _ if count == 0 => "allocation_coproduct_reference_missing",
+            _ if count > 1 => "allocation_target_ambiguous",
+            _ => "",
+        };
+        r.check(
+            "allocation-target",
+            &tp,
+            if code.is_empty() { "passed" } else { "invalid" },
+            code,
+            json!({}),
+        );
+        if let Some(t) = &target {
+            seen.insert(t.clone());
+        }
+        if count == 1 {
+            let target_ex = exchanges[matches.unwrap()[0]].0;
+            let direction = target_ex["exchangeDirection"].as_str().unwrap_or("");
             r.check(
-                "allocation-vector",
-                &ap,
-                if (total - 100.0).abs() <= ALLOCATION_SUM_TOLERANCE {
+                "allocation-target-direction",
+                &tp,
+                if ["Input", "Output"].contains(&direction) {
                     "passed"
                 } else {
                     "invalid"
                 },
-                "allocation_vector_sum_invalid",
-                json!({"sum":total}),
+                "allocation_target_direction_invalid",
+                json!({}),
             );
-        }
-        if r.validation_issues.len() == initial {
-            interpretation["mode"] = json!("explicit-vector");
-            interpretation["allocations"]=json!(allocations.iter().map(|(a,_)|json!({"targetId":id(&a["@internalReferenceToCoProduct"]).unwrap(),"fraction":fraction(&a["@allocatedFraction"]).unwrap()})).collect::<Vec<_>>());
-            interpretation["coefficients"] =
-                coefficients(&ids, |id| amounts.get(id).copied().unwrap_or(0.0));
-        }
-        r.interpretations.push(interpretation);
-    }
-    if !legacy.is_empty() {
-        let output_shares = legacy.iter().any(|l| l.3 == "Output");
-        let mixed = explicit_count > 0 || (output_shares && legacy.iter().any(|l| l.3 != "Output"));
-        let sum = legacy.iter().map(|l| l.1).sum::<f64>();
-        let shares = legacy
-            .iter()
-            .map(|l| json!({"targetId":r.interpretations[l.0]["exchangeId"],"fraction":l.1}))
-            .collect::<Vec<_>>();
-        let mut accepted_process_mode = true;
-        for (index, n, p, _, raw) in &legacy {
-            let unique_reference = r.reference["calculationApplicability"] == "single-reference";
-            let full = n.to_bits() == 100.0_f64.to_bits()
-                && raw
-                    .as_str()
-                    .is_none_or(|s| !s.contains('%') || s.trim() == "100%");
-            let code = if mixed {
-                "allocation_mixed_modes"
-            } else if output_shares {
-                if (sum - 100.0).abs() <= ALLOCATION_SUM_TOLERANCE {
-                    ""
-                } else {
-                    "allocation_legacy_sum_invalid"
+            let reference = &target_ex["referenceToFlowDataSet"];
+            let (status, code) = match (
+                reference["@refObjectId"].as_str(),
+                reference["@version"].as_str(),
+            ) {
+                (Some(uuid), Some(version)) if !uuid.is_empty() && !version.is_empty() => {
+                    flow_index.lookup(uuid, version)
                 }
-            } else if !unique_reference {
-                "allocation_legacy_reference_ambiguous"
-            } else if !full {
-                "allocation_legacy_full_invalid"
-            } else {
-                ""
+                _ => ("unresolved", "allocation_flow_reference_inexact"),
             };
-            let accepted = code.is_empty();
-            accepted_process_mode &= accepted;
-            r.check(
-                "allocation-legacy",
-                p,
-                if accepted { "passed" } else { "invalid" },
-                code,
-                json!({"sum":if output_shares {sum} else {*n}}),
-            );
-            if accepted && !output_shares {
-                r.interpretations[*index]["mode"] = json!("legacy-targetless-full");
-                r.interpretations[*index]["coefficients"] = coefficients(&ids, |_| 1.0);
-                r.interpretations[*index]["allocations"] =
-                    json!([{"targetId":ids[0],"fraction":100}]);
-            }
+            r.check("allocation-target-type", &tp, status, code, json!({}));
         }
-        if output_shares && accepted_process_mode {
-            let share_by_target: HashMap<&str, f64> = shares
-                .iter()
-                .filter_map(|s| Some((s["targetId"].as_str()?, s["fraction"].as_f64()?)))
-                .collect();
-            for interpretation in &mut r.interpretations {
-                interpretation["mode"] = json!("legacy-output-share");
-                interpretation["allocations"] = json!(shares);
-                interpretation["coefficients"] = coefficients(&ids, |id| {
-                    share_by_target.get(id).copied().unwrap_or(100.0) / 100.0
-                });
-            }
-        }
-    }
-    if !r
-        .coverage
-        .iter()
-        .any(|c| c["check"] == "allocation-target-type")
-    {
+        let n = fraction(&a["@allocatedFraction"]);
         r.check(
-            "allocation-target-type",
-            &ex_path,
-            "not-applicable",
-            "",
+            "allocation-fraction",
+            &path(p, "@allocatedFraction"),
+            if n.is_some() { "passed" } else { "invalid" },
+            "allocation_fraction_invalid",
             json!({}),
         );
+        if let Some(n) = n {
+            total += n;
+            if let Some(t) = target {
+                amounts.insert(t, n / 100.0);
+            }
+        } else {
+            fractions_valid = false;
+        }
     }
-    r
+    if fractions_valid {
+        r.check(
+            "allocation-vector",
+            ap,
+            if (total - 100.0).abs() <= ALLOCATION_SUM_TOLERANCE {
+                "passed"
+            } else {
+                "invalid"
+            },
+            "allocation_vector_sum_invalid",
+            json!({"sum":total}),
+        );
+    }
+    if r.validation_issues.len() == initial
+        && let Some(interp) = interpretation
+    {
+        interp["mode"] = json!("explicit-vector");
+        interp["allocations"] = json!(
+            allocations
+                .iter()
+                .map(|(a, _)| {
+                    json!({
+                        "targetId": id(&a["@internalReferenceToCoProduct"]).unwrap(),
+                        "fraction": fraction(&a["@allocatedFraction"]).unwrap(),
+                    })
+                })
+                .collect::<Vec<_>>()
+        );
+        interp["coefficients"] = coefficients(ids, |id| amounts.get(id).copied().unwrap_or(0.0));
+    }
+}
+
+fn validate_legacy_allocations(
+    legacy: &[LegacyAllocation],
+    explicit_count: usize,
+    ids: &[String],
+    include_interpretations: bool,
+    r: &mut ProcessSemanticAnalysis,
+) {
+    let output_shares = legacy.iter().any(|l| l.direction == "Output");
+    let mixed =
+        explicit_count > 0 || (output_shares && legacy.iter().any(|l| l.direction != "Output"));
+    let sum = legacy.iter().map(|l| l.fraction).sum::<f64>();
+    let shares = if include_interpretations {
+        legacy
+            .iter()
+            .map(|l| {
+                json!({
+                    "targetId": r.interpretations[l.interpretation_index]["exchangeId"],
+                    "fraction": l.fraction,
+                })
+            })
+            .collect::<Vec<_>>()
+    } else {
+        Vec::new()
+    };
+    let mut accepted_process_mode = true;
+    for entry in legacy {
+        let unique_reference = r.reference["calculationApplicability"] == "single-reference";
+        let full = entry.fraction.to_bits() == 100.0_f64.to_bits()
+            && entry
+                .raw_fraction
+                .as_str()
+                .is_none_or(|s| !s.contains('%') || s.trim() == "100%");
+        let code = if mixed {
+            "allocation_mixed_modes"
+        } else if output_shares {
+            if (sum - 100.0).abs() <= ALLOCATION_SUM_TOLERANCE {
+                ""
+            } else {
+                "allocation_legacy_sum_invalid"
+            }
+        } else if !unique_reference {
+            "allocation_legacy_reference_ambiguous"
+        } else if !full {
+            "allocation_legacy_full_invalid"
+        } else {
+            ""
+        };
+        let accepted = code.is_empty();
+        accepted_process_mode &= accepted;
+        r.check(
+            "allocation-legacy",
+            &entry.path,
+            if accepted { "passed" } else { "invalid" },
+            code,
+            json!({"sum":if output_shares {sum} else {entry.fraction}}),
+        );
+        if include_interpretations && accepted && !output_shares {
+            r.interpretations[entry.interpretation_index]["mode"] = json!("legacy-targetless-full");
+            r.interpretations[entry.interpretation_index]["coefficients"] =
+                coefficients(ids, |_| 1.0);
+            r.interpretations[entry.interpretation_index]["allocations"] =
+                json!([{"targetId":ids[0],"fraction":100}]);
+        }
+    }
+    if include_interpretations && output_shares && accepted_process_mode {
+        let share_by_target: HashMap<&str, f64> = shares
+            .iter()
+            .filter_map(|s| Some((s["targetId"].as_str()?, s["fraction"].as_f64()?)))
+            .collect();
+        for interpretation in &mut r.interpretations {
+            interpretation["mode"] = json!("legacy-output-share");
+            interpretation["allocations"] = json!(shares);
+            interpretation["coefficients"] = coefficients(ids, |id| {
+                share_by_target.get(id).copied().unwrap_or(100.0) / 100.0
+            });
+        }
+    }
 }
 
 /// Conservative budget for dense coefficient and legacy-share projections.

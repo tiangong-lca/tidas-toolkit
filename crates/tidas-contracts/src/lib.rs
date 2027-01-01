@@ -268,9 +268,28 @@ impl OperationReportV1 {
     }
 
     pub fn to_canonical_json_line(&self) -> Result<Vec<u8>, ContractError> {
-        let mut bytes = serde_json::to_vec(self)?;
+        let canonical = canonicalize_json_value(serde_json::to_value(self)?);
+        let mut bytes = serde_json::to_vec(&canonical)?;
         bytes.push(b'\n');
         Ok(bytes)
+    }
+}
+
+fn canonicalize_json_value(value: serde_json::Value) -> serde_json::Value {
+    match value {
+        serde_json::Value::Object(object) => {
+            let mut entries: Vec<(String, serde_json::Value)> = object.into_iter().collect();
+            entries.sort_by(|left, right| left.0.cmp(&right.0));
+            let mut sorted = serde_json::Map::with_capacity(entries.len());
+            for (key, child) in entries {
+                sorted.insert(key, canonicalize_json_value(child));
+            }
+            serde_json::Value::Object(sorted)
+        }
+        serde_json::Value::Array(items) => {
+            serde_json::Value::Array(items.into_iter().map(canonicalize_json_value).collect())
+        }
+        other => other,
     }
 }
 
@@ -317,6 +336,17 @@ mod tests {
         assert!(first.ends_with(b"\n"));
         let text = String::from_utf8(first).unwrap();
         assert!(text.find("\"a\"").unwrap() < text.find("\"b\"").unwrap());
+
+        let mut nested = serde_json::Map::new();
+        nested.insert("z".to_owned(), serde_json::json!(2));
+        nested.insert("a".to_owned(), serde_json::json!(1));
+        report
+            .summary
+            .insert("nested".to_owned(), serde_json::Value::Object(nested));
+        let canonical_nested = String::from_utf8(report.to_canonical_json_line().unwrap()).unwrap();
+        let nested_pos = canonical_nested.find("\"nested\":").unwrap();
+        let slice = &canonical_nested[nested_pos..];
+        assert!(slice.find("\"a\"").unwrap() < slice.find("\"z\"").unwrap());
     }
 
     #[test]

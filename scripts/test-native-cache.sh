@@ -114,7 +114,7 @@ run_unix_fixture() (
   printf '%s\n' -C "$RUNNER_TEMP/vcpkg" checkout "$baseline" > "$RUNNER_TEMP/expected-checkout-args"
   cmp "$RUNNER_TEMP/expected-checkout-args" "$RUNNER_TEMP/checkout-args" || fail 'pinned checkout changed'
   printf '%s\n' "PKG_CONFIG_PATH=$RUNNER_TEMP/vcpkg/installed/$TRIPLET/lib/pkgconfig" \
-    LIBXML2_STATIC=1 LIBXSLT_STATIC=1 > "$RUNNER_TEMP/expected-env"
+    LIBXML2_STATIC=1 > "$RUNNER_TEMP/expected-env"
   cmp "$RUNNER_TEMP/expected-env" "$GITHUB_ENV" || fail 'static XML environment changed'
   printf 'Native Unix setup %s inherited <%s>: passed; parent unchanged.\n' "$family" "$inherited"
 )

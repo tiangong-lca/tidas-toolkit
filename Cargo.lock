@@ -1406,18 +1406,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "libxslt"
-version = "0.1.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dc1b8fa1cdf781c4a5afd01b3957b7fa2f2c4655d4ed22449a5c6858d8cc5a60"
-dependencies = [
- "libc",
- "libxml",
- "pkg-config",
- "vcpkg",
-]
-
-[[package]]
 name = "linux-raw-sys"
 version = "0.12.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2640,6 +2628,7 @@ dependencies = [
  "sha2",
  "thiserror",
  "tidas-assets",
+ "tidas-runtime",
 ]
 
 [[package]]
@@ -2677,7 +2666,6 @@ name = "tidas-xml"
 version = "0.3.10"
 dependencies = [
  "libxml",
- "libxslt",
  "quick-xml 0.42.0",
  "serde",
  "thiserror",

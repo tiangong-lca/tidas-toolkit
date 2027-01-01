@@ -98,7 +98,13 @@ pub fn create(output: &Path, binary: &Path, license: &Path, target: &str, versio
     let lock = format!("version = 4\n\n[[package]]\nname = \"tidas\"\nversion = \"{version}\"\n");
     let lock_hash = digest(lock.as_bytes())["sha256"].clone();
     files.insert("evidence/Cargo.lock".to_owned(), lock.into_bytes());
-    files.insert("evidence/vcpkg-status.txt".to_owned(), format!("Package: libxml2\nVersion: 1\nArchitecture: {triplet}\nStatus: install ok installed\n\nPackage: libxslt\nVersion: 1\nArchitecture: {triplet}\nStatus: install ok installed\n").into_bytes());
+    files.insert(
+        "evidence/vcpkg-status.txt".to_owned(),
+        format!(
+            "Package: libxml2\nVersion: 1\nArchitecture: {triplet}\nStatus: install ok installed\n"
+        )
+        .into_bytes(),
+    );
     files.insert(
         "evidence/vcpkg-manifest.json".to_owned(),
         serde_json::to_vec(&json!({"builtin-baseline":"2".repeat(40)})).unwrap(),
@@ -131,8 +137,7 @@ pub fn create(output: &Path, binary: &Path, license: &Path, target: &str, versio
         "source":{"repository":"https://github.com/tiangong-lca/tidas-toolkit","commit":"1".repeat(40),"cargo_lock_sha256":lock_hash,"vcpkg_commit":"2".repeat(40),"vcpkg_triplet":triplet,"rustc_commit":"3".repeat(40),"rustc_release":"1.98.0"},
         "cargo_packages":packages,
         "native_packages":[
-            {"name":"libxml2","version":"1","scope":"vcpkg-target-build-input","triplet":triplet,"features":[],"texts":[native]},
-            {"name":"libxslt","version":"1","scope":"vcpkg-target-build-input","triplet":triplet,"features":[],"texts":[native]}
+            {"name":"libxml2","version":"1","scope":"vcpkg-target-build-input","triplet":triplet,"features":[],"texts":[native]}
         ],"rust_library_texts":rust,"files":inventory,
     });
     write_files(output, files);

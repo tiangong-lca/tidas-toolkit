@@ -540,8 +540,10 @@ fn validate_native_and_rust(manifest: &NoticeBundleManifestV1) -> Result<(), Dis
             ));
         }
     }
-    if !native.contains("libxml2") || !native.contains("libxslt") {
-        return Err(invalid("native XML dependencies are missing from notices"));
+    if !native.contains("libxml2") {
+        return Err(invalid(
+            "native XML dependency libxml2 is missing from notices",
+        ));
     }
     verify_texts(&manifest.rust_library_texts, &manifest.files)?;
     for kind in [
@@ -776,7 +778,6 @@ fn validate_native_build_inputs(vcpkg_root: &Path, target: &str) -> Result<(), D
             ));
         }
     } else if variable("LIBXML2_STATIC")? != "1"
-        || variable("LIBXSLT_STATIC")? != "1"
         || Path::new(&variable("PKG_CONFIG_PATH")?).canonicalize()?
             != vcpkg_root
                 .join("installed")

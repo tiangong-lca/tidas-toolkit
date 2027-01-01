@@ -31,8 +31,8 @@ checkPaths:
   - .githooks/pre-push
   - scripts/**
 lastReviewedAt: 2027-01-01
-lastReviewedCommit: 984502ba271d5f7137bbffced2a7f2914c880cd3
-lastReviewedNote: "Issue #367: Reviewed validation guide after adding offline mock S3, stalled DB timeout/cancellation, array-reference normalization, ExportReportV1 schema conformance, build_packages ClosureSemanticIssues, and symlinked parent-directory regression tests, verified with fmt, clippy, full cargo test, and publish-crates.sh check."
+lastReviewedCommit: 35d937d137cc61d28ae0d77555d709bf241630ef
+lastReviewedNote: "Issue #369: Updated Windows vcpkg notes for libxml2-only toolchain and verified XML depth/order, field-level recovery, empty/whitespace/attribute roundtrip, CAS check digit, DOCTYPE/CDATA CAS, array classifications, root spool rejection, and native-cache regressions with full workspace tests and crates.io qualification."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
@@ -348,7 +348,7 @@ overwrite refusals, including directory aliases. First creation is exclusive;
 an existing output is accepted without writing only when its bytes match the
 expected overlay. Different contents and in-progress competing writes fail
 without replacing a pinned source. Run that same PowerShell fixture locally for generator changes.
-Ordinary Windows Rust CI also uses the generator, with its own temporary overlay based on the runner-provided vcpkg triplet. The locked libxml and libxslt build scripts use vcpkg-rs, which selects the triplet's `lib` directory for Clippy and tests as well as releases. CI still runs the debug-profile Rust tests with the static CRT. The ordinary installation keeps its own port selection and runner-provided vcpkg source.
+Ordinary Windows Rust CI also uses the generator, with its own temporary overlay based on the runner-provided vcpkg triplet. The locked libxml build script uses vcpkg-rs, which selects the triplet's `lib` directory for Clippy and tests as well as releases. CI still runs the debug-profile Rust tests with the static CRT. The ordinary installation keeps its own port selection and runner-provided vcpkg source.
 Action/generator byte changes naturally invalidate the existing source-bound key,
 including the shared action input for Unix keys; no old ABI or wider restore scope
 substitutes for the complete native installation and package gates.
