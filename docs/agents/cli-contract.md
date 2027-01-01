@@ -29,8 +29,8 @@ checkPaths:
   - README.md
   - README_CN.md
 lastReviewedAt: 2027-01-01
-lastReviewedCommit: 376e81823bc3e77b29d2cd4e04da4c51f51464f2
-lastReviewedNote: "Reviewed CLI contract after preserving ILCD dataset reference @version values on unitgroup, flowproperty, and flow refs in tidas-import; CLI command tree, flags, exit classes, and report schemas are unchanged."
+lastReviewedCommit: 984502ba271d5f7137bbffced2a7f2914c880cd3
+lastReviewedNote: "Issue #367: Reviewed CLI contract after enforcing closure semantic-coverage gating in tidas release build-packages (DataIssues + Partial completeness when incomplete), mapping ExportError::DatabaseTimeout to Io and BudgetExceeded to memory_budget_exceeded, and removing dead ReleaseError match arms; public command tree and exit classes are unchanged."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml

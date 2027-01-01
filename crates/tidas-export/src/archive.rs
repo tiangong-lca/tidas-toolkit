@@ -38,6 +38,7 @@ pub fn write_deterministic_zip(
         .compression_method(CompressionMethod::Deflated)
         .compression_level(Some(6))
         .last_modified_time(zip::DateTime::default())
+        .system(zip::System::Unix)
         .unix_permissions(0o644);
     let directory_options = options.unix_permissions(0o755);
 
@@ -52,7 +53,9 @@ pub fn write_deterministic_zip(
         if is_directory {
             writer.add_directory(format!("{name}/"), directory_options)?;
         } else {
-            writer.start_file(name, options)?;
+            let metadata = fs::metadata(&path)?;
+            let file_options = options.large_file(metadata.len() >= u64::from(u32::MAX));
+            writer.start_file(name, file_options)?;
             let mut source = File::open(path)?;
             loop {
                 cancellation.check()?;
@@ -69,14 +72,19 @@ pub fn write_deterministic_zip(
     let finished = writer.finish()?;
     finished.sync_all()?;
     drop(finished);
-    let (_, temporary_path) = temporary.keep().map_err(|error| error.error)?;
-    publish_atomically(&temporary_path, output_zip)?;
 
-    let metadata = fs::metadata(output_zip)?;
-    let sha256 = hash_file(output_zip, cancellation, memory_budget)?;
+    let bytes = fs::metadata(temporary.path())?.len();
+    let sha256 = hash_file(temporary.path(), cancellation, memory_budget)?;
+    cancellation.check()?;
+    let (_, temporary_path) = temporary.keep().map_err(|error| error.error)?;
+    if let Err(error) = publish_atomically(&temporary_path, output_zip) {
+        let _ = fs::remove_file(&temporary_path);
+        return Err(error);
+    }
+
     Ok(ArchiveSummary {
         members,
-        bytes: metadata.len(),
+        bytes,
         sha256,
     })
 }
@@ -183,6 +191,11 @@ mod tests {
             write_deterministic_zip(&package, &second, &cancellation, &budget).unwrap();
         assert_eq!(replacement.sha256, first_summary.sha256);
         assert_eq!(fs::read(&first).unwrap(), fs::read(&second).unwrap());
+
+        let mut archive = zip::ZipArchive::new(File::open(&second).unwrap()).unwrap();
+        let member = archive.by_name("flows/a.json").unwrap();
+        assert_eq!(member.system(), zip::System::Unix);
+        assert_eq!(member.unix_mode(), Some(0o100_644));
     }
 
     #[test]

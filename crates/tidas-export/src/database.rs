@@ -1,15 +1,42 @@
+use std::future::Future;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use futures_util::{StreamExt, pin_mut};
 use serde_json::Value;
-use tidas_runtime::MemoryReservation;
+use tidas_runtime::{CancellationToken, MemoryReservation};
 use tokio::sync::mpsc;
 use tokio_postgres::error::SqlState;
 use tokio_postgres::types::ToSql;
-use tokio_postgres::{Client, Row};
+use tokio_postgres::{Client, Config, Row};
 use tokio_postgres_rustls::MakeRustlsConnect;
 
 use crate::{ExportError, ExportRequest, write_record};
+
+const CANCEL_POLL_INTERVAL: Duration = Duration::from_millis(50);
+
+async fn await_db<F, T>(
+    future: F,
+    timeout: Duration,
+    cancellation: &CancellationToken,
+) -> Result<T, ExportError>
+where
+    F: Future<Output = T>,
+{
+    let deadline = Instant::now() + timeout;
+    pin_mut!(future);
+    loop {
+        cancellation.check()?;
+        let now = Instant::now();
+        if now >= deadline {
+            return Err(ExportError::DatabaseTimeout);
+        }
+        let slice = (deadline - now).min(CANCEL_POLL_INTERVAL);
+        if let Ok(value) = tokio::time::timeout(slice, &mut future).await {
+            return Ok(value);
+        }
+    }
+}
 
 const CATEGORIES: &[&str] = &[
     "contacts",
@@ -43,9 +70,19 @@ pub async fn export_records(
 ) -> Result<DatabaseCounts, ExportError> {
     let (tls, _certificate_warnings) =
         MakeRustlsConnect::with_native_certs().map_err(|_| ExportError::DatabaseTlsRoots)?;
-    let (client, connection) = tokio_postgres::connect(request.database_url.expose(), tls)
-        .await
+    let mut pg_config: Config = request
+        .database_url
+        .expose()
+        .parse()
         .map_err(ExportError::DatabaseConnect)?;
+    pg_config.connect_timeout(request.network_timeout);
+    let (client, connection) = await_db(
+        pg_config.connect(tls),
+        request.network_timeout,
+        &request.cancellation,
+    )
+    .await?
+    .map_err(ExportError::DatabaseConnect)?;
     let connection_task = tokio::spawn(connection);
     let (sender, mut receiver) = mpsc::channel(request.queue_capacity);
     let producer_request = request.clone();
@@ -68,7 +105,12 @@ pub async fn export_records(
             counts.category += 1;
         }
     }
-    counts.warnings = producer.await??;
+    let producer_result = producer.await?;
+    if let Err(error) = producer_result {
+        connection_task.abort();
+        return Err(error);
+    }
+    counts.warnings = producer_result.expect("checked ok");
     connection_task.await?.map_err(ExportError::Database)?;
     Ok(counts)
 }
@@ -79,10 +121,13 @@ async fn produce_snapshot(
     request: &ExportRequest,
 ) -> Result<Vec<String>, ExportError> {
     let mut warnings = Vec::new();
-    client
-        .batch_execute("BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
-        .await
-        .map_err(ExportError::Database)?;
+    await_db(
+        client.batch_execute("BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"),
+        request.network_timeout,
+        &request.cancellation,
+    )
+    .await?
+    .map_err(ExportError::Database)?;
     let mut common_emitted = 0_u64;
     stream_query(
         &client,
@@ -96,10 +141,13 @@ async fn produce_snapshot(
     .await?;
     for category in CATEGORIES {
         request.cancellation.check()?;
-        client
-            .batch_execute("SAVEPOINT tidas_export_category")
-            .await
-            .map_err(ExportError::Database)?;
+        await_db(
+            client.batch_execute("SAVEPOINT tidas_export_category"),
+            request.network_timeout,
+            &request.cancellation,
+        )
+        .await?
+        .map_err(ExportError::Database)?;
         let query = format!(
             "SELECT id::text, json_ordered, version::text FROM {category} \
              WHERE state_code = 100 ORDER BY id::text, version::text"
@@ -117,21 +165,27 @@ async fn produce_snapshot(
         .await
         {
             Ok(()) => {
-                client
-                    .batch_execute("RELEASE SAVEPOINT tidas_export_category")
-                    .await
-                    .map_err(ExportError::Database)?;
+                await_db(
+                    client.batch_execute("RELEASE SAVEPOINT tidas_export_category"),
+                    request.network_timeout,
+                    &request.cancellation,
+                )
+                .await?
+                .map_err(ExportError::Database)?;
             }
             Err(ExportError::Database(error))
                 if should_skip_missing_category(error.code(), emitted_rows) =>
             {
-                client
-                    .batch_execute(
+                await_db(
+                    client.batch_execute(
                         "ROLLBACK TO SAVEPOINT tidas_export_category; \
                          RELEASE SAVEPOINT tidas_export_category",
-                    )
-                    .await
-                    .map_err(ExportError::Database)?;
+                    ),
+                    request.network_timeout,
+                    &request.cancellation,
+                )
+                .await?
+                .map_err(ExportError::Database)?;
                 warnings.push(format!(
                     "Database category '{category}' was skipped because table '{category}' does not exist (SQLSTATE 42P01)."
                 ));
@@ -139,10 +193,13 @@ async fn produce_snapshot(
             Err(error) => return Err(error),
         }
     }
-    client
-        .batch_execute("COMMIT")
-        .await
-        .map_err(ExportError::Database)?;
+    await_db(
+        client.batch_execute("COMMIT"),
+        request.network_timeout,
+        &request.cancellation,
+    )
+    .await?
+    .map_err(ExportError::Database)?;
     Ok(warnings)
 }
 
@@ -160,12 +217,17 @@ async fn stream_query(
     emitted_rows: &mut u64,
 ) -> Result<(), ExportError> {
     let parameters = std::iter::empty::<&(dyn ToSql + Sync)>();
-    let rows = client
-        .query_raw(query, parameters)
-        .await
-        .map_err(ExportError::Database)?;
+    let rows = await_db(
+        client.query_raw(query, parameters),
+        request.network_timeout,
+        &request.cancellation,
+    )
+    .await?
+    .map_err(ExportError::Database)?;
     pin_mut!(rows);
-    while let Some(row) = rows.next().await {
+    while let Some(row) =
+        await_db(rows.next(), request.network_timeout, &request.cancellation).await?
+    {
         request.cancellation.check()?;
         let row = row.map_err(ExportError::Database)?;
         let record = decode_row(&row, common, category, request)?;
@@ -645,6 +707,47 @@ mod tests {
                 "/lifeCycleModelDataSet/lifeCycleModelInformation/quantitativeReference/referenceToReferenceProcess"
             ),
             Some(&serde_json::json!("0"))
+        );
+    }
+
+    #[test]
+    fn stalled_database_connection_enforces_network_timeout_and_cancellation() {
+        let dir = tempfile::tempdir().unwrap();
+
+        // 1. Stalled TCP connection triggers DatabaseTimeout.
+        let timeout_listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let timeout_port = timeout_listener.local_addr().unwrap().port();
+        let timeout_server = thread::spawn(move || {
+            let (_stream, _) = timeout_listener.accept().unwrap();
+            thread::sleep(Duration::from_millis(250));
+        });
+        let mut req = export_request(timeout_port, dir.path().join("timeout.zip"));
+        req.network_timeout = Duration::from_millis(80);
+        let err = run_export(&req).unwrap_err();
+        let _ = timeout_server.join();
+        assert!(matches!(err, ExportError::DatabaseTimeout), "{err:?}");
+
+        // 2. Cancellation aborts a stalled socket once accepted.
+        let cancel_listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let cancel_port = cancel_listener.local_addr().unwrap().port();
+        let cancellation = CancellationToken::default();
+        let cancel_clone = cancellation.clone();
+        let cancel_server = thread::spawn(move || {
+            let (_stream, _) = cancel_listener.accept().unwrap();
+            cancel_clone.cancel();
+            thread::sleep(Duration::from_millis(250));
+        });
+        let mut cancel_req = export_request(cancel_port, dir.path().join("cancel.zip"));
+        cancel_req.cancellation = cancellation;
+        cancel_req.network_timeout = Duration::from_secs(5);
+        let err = run_export(&cancel_req).unwrap_err();
+        let _ = cancel_server.join();
+        assert!(
+            matches!(
+                err,
+                ExportError::Runtime(tidas_runtime::RuntimeError::Cancelled)
+            ),
+            "{err:?}"
         );
     }
 }

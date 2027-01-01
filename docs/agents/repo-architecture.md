@@ -30,8 +30,8 @@ checkPaths:
   - .githooks/pre-push
   - scripts/**
 lastReviewedAt: 2027-01-01
-lastReviewedCommit: 376e81823bc3e77b29d2cd4e04da4c51f51464f2
-lastReviewedNote: "Reviewed architecture notes after fixing versioned dataset reference propagation in tidas-import adapters/ilcd.rs and writers/{mod,unit_flow,process}.rs; crate ownership and pipeline boundaries are unchanged."
+lastReviewedCommit: 984502ba271d5f7137bbffced2a7f2914c880cd3
+lastReviewedNote: "Issue #367: Reviewed architecture notes after reusing tidas-references in tidas-release/tidas-export, adding ExactFlowIndex in tidas-validation, enforcing build_packages semantic closure gating and parent-directory symlink checks, and hardening tidas-export array normalization, S3 folder markers, DB timeouts, and Unix/ZIP64 pre-publish archive hashing."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml

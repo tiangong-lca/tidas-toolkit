@@ -34,8 +34,8 @@ checkPaths:
   - .github/actions/native-xml/**
   - .githooks/pre-push
 lastReviewedAt: 2027-01-01
-lastReviewedCommit: 376e81823bc3e77b29d2cd4e04da4c51f51464f2
-lastReviewedNote: "Reviewed repo contract after fixing ILCD import dataset reference @version propagation (unitgroups, flowproperties, flows) in tidas-import so downstream worker sparse-matrix library compilation matches versioned (uuid, version) pairs; crate ownership, asset locks, and CLI boundaries are unchanged."
+lastReviewedCommit: 984502ba271d5f7137bbffced2a7f2914c880cd3
+lastReviewedNote: "Issue #367: Reviewed repo contract after hardening tidas-release (build_packages semantic closure gate, parent-dir symlink checks, ZIP64 >= threshold, indexed flow lookups, shared tidas-references, removed unused tidas-assets dep/dead error variants) and tidas-export (array GlobalReferenceType normalization, Unix/ZIP64 pre-publish hashed archives, S3 0-byte folder markers + bounded concurrency, DB timeouts/cancellation, removed unused uuid/regex/tokio-macros); crate ownership and CLI boundaries are unchanged."
 related:
   - .docpact/config.yaml
   - docs/agents/repo-architecture.md

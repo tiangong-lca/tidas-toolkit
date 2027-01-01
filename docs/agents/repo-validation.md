@@ -31,8 +31,8 @@ checkPaths:
   - .githooks/pre-push
   - scripts/**
 lastReviewedAt: 2027-01-01
-lastReviewedCommit: 376e81823bc3e77b29d2cd4e04da4c51f51464f2
-lastReviewedNote: "Reviewed validation guide after adding ILCD versioned dataset-reference regression coverage in tidas-import (unitgroup/flowproperty/flow @version preservation verified via fmt, clippy, cargo test, and worker library-compile parity)."
+lastReviewedCommit: 984502ba271d5f7137bbffced2a7f2914c880cd3
+lastReviewedNote: "Issue #367: Reviewed validation guide after adding offline mock S3, stalled DB timeout/cancellation, array-reference normalization, ExportReportV1 schema conformance, build_packages ClosureSemanticIssues, and symlinked parent-directory regression tests, verified with fmt, clippy, full cargo test, and publish-crates.sh check."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml

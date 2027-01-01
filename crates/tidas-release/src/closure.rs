@@ -165,7 +165,8 @@ fn walk_references(
                     object.get("@refObjectId").and_then(Value::as_str),
                     object.get("@type").and_then(Value::as_str),
                 )
-                && let Some(dataset_type) = reference_dataset_type(reference_type)
+                && let Some(dataset_type) =
+                    tidas_references::dataset_type_from_reference_type(reference_type)
             {
                 let version = object
                     .get("@version")
@@ -204,20 +205,6 @@ fn is_preceding_version_reference(key: &str) -> bool {
     key.rsplit(':')
         .next()
         .is_some_and(|name| name.eq_ignore_ascii_case("referenceToPrecedingDataSetVersion"))
-}
-
-fn reference_dataset_type(value: &str) -> Option<&'static str> {
-    match value.to_ascii_lowercase().as_str() {
-        "contact data set" => Some("contact"),
-        "flow data set" => Some("flow"),
-        "flow property data set" => Some("flowproperty"),
-        "unit group data set" => Some("unitgroup"),
-        "process data set" => Some("process"),
-        "source data set" => Some("source"),
-        "lcia method data set" => Some("lciamethod"),
-        "life cycle model data set" => Some("lifecyclemodel"),
-        _ => None,
-    }
 }
 
 fn hash_strings(values: &[String]) -> Result<String, ReleaseError> {
@@ -263,6 +250,7 @@ fn semantic_coverage(
             content_hash: Some(entry.sha256.clone()),
         });
     }
+    let flow_index = tidas_validation::ExactFlowIndex::new(&flows);
     let mut coverage = None;
     let mut diagnostics = crate::ClosureSemanticDiagnosticsV1 {
         issue_count: 0,
@@ -283,7 +271,7 @@ fn semantic_coverage(
             tidas_validation::process_semantic_projection_memory_bytes(&document)
                 .ok_or(ReleaseError::SizeOverflow)?;
         let _projection_memory = runtime.memory_budget.reserve(projection_bytes)?;
-        let analysis = tidas_validation::analyze_process_semantics(&document, &flows);
+        let analysis = tidas_validation::analyze_process_semantics_indexed(&document, &flow_index);
         runtime.cancellation.check()?;
         append_diagnostics(
             &analysis,
