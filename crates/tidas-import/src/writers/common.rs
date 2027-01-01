@@ -26,7 +26,56 @@ pub fn compliance_source_id() -> String {
 }
 
 pub fn localized(text: impl Into<String>) -> Value {
-    json!({"@xml:lang": "en", "#text": text.into()})
+    let text = text.into();
+    let lang = if contains_cjk(&text) { "zh" } else { "en" };
+    json!({"@xml:lang": lang, "#text": text})
+}
+
+fn contains_cjk(text: &str) -> bool {
+    text.chars().any(|character| {
+        matches!(
+            character as u32,
+            0x3400..=0x4DBF | 0x4E00..=0x9FFF | 0xF900..=0xFAFF | 0x20000..=0x2EBEF
+        )
+    })
+}
+
+pub fn normalize_version(raw: Option<&str>) -> Option<String> {
+    let trimmed = raw?.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let parts = trimmed.split('.').collect::<Vec<_>>();
+    if parts.len() == 3
+        && parts[0].len() == 2
+        && parts[1].len() == 2
+        && parts[2].len() == 3
+        && parts
+            .iter()
+            .all(|part| part.bytes().all(|byte| byte.is_ascii_digit()))
+    {
+        return Some(trimmed.to_owned());
+    }
+    if !(1..=3).contains(&parts.len())
+        || !parts
+            .iter()
+            .all(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()))
+    {
+        return None;
+    }
+    let major = parts[0].parse::<u16>().ok()?;
+    let minor = parts
+        .get(1)
+        .map_or(Ok(0), |part| part.parse::<u16>())
+        .ok()?;
+    let patch = parts
+        .get(2)
+        .map_or(Ok(0), |part| part.parse::<u16>())
+        .ok()?;
+    if major > 99 || minor > 99 || patch > 999 {
+        return None;
+    }
+    Some(format!("{major:02}.{minor:02}.{patch:03}"))
 }
 
 /// Keep the language tags and text of an ILCD field instead of flattening it to
@@ -51,10 +100,11 @@ pub fn dataset_ref_version(
     category: &str,
     version: Option<&str>,
 ) -> Value {
+    let normalized = normalize_version(version);
     json!({
         "@type": ref_type,
         "@refObjectId": id,
-        "@version": version.unwrap_or(DEFAULT_VERSION),
+        "@version": normalized.as_deref().unwrap_or(DEFAULT_VERSION),
         "@uri": format!("../{category}/{id}.json"),
         "common:shortDescription": localized(description),
     })
@@ -95,14 +145,13 @@ pub fn administrative(category: &str, id: &str, process: bool) -> Value {
 }
 
 pub fn administrative_for_entity(category: &str, entity: &CanonicalEntity, process: bool) -> Value {
-    let version = entity
-        .raw
-        .get("version")
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .unwrap_or(DEFAULT_VERSION);
-    administrative_version(category, &entity.internal_id, process, version)
+    let version = normalize_version(entity.raw.get("version").and_then(Value::as_str));
+    administrative_version(
+        category,
+        &entity.internal_id,
+        process,
+        version.as_deref().unwrap_or(DEFAULT_VERSION),
+    )
 }
 
 pub(super) fn administrative_version(

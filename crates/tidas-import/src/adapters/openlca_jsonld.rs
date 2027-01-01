@@ -3,6 +3,7 @@ use std::str::FromStr;
 
 use bigdecimal::{BigDecimal, RoundingMode};
 use serde_json::{Map, Value, json};
+use tidas_runtime::{MemoryReservation, RuntimeError};
 use uuid::Uuid;
 
 use super::{AdapterContext, AdapterError, SourceAdapter};
@@ -11,6 +12,9 @@ use crate::model::CanonicalEntity;
 use crate::report::{ImportIssue, IssueSeverity, IssueSink};
 use crate::source::{SourceReadRequest, visit_source_entries};
 use crate::store::CanonicalStore;
+
+const MAX_PROVIDER_GRAPH_PROCESSES: usize = 2_000;
+const MAX_PROVIDER_GRAPH_CONNECTIONS: usize = 10_000;
 
 pub struct OpenLcaJsonLdAdapter;
 
@@ -36,7 +40,11 @@ impl SourceAdapter for OpenLcaJsonLdAdapter {
         visit_source_entries(&request, |entry| {
             let _structured_reservation =
                 context.reserve_structured_expansion(entry.bytes.len(), 4)?;
-            let value: Value = match serde_json::from_slice(entry.bytes) {
+            let stripped = entry
+                .bytes
+                .strip_prefix(b"\xef\xbb\xbf")
+                .unwrap_or(entry.bytes);
+            let value: Value = match serde_json::from_slice(stripped) {
                 Ok(value) => value,
                 Err(error) => {
                     issues.push(&ImportIssue {
@@ -58,17 +66,19 @@ impl SourceAdapter for OpenLcaJsonLdAdapter {
                     super::generated_units::add_for_flow(store, &entity)?;
                 }
                 if entity.entity_type == "processes" {
-                    store.begin_process_exchanges(&entity.internal_id)?;
+                    let mut exchange_writer =
+                        store.open_process_exchange_writer(&entity.internal_id)?;
                     if let Some(Value::Array(exchanges)) = entity.raw.remove("exchanges") {
                         for exchange in exchanges {
                             context.cancellation.check()?;
                             if let Value::Object(exchange) = exchange {
-                                store.add_process_exchange(&entity.internal_id, &exchange)?;
+                                exchange_writer.push(&exchange)?;
                             }
                         }
                     }
+                    exchange_writer.finish()?;
                 }
-                let auxiliary = entity.entity_type == "dqsystems";
+                let auxiliary = matches!(entity.entity_type.as_str(), "dqsystems" | "locations");
                 store.add(&entity)?;
                 if !auxiliary {
                     supported = supported.saturating_add(1);
@@ -78,12 +88,10 @@ impl SourceAdapter for OpenLcaJsonLdAdapter {
         })?;
         resolve_process_locations(context, store)?;
         resolve_flow_name_locations(context, store)?;
+        store.remove_type("locations")?;
         resolve_process_data_quality(context, store)?;
-        super::openlca_normalize::normalize_exchange_amounts(context, store, issues)?;
-        super::openlca_normalize::normalize_exchange_directions_and_avoided(
-            context, store, issues,
-        )?;
-        if let Some(model) = provider_graph_lifecycle_model(context, store)? {
+        super::openlca_normalize::normalize_exchanges(context, store, issues)?;
+        if let Some(model) = provider_graph_lifecycle_model(context, store, issues)? {
             store.add(&model)?;
             supported = supported.saturating_add(1);
         }
@@ -118,13 +126,9 @@ fn objects(value: &Value) -> Box<dyn Iterator<Item = &Map<String, Value>> + '_> 
 
 fn to_entity(object: &Map<String, Value>, source: &str) -> Option<CanonicalEntity> {
     let object_type = text(object.get("@type"))?;
-    let id = text(object.get("@id"))
+    let external_id = text(object.get("@id"))
         .filter(|value| !value.is_empty())
-        .map_or_else(
-            || stable_id(&format!("openlca/{object_type}/{source}/{}", name(object))),
-            ToOwned::to_owned,
-        );
-    let external_id = text(object.get("@id")).map(ToOwned::to_owned);
+        .map(ToOwned::to_owned);
     let (entity_type, entity_name, raw) = match object_type {
         "UnitGroup" => ("unitgroups", name(object), unit_group_raw(object)),
         "FlowProperty" => ("flowproperties", name(object), flow_property_raw(object)),
@@ -147,6 +151,10 @@ fn to_entity(object: &Map<String, Value>, source: &str) -> Option<CanonicalEntit
         ),
         _ => return None,
     };
+    let id = external_id.as_deref().map_or_else(
+        || stable_id(&format!("openlca/{object_type}/{source}/{entity_name}")),
+        |raw_id| canonical_entity_id(entity_type, raw_id),
+    );
     Some(CanonicalEntity {
         entity_type: entity_type.to_owned(),
         internal_id: id,
@@ -157,20 +165,48 @@ fn to_entity(object: &Map<String, Value>, source: &str) -> Option<CanonicalEntit
     })
 }
 
+fn canonical_entity_id(entity_type: &str, raw_id: &str) -> String {
+    Uuid::parse_str(raw_id).map_or_else(
+        |_| stable_id(&format!("openlca/{entity_type}/{raw_id}")),
+        |uuid| uuid.to_string(),
+    )
+}
+
+fn normalize_unit_id(raw_id: &str) -> String {
+    Uuid::parse_str(raw_id).map_or_else(|_| raw_id.to_owned(), |uuid| uuid.to_string())
+}
+
 fn unit_group_raw(object: &Map<String, Value>) -> Map<String, Value> {
-    Map::from_iter([(
-        "units".to_owned(),
-        object
-            .get("units")
-            .cloned()
-            .unwrap_or_else(|| Value::Array(Vec::new())),
-    )])
+    let units = object
+        .get("units")
+        .and_then(Value::as_array)
+        .map_or_else(Vec::new, |items| {
+            items
+                .iter()
+                .map(|item| {
+                    let mut cloned = item.clone();
+                    if let Some(unit) = cloned.as_object_mut()
+                        && let Some(id) = text(unit.get("@id")).map(normalize_unit_id)
+                    {
+                        unit.insert("@id".to_owned(), Value::String(id));
+                    }
+                    cloned
+                })
+                .collect()
+        });
+    Map::from_iter([("units".to_owned(), Value::Array(units))])
 }
 
 fn flow_property_raw(object: &Map<String, Value>) -> Map<String, Value> {
     let mut raw = Map::new();
     if let Some(unit_group) = object.get("unitGroup").and_then(Value::as_object) {
-        copy_ref(unit_group, &mut raw, "unitGroupRefId", "unitGroupName");
+        copy_canonical_ref(
+            unit_group,
+            &mut raw,
+            "unitgroups",
+            "unitGroupRefId",
+            "unitGroupName",
+        );
     }
     raw
 }
@@ -212,8 +248,23 @@ fn copy_flow_metadata(object: &Map<String, Value>, raw: &mut Map<String, Value>)
     {
         raw.insert("sumFormula".to_owned(), Value::String(formula.to_owned()));
     }
-    if let Some(properties) = object.get("flowProperties").cloned() {
-        raw.insert("flowProperties".to_owned(), properties);
+    if let Some(properties) = object.get("flowProperties").and_then(Value::as_array) {
+        let normalized = properties
+            .iter()
+            .map(|entry| {
+                let mut cloned = entry.clone();
+                if let Some(property) = cloned
+                    .get_mut("flowProperty")
+                    .and_then(Value::as_object_mut)
+                    && let Some(id) = text(property.get("@id"))
+                        .map(|raw_id| canonical_entity_id("flowproperties", raw_id))
+                {
+                    property.insert("@id".to_owned(), Value::String(id));
+                }
+                cloned
+            })
+            .collect();
+        raw.insert("flowProperties".to_owned(), Value::Array(normalized));
     }
     if let Some(property) = object
         .get("flowProperties")
@@ -231,7 +282,13 @@ fn copy_flow_metadata(object: &Map<String, Value>, raw: &mut Map<String, Value>)
         .and_then(|item| item.get("flowProperty"))
         .and_then(Value::as_object)
     {
-        copy_ref(property, raw, "flowPropertyRefId", "flowPropertyName");
+        copy_canonical_ref(
+            property,
+            raw,
+            "flowproperties",
+            "flowPropertyRefId",
+            "flowPropertyName",
+        );
     }
     if let Some(unit) = text(object.get("refUnit")) {
         raw.insert("unitName".to_owned(), Value::String(unit.to_owned()));
@@ -492,7 +549,8 @@ fn apply_process_location(object: &Map<String, Value>, raw: &mut Map<String, Val
 
 fn exchange(object: &Map<String, Value>, index: usize) -> Option<Value> {
     let flow = object.get("flow")?.as_object()?;
-    let flow_id = text(flow.get("@id"))?;
+    let raw_flow_id = text(flow.get("@id"))?;
+    let flow_id = canonical_entity_id("flows", raw_flow_id);
     let flow_name = text(flow.get("name")).unwrap_or("Flow");
     let amount = object
         .get("amount")
@@ -505,7 +563,7 @@ fn exchange(object: &Map<String, Value>, index: usize) -> Option<Value> {
                 .cloned()
                 .unwrap_or_else(|| json!(index.saturating_add(1))),
         ),
-        ("flowRefId".to_owned(), Value::String(flow_id.to_owned())),
+        ("flowRefId".to_owned(), Value::String(flow_id)),
         ("flowName".to_owned(), Value::String(flow_name.to_owned())),
         ("flow".to_owned(), Value::Object(flow.clone())),
         (
@@ -538,14 +596,20 @@ fn exchange(object: &Map<String, Value>, index: usize) -> Option<Value> {
         }
     }
     if let Some(unit) = object.get("unit").and_then(Value::as_object) {
-        copy_ref(unit, &mut exchange, "unitId", "unitName");
+        if let Some(id) = text(unit.get("@id")).map(normalize_unit_id) {
+            exchange.insert("unitId".to_owned(), Value::String(id));
+        }
+        if let Some(name) = unit.get("name").cloned() {
+            exchange.insert("unitName".to_owned(), name);
+        }
     } else if let Some(unit) = text(flow.get("refUnit")) {
         exchange.insert("unitName".to_owned(), Value::String(unit.to_owned()));
     }
     if let Some(property) = object.get("flowProperty").and_then(Value::as_object) {
-        copy_ref(
+        copy_canonical_ref(
             property,
             &mut exchange,
+            "flowproperties",
             "flowPropertyRefId",
             "flowPropertyName",
         );
@@ -555,7 +619,7 @@ fn exchange(object: &Map<String, Value>, index: usize) -> Option<Value> {
     {
         exchange.insert(
             "providerRefId".to_owned(),
-            Value::String(provider_id.to_owned()),
+            Value::String(canonical_entity_id("processes", provider_id)),
         );
     }
     if let Some(location) = object.get("location").and_then(Value::as_object) {
@@ -691,10 +755,11 @@ fn collect_process_level_allocations(
             .get("product")
             .and_then(Value::as_object)
             .and_then(|product| text(product.get("@id")))
+            .map(|raw_id| canonical_entity_id("flows", raw_id))
         else {
             continue;
         };
-        let Some(coproduct) = coproduct_flow_indexes.get(product_id) else {
+        let Some(coproduct) = coproduct_flow_indexes.get(&product_id) else {
             continue;
         };
         let Some(raw_value) = decimal(factor.get("value")) else {
@@ -754,10 +819,11 @@ fn apply_allocations(process: &Map<String, Value>, exchanges: &mut [Value]) {
             .get("product")
             .and_then(Value::as_object)
             .and_then(|product| text(product.get("@id")))
+            .map(|raw_id| canonical_entity_id("flows", raw_id))
         else {
             continue;
         };
-        let Some(coproduct) = idx.coproduct_flows.get(product_id) else {
+        let Some(coproduct) = idx.coproduct_flows.get(&product_id) else {
             continue;
         };
         let Some(raw_value) = decimal(factor.get("value")) else {
@@ -982,14 +1048,18 @@ fn copy_fields(object: &Map<String, Value>, fields: &[&str]) -> Map<String, Valu
         .collect()
 }
 
-fn copy_ref(
+fn copy_canonical_ref(
     source: &Map<String, Value>,
     target: &mut Map<String, Value>,
+    entity_type: &str,
     id_field: &str,
     name_field: &str,
 ) {
-    if let Some(id) = source.get("@id").cloned() {
-        target.insert(id_field.to_owned(), id);
+    if let Some(id) = text(source.get("@id")) {
+        target.insert(
+            id_field.to_owned(),
+            Value::String(canonical_entity_id(entity_type, id)),
+        );
     }
     if let Some(name) = source.get("name").cloned() {
         target.insert(name_field.to_owned(), name);
@@ -1093,9 +1163,10 @@ type FlowLocationCounts = BTreeMap<String, BTreeMap<String, usize>>;
 fn collect_flow_process_locations(
     context: &AdapterContext<'_>,
     store: &CanonicalStore,
-) -> Result<(FlowLocationCounts, FlowLocationCounts), AdapterError> {
+) -> Result<(FlowLocationCounts, FlowLocationCounts, MemoryReservation), AdapterError> {
     let mut provider_locs: FlowLocationCounts = BTreeMap::new();
     let mut consumer_locs: FlowLocationCounts = BTreeMap::new();
+    let mut reservation = context.memory_budget.reserve(0)?;
     for process in store.iter_type("processes")? {
         context.cancellation.check()?;
         let process = process?;
@@ -1127,15 +1198,31 @@ fn collect_flow_process_locations(
                 .get("isAvoidedProduct")
                 .and_then(Value::as_bool)
                 .unwrap_or(false);
-            let target = if !is_avoided && (is_ref || !is_input) {
-                provider_locs.entry(flow_id.to_owned()).or_default()
+            let map = if !is_avoided && (is_ref || !is_input) {
+                &mut provider_locs
             } else {
-                consumer_locs.entry(flow_id.to_owned()).or_default()
+                &mut consumer_locs
             };
+            let is_new_flow = !map.contains_key(flow_id);
+            let target = map.entry(flow_id.to_owned()).or_default();
+            let is_new_loc = !target.contains_key(&loc);
+            if is_new_flow || is_new_loc {
+                let extra = if is_new_flow {
+                    flow_id.len().saturating_add(64)
+                } else {
+                    0
+                }
+                .saturating_add(if is_new_loc {
+                    loc.len().saturating_add(48)
+                } else {
+                    0
+                });
+                reservation.reserve_additional(u64::try_from(extra).unwrap_or(u64::MAX))?;
+            }
             *target.entry(loc.clone()).or_insert(0) += 1;
         }
     }
-    Ok((provider_locs, consumer_locs))
+    Ok((provider_locs, consumer_locs, reservation))
 }
 
 fn pick_top_location(counts: Option<&BTreeMap<String, usize>>) -> Option<String> {
@@ -1149,7 +1236,8 @@ fn resolve_flow_name_locations(
     context: &AdapterContext<'_>,
     store: &mut CanonicalStore,
 ) -> Result<(), AdapterError> {
-    let (provider_locs, consumer_locs) = collect_flow_process_locations(context, store)?;
+    let (provider_locs, consumer_locs, _reservation) =
+        collect_flow_process_locations(context, store)?;
     for flow_id in store.iter_type_ids("flows")? {
         context.cancellation.check()?;
         let flow_id = flow_id?;
@@ -1322,11 +1410,17 @@ fn quality_level(score: u8) -> Option<&'static str> {
     }
 }
 
+enum ProviderConnections {
+    Collected(Vec<Value>),
+    Skipped(&'static str),
+}
+
 fn collect_provider_connections(
     context: &AdapterContext<'_>,
     store: &CanonicalStore,
     process_ids: &std::collections::BTreeSet<String>,
-) -> Result<Vec<Value>, AdapterError> {
+    reservation: &mut MemoryReservation,
+) -> Result<ProviderConnections, AdapterError> {
     let mut connections = Vec::new();
     for consumer_id in store.iter_type_ids("processes")? {
         context.cancellation.check()?;
@@ -1351,6 +1445,12 @@ fn collect_provider_connections(
             if Uuid::parse_str(flow_id).is_err() {
                 continue;
             }
+            if connections.len() >= MAX_PROVIDER_GRAPH_CONNECTIONS {
+                return Ok(ProviderConnections::Skipped("connection_limit_exceeded"));
+            }
+            if let Err(RuntimeError::BudgetExceeded { .. }) = reservation.reserve_additional(512) {
+                return Ok(ProviderConnections::Skipped("memory_budget_exceeded"));
+            }
             connections.push(json!({
                 "providerProcessId": provider_id,
                 "consumerProcessId": consumer_id,
@@ -1362,25 +1462,65 @@ fn collect_provider_connections(
             }));
         }
     }
-    Ok(connections)
+    Ok(ProviderConnections::Collected(connections))
+}
+
+fn emit_provider_graph_skipped(
+    issues: &mut dyn IssueSink,
+    reason: &str,
+    process_count: usize,
+) -> Result<(), AdapterError> {
+    issues.push(&ImportIssue {
+        severity: IssueSeverity::Warning,
+        code: "openlca_provider_graph_skipped".to_owned(),
+        message: "Skipped candidate provider-graph lifecycle model synthesis to stay within bounded-memory and graph-size limits.".to_owned(),
+        source_object: None,
+        context: BTreeMap::from([
+            ("reason".to_owned(), Value::String(reason.to_owned())),
+            ("process_count".to_owned(), json!(process_count)),
+            ("max_processes".to_owned(), json!(MAX_PROVIDER_GRAPH_PROCESSES)),
+            ("max_connections".to_owned(), json!(MAX_PROVIDER_GRAPH_CONNECTIONS)),
+        ]),
+    })?;
+    Ok(())
 }
 
 fn provider_graph_lifecycle_model(
     context: &AdapterContext<'_>,
     store: &CanonicalStore,
+    issues: &mut dyn IssueSink,
 ) -> Result<Option<CanonicalEntity>, AdapterError> {
+    let process_count = usize::try_from(store.counts().get("processes").copied().unwrap_or(0))
+        .unwrap_or(usize::MAX);
+    if process_count < 2 {
+        return Ok(None);
+    }
+    if process_count > MAX_PROVIDER_GRAPH_PROCESSES {
+        emit_provider_graph_skipped(issues, "process_limit_exceeded", process_count)?;
+        return Ok(None);
+    }
+    let mut reservation = context.memory_budget.reserve(0)?;
     let mut process_ids = std::collections::BTreeSet::new();
     for process_id in store.iter_type_ids("processes")? {
         context.cancellation.check()?;
-        process_ids.insert(process_id?);
+        let process_id = process_id?;
+        if let Err(RuntimeError::BudgetExceeded { .. }) = reservation.reserve_additional(
+            u64::try_from(process_id.len().saturating_add(64)).unwrap_or(u64::MAX),
+        ) {
+            emit_provider_graph_skipped(issues, "memory_budget_exceeded", process_count)?;
+            return Ok(None);
+        }
+        process_ids.insert(process_id);
     }
-    if process_ids.len() < 2 {
-        return Ok(None);
-    }
-    let connections = collect_provider_connections(context, store, &process_ids)?;
-    if connections.is_empty() {
-        return Ok(None);
-    }
+    let connections =
+        match collect_provider_connections(context, store, &process_ids, &mut reservation)? {
+            ProviderConnections::Collected(connections) if !connections.is_empty() => connections,
+            ProviderConnections::Collected(_) => return Ok(None),
+            ProviderConnections::Skipped(reason) => {
+                emit_provider_graph_skipped(issues, reason, process_ids.len())?;
+                return Ok(None);
+            }
+        };
     let provider_connection_count = connections.len();
     let mut first_process_id = None;
     let mut lci_result_process_id = None;
@@ -1402,6 +1542,10 @@ fn provider_graph_lifecycle_model(
             model_seed.push('/');
         }
         model_seed.push_str(&process.internal_id);
+        if let Err(RuntimeError::BudgetExceeded { .. }) = reservation.reserve_additional(256) {
+            emit_provider_graph_skipped(issues, "memory_budget_exceeded", process_ids.len())?;
+            return Ok(None);
+        }
         process_refs.push(json!({
             "id": process.internal_id,
             "name": process.name.as_deref().unwrap_or("Process"),
@@ -2263,27 +2407,13 @@ mod tests {
             ))
         ));
         assert!(matches!(
-            super::super::openlca_normalize::normalize_exchange_amounts(
-                &context,
-                &store,
-                &mut issues
-            ),
+            super::super::openlca_normalize::normalize_exchanges(&context, &store, &mut issues),
             Err(AdapterError::Runtime(
                 tidas_runtime::RuntimeError::Cancelled
             ))
         ));
         assert!(matches!(
-            super::super::openlca_normalize::normalize_exchange_directions_and_avoided(
-                &context,
-                &store,
-                &mut issues
-            ),
-            Err(AdapterError::Runtime(
-                tidas_runtime::RuntimeError::Cancelled
-            ))
-        ));
-        assert!(matches!(
-            provider_graph_lifecycle_model(&context, &store),
+            provider_graph_lifecycle_model(&context, &store, &mut issues),
             Err(AdapterError::Runtime(
                 tidas_runtime::RuntimeError::Cancelled
             ))
@@ -2363,5 +2493,134 @@ mod tests {
             }))),
             vec!["Elementary flows", "Emission to water", "river"]
         );
+    }
+
+    #[test]
+    fn bom_uppercase_and_non_uuid_ids_resolve_cleanly_and_locations_are_removed() {
+        let directory = tempdir().unwrap();
+        let loc_id = "LOC-US-RAW";
+        let flow_id = "MY-NON-UUID-FLOW";
+        let upper_proc_id = "22222222-2222-4222-8222-222222222222".to_ascii_uppercase();
+        std::fs::write(
+            directory.path().join("location.json"),
+            format!(
+                "\u{feff}{}",
+                json!({"@type":"Location","@id":loc_id,"name":"United States","code":"US"})
+            )
+            .as_bytes(),
+        )
+        .unwrap();
+        std::fs::write(
+            directory.path().join("flow.json"),
+            format!(
+                "\u{feff}{}",
+                json!({
+                    "@type":"Flow",
+                    "@id":flow_id,
+                    "name":"Steel",
+                    "flowType":"PRODUCT_FLOW",
+                    "refUnit":"kg",
+                    "treatmentStandardsRoutes":"production route",
+                    "location":{"@id":loc_id}
+                })
+            )
+            .as_bytes(),
+        )
+        .unwrap();
+        std::fs::write(
+            directory.path().join("process.json"),
+            format!(
+                "\u{feff}{}",
+                json!({
+                    "@type":"Process",
+                    "@id":upper_proc_id,
+                    "name":"Steel process",
+                    "location":{"@id":loc_id},
+                    "exchanges":[{"internalId":1,"flow":{"@id":flow_id,"name":"Steel"},"amount":1.0,"isInput":false}]
+                })
+            )
+            .as_bytes(),
+        )
+        .unwrap();
+
+        let cancellation = CancellationToken::default();
+        let memory_budget = MemoryBudget::new(8 * 1024 * 1024);
+        let mut store = CanonicalStore::create(Some(directory.path())).unwrap();
+        let mut issues = IssueSpool::new(Vec::new(), 64 * 1024);
+        OpenLcaJsonLdAdapter
+            .read(
+                &AdapterContext {
+                    source: directory.path(),
+                    cancellation: &cancellation,
+                    memory_budget: &memory_budget,
+                    max_entry_bytes: 1024 * 1024,
+                },
+                &mut store,
+                &mut issues,
+            )
+            .unwrap();
+        issues.finish().unwrap();
+        assert!(!store.counts().contains_key("locations"));
+        let canonical_flow_id = canonical_entity_id("flows", flow_id);
+        assert!(Uuid::parse_str(&canonical_flow_id).is_ok());
+        let flow = store.get("flows", &canonical_flow_id).unwrap().unwrap();
+        assert_eq!(flow.external_id.as_deref(), Some(flow_id));
+        assert_eq!(flow.raw["flowName"]["mixAndLocationTypes"], "US");
+        let process = store
+            .get("processes", "22222222-2222-4222-8222-222222222222")
+            .unwrap()
+            .unwrap();
+        assert_eq!(process.raw["location"], "US");
+        let exchange = store
+            .iter_process_exchanges(&process.internal_id)
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap();
+        assert_eq!(exchange["flowRefId"], canonical_flow_id);
+
+        let output = directory.path().join("tidas");
+        write_tidas_package(&TidasWriteRequest {
+            store: &store,
+            output_dir: &output,
+            cancellation: &cancellation,
+            memory_budget: &memory_budget,
+        })
+        .unwrap();
+        let validation = validate_tidas_package(&ValidationRequest {
+            input_dir: output,
+            issue_spool: None,
+            cancellation,
+            memory_budget,
+            queue_capacity: 2,
+            progress: None,
+        })
+        .unwrap();
+        assert!(validation.summary.ok, "{:?}", validation.summary);
+    }
+
+    #[test]
+    fn provider_graph_skips_with_warning_when_memory_budget_is_too_tight() {
+        let directory = tempdir().unwrap();
+        let store = seed_post_processing_store(directory.path());
+        let cancellation = CancellationToken::default();
+        let tiny_budget = MemoryBudget::new(64);
+        let context = AdapterContext {
+            source: directory.path(),
+            cancellation: &cancellation,
+            memory_budget: &tiny_budget,
+            max_entry_bytes: 1024 * 1024,
+        };
+        let mut issues = IssueSpool::new(Vec::new(), 64 * 1024);
+        let model = provider_graph_lifecycle_model(&context, &store, &mut issues).unwrap();
+        assert!(model.is_none());
+        let (bytes, summary) = issues.finish().unwrap();
+        assert_eq!(summary.warning_count, 1);
+        assert!(
+            String::from_utf8(bytes)
+                .unwrap()
+                .contains("openlca_provider_graph_skipped")
+        );
+        assert_eq!(tiny_budget.used(), 0);
     }
 }

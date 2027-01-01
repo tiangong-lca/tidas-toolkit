@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use encoding_rs::WINDOWS_1252;
@@ -35,7 +36,14 @@ impl SourceAdapter for SimaProCsvAdapter {
         visit_source_entries(&request, |entry| {
             let _structured_reservation =
                 context.reserve_structured_expansion(entry.bytes.len(), 3)?;
-            let (text, _, _) = WINDOWS_1252.decode(entry.bytes);
+            let stripped = entry
+                .bytes
+                .strip_prefix(b"\xef\xbb\xbf")
+                .unwrap_or(entry.bytes);
+            let text: Cow<'_, str> = match std::str::from_utf8(stripped) {
+                Ok(utf8) => Cow::Borrowed(utf8),
+                Err(_) => WINDOWS_1252.decode(entry.bytes).0,
+            };
             let separator = separator(&text);
             visit_process_blocks(text.lines(), |index, sections| {
                 context
@@ -43,11 +51,12 @@ impl SourceAdapter for SimaProCsvAdapter {
                     .check()
                     .map_err(crate::source::SourceReadError::from)?;
                 let process = process_entity(&sections, &entry.stable_key, index);
-                store.begin_process_exchanges(&process.internal_id)?;
+                let mut exchange_writer =
+                    store.open_process_exchange_writer(&process.internal_id)?;
                 let mut exchange_count = 0_usize;
                 for section in &sections {
                     for row in &section.rows {
-                        let Some(mut exchange) = exchange(
+                        let Some((mut exchange, unparseable_amount)) = exchange(
                             &section.name,
                             row,
                             separator,
@@ -70,10 +79,25 @@ impl SourceAdapter for SimaProCsvAdapter {
                             "flowName".to_owned(),
                             Value::String(flow.name.clone().unwrap_or_default()),
                         );
-                        store.add_process_exchange(&process.internal_id, &exchange)?;
+                        if let Some(raw_amount) = unparseable_amount {
+                            issues.push(&ImportIssue {
+                                severity: IssueSeverity::Warning,
+                                code: "simapro_exchange_amount_unparseable".to_owned(),
+                                message: "SimaPro CSV exchange amount was missing, non-finite, or a formula; serialized as 0 with amountMissing=true.".to_owned(),
+                                source_object: Some(entry.label.clone()),
+                                context: BTreeMap::from([
+                                    ("process_id".to_owned(), Value::String(process.internal_id.clone())),
+                                    ("section".to_owned(), Value::String(section.name.clone())),
+                                    ("flow_name".to_owned(), Value::String(flow.name.clone().unwrap_or_default())),
+                                    ("raw_amount".to_owned(), Value::String(raw_amount)),
+                                ]),
+                            })?;
+                        }
+                        exchange_writer.push(&exchange)?;
                         exchange_count = exchange_count.saturating_add(1);
                     }
                 }
+                exchange_writer.finish()?;
                 store.add(&process)?;
                 process_count = process_count.saturating_add(1);
                 issues.push(&ImportIssue {
@@ -121,6 +145,7 @@ fn separator(text: &str) -> char {
                 .and_then(|value| match value.to_ascii_lowercase().as_str() {
                     "semicolon" => Some(';'),
                     "comma" => Some(','),
+                    "tab" => Some('\t'),
                     _ => value.chars().next(),
                 })
         })
@@ -174,7 +199,7 @@ fn visit_process_blocks<'a, E>(
                 .iter_mut()
                 .find(|section| section.name == section_name)
             {
-                existing.rows = rows;
+                existing.rows.extend(rows);
             } else {
                 sections.push(Section {
                     name: section_name,
@@ -264,7 +289,7 @@ fn exchange(
     row: &str,
     separator: char,
     row_index: usize,
-) -> Option<Map<String, Value>> {
+) -> Option<(Map<String, Value>, Option<String>)> {
     let indexes = exchange_indexes(section_name)?;
     let parts = row
         .split(separator)
@@ -279,7 +304,8 @@ fn exchange(
         .map(str::trim)
         .collect::<Vec<_>>();
     let flow_name = parsed_name.first().copied().unwrap_or(source_flow_name);
-    let amount = parts.get(indexes.amount).map_or("0", String::as_str);
+    let raw_amount = parts.get(indexes.amount).map_or("", String::as_str);
+    let (amount, invalid_raw) = parse_amount(raw_amount);
     let mut exchange = Map::from_iter([
         ("internalId".to_owned(), json!(row_index)),
         ("flowName".to_owned(), Value::String(flow_name.to_owned())),
@@ -288,7 +314,7 @@ fn exchange(
             Value::String(source_flow_name.to_owned()),
         ),
         ("isInput".to_owned(), Value::Bool(indexes.is_input)),
-        ("amount".to_owned(), Value::String(numeric(amount))),
+        ("amount".to_owned(), Value::String(amount)),
         (
             "unitName".to_owned(),
             parts
@@ -296,6 +322,12 @@ fn exchange(
                 .map_or(Value::Null, |value| Value::String(value.clone())),
         ),
     ]);
+    if let Some(raw) = &invalid_raw {
+        exchange.insert("amountMissing".to_owned(), Value::Bool(true));
+        if !raw.is_empty() {
+            exchange.insert("rawInvalidAmount".to_owned(), Value::String(raw.clone()));
+        }
+    }
     if parsed_name.len() == 3 && parsed_name.iter().all(|part| !part.is_empty()) {
         exchange.insert(
             "treatmentStandardsRoutes".to_owned(),
@@ -306,7 +338,7 @@ fn exchange(
             Value::String(parsed_name[2].to_owned()),
         );
     }
-    Some(exchange)
+    Some((exchange, invalid_raw))
 }
 
 struct ExchangeIndexes {
@@ -350,12 +382,15 @@ fn flow_type(section: &str) -> &'static str {
     }
 }
 
-fn numeric(value: &str) -> String {
-    value
-        .trim()
-        .replace(',', ".")
-        .parse::<f64>()
-        .map_or_else(|_| "0".to_owned(), |value| value.to_string())
+fn parse_amount(value: &str) -> (String, Option<String>) {
+    let trimmed = value.trim();
+    if trimmed.is_empty() {
+        return ("0".to_owned(), Some(String::new()));
+    }
+    match trimmed.replace(',', ".").parse::<f64>() {
+        Ok(parsed) if parsed.is_finite() => (parsed.to_string(), None),
+        _ => ("0".to_owned(), Some(trimmed.to_owned())),
+    }
 }
 
 fn first<'a>(sections: &'a Sections, key: &str) -> Option<&'a str> {
@@ -446,5 +481,54 @@ mod tests {
         let issue: ImportIssue =
             serde_json::from_slice(bytes.split(|byte| *byte == b'\n').next().unwrap()).unwrap();
         assert_eq!(issue.code, "no_simapro_process_blocks");
+    }
+
+    #[test]
+    fn utf8_tab_separator_repeated_sections_and_invalid_amounts_are_handled() {
+        let directory = tempdir().unwrap();
+        let source = directory.path().join("utf8_tab.csv");
+        let csv = "\u{feff}{SimaPro 9.5}\n{CSV separator: Tab}\n\nProcess\n\nProcess name\n钢铁生产\n\nProducts\n钢铁\tkg\t1\n\nEmissions to air\nCO2\tair\tkg\t2,5\n\nEmissions to air\nCH4\tair\tkg\t2*param\nNOx\tair\tkg\tNaN\n\nEnd\n";
+        std::fs::write(&source, csv.as_bytes()).unwrap();
+        let cancellation = CancellationToken::default();
+        let memory_budget = MemoryBudget::new(1024 * 1024);
+        let context = AdapterContext {
+            source: &source,
+            cancellation: &cancellation,
+            memory_budget: &memory_budget,
+            max_entry_bytes: 1024 * 1024,
+        };
+        let mut store = CanonicalStore::create(None).unwrap();
+        let mut issues = IssueSpool::new(Vec::new(), 64 * 1024);
+        SimaProCsvAdapter
+            .read(&context, &mut store, &mut issues)
+            .unwrap();
+        let (bytes, summary) = issues.finish().unwrap();
+        let process = store
+            .iter_type("processes")
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap();
+        assert_eq!(process.name.as_deref(), Some("钢铁生产"));
+        let exchanges = store
+            .iter_process_exchanges(&process.internal_id)
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+        assert_eq!(exchanges.len(), 4);
+        assert_eq!(exchanges[1]["amount"], "2.5");
+        assert_eq!(exchanges[2]["amount"], "0");
+        assert_eq!(exchanges[2]["amountMissing"], true);
+        assert_eq!(exchanges[2]["rawInvalidAmount"], "2*param");
+        assert_eq!(exchanges[3]["amount"], "0");
+        assert_eq!(exchanges[3]["amountMissing"], true);
+        assert_eq!(exchanges[3]["rawInvalidAmount"], "NaN");
+        // 2 unparseable amount warnings + 1 minimal mapping warning
+        assert_eq!(summary.warning_count, 3);
+        let text = String::from_utf8(bytes).unwrap();
+        assert_eq!(
+            text.matches("simapro_exchange_amount_unparseable").count(),
+            2
+        );
     }
 }

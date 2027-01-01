@@ -142,7 +142,9 @@ fn read_ecospold(
         };
         let datasets = datasets(&root, version);
         for (index, dataset) in datasets.iter().enumerate() {
+            context.cancellation.check()?;
             for source in source_entities(dataset, version) {
+                context.cancellation.check()?;
                 store.add(&source)?;
             }
             let process = process_entity(
@@ -159,10 +161,11 @@ fn read_ecospold(
                 .and_then(Value::as_str)
                 .map(ToOwned::to_owned);
             let reference_fn = dataset.first_descendant("referenceFunction");
-            store.begin_process_exchanges(&process.internal_id)?;
+            let mut exchange_writer = store.open_process_exchange_writer(&process.internal_id)?;
             let mut es1_exchanges: Vec<(Map<String, Value>, bool)> = Vec::new();
             let mut has_provider_candidate = false;
             for (exchange_index, element) in exchange_nodes(dataset, version).enumerate() {
+                context.cancellation.check()?;
                 let mut resolved = resolve_flow_entity(
                     element,
                     &entry.stable_key,
@@ -232,7 +235,7 @@ fn read_ecospold(
                         es1_exchanges.push((exchange, is_elementary));
                     }
                     EcoSpoldVersion::Two => {
-                        store.add_process_exchange(&process.internal_id, &exchange)?;
+                        exchange_writer.push(&exchange)?;
                     }
                 }
             }
@@ -267,9 +270,11 @@ fn read_ecospold(
                     provider_link_candidates.push(process.internal_id.clone());
                 }
                 for (exchange, _) in &es1_exchanges {
-                    store.add_process_exchange(&process.internal_id, exchange)?;
+                    context.cancellation.check()?;
+                    exchange_writer.push(exchange)?;
                 }
             }
+            exchange_writer.finish()?;
             store.add(&process)?;
             process_count = process_count.saturating_add(1);
             issues.push(&ImportIssue {
@@ -289,7 +294,12 @@ fn read_ecospold(
         && !dataset_providers.is_empty()
         && !provider_link_candidates.is_empty()
     {
-        link_ecospold1_providers(store, &dataset_providers, &provider_link_candidates)?;
+        link_ecospold1_providers(
+            context,
+            store,
+            &dataset_providers,
+            &provider_link_candidates,
+        )?;
     }
     if process_count == 0 {
         issues.push(&ImportIssue {
@@ -419,17 +429,15 @@ fn process_entity(
     );
     let declared_id = activity
         .and_then(|node| node.attr("id"))
-        .filter(|value| Uuid::parse_str(value).is_ok())
-        .or_else(|| uuid_in_label(label));
-    let preferred_id = declared_id.map_or_else(
-        || {
-            stable_id(&format!(
-                "{}/process/{label}/{index}/{name}",
-                version.format()
-            ))
-        },
-        ToOwned::to_owned,
-    );
+        .and_then(|value| Uuid::parse_str(value).ok())
+        .map(|uuid| uuid.to_string())
+        .or_else(|| uuid_in_label(label).map(str::to_ascii_lowercase));
+    let preferred_id = declared_id.clone().unwrap_or_else(|| {
+        stable_id(&format!(
+            "{}/process/{label}/{index}/{name}",
+            version.format()
+        ))
+    });
     let internal_id = unique_process_id(&preferred_id, label, index, &name, used_process_ids);
     let mut raw = Map::from_iter([(
         "description".to_owned(),
@@ -463,7 +471,7 @@ fn process_entity(
     CanonicalEntity {
         entity_type: "processes".to_owned(),
         internal_id,
-        external_id: declared_id.map(ToOwned::to_owned),
+        external_id: declared_id,
         name: Some(name),
         category_path: Vec::new(),
         raw,
@@ -771,9 +779,15 @@ fn resolve_flow_entity(
             || format!("{} exchange {}", version.format(), index.saturating_add(1)),
             ToOwned::to_owned,
         );
-    let declared_id = element
-        .attr("id")
-        .filter(|value| Uuid::parse_str(value).is_ok());
+    let declared_id = match version {
+        EcoSpoldVersion::Two => element
+            .attr("intermediateExchangeId")
+            .or_else(|| element.attr("elementaryExchangeId"))
+            .or_else(|| element.attr("id")),
+        EcoSpoldVersion::One => element.attr("id"),
+    }
+    .and_then(|value| Uuid::parse_str(value).ok())
+    .map(|uuid| uuid.to_string());
     let flow_type = classify_flow_type(element);
     let is_input = exchange_is_input(element);
     let location = declared(
@@ -781,7 +795,18 @@ fn resolve_flow_entity(
             .attr("location")
             .or_else(|| element.child_text("location")),
     );
-    let sub_category = declared(element.attr("subCategory"));
+    let es2_compartment = if matches!(version, EcoSpoldVersion::Two) {
+        element.child("compartment").map(|node| {
+            (
+                declared(node.child_text("compartment")),
+                declared(node.child_text("subcompartment")),
+            )
+        })
+    } else {
+        None
+    };
+    let sub_category =
+        declared(element.attr("subCategory")).or_else(|| es2_compartment.and_then(|(_, sub)| sub));
     let mut raw = Map::from_iter([("flowType".to_owned(), Value::String(flow_type.to_owned()))]);
     if let Some(location) = location {
         raw.insert("location".to_owned(), Value::String(location.to_owned()));
@@ -976,24 +1001,33 @@ fn resolve_flow_entity(
         location,
         canonical_unit.as_deref().unwrap_or_default(),
     );
-    let internal_id = if let Some(id) = declared_id {
-        id.to_owned()
+    let internal_id = if let Some(id) = &declared_id {
+        id.clone()
     } else if let Some(matched) = crosswalk {
         matched.ef31_uuid.to_owned()
     } else {
         stable_id(&stable_seed)
     };
-    let flow = CanonicalEntity {
-        entity_type: "flows".to_owned(),
-        internal_id,
-        external_id: declared_id.map(ToOwned::to_owned),
-        name: Some(name),
-        category_path: element
+    let category_path = if let Some((compartment, subcompartment)) = es2_compartment {
+        compartment
+            .into_iter()
+            .chain(subcompartment)
+            .map(ToOwned::to_owned)
+            .collect()
+    } else {
+        element
             .attr("category")
             .into_iter()
             .chain(element.attr("subCategory"))
             .map(ToOwned::to_owned)
-            .collect(),
+            .collect()
+    };
+    let flow = CanonicalEntity {
+        entity_type: "flows".to_owned(),
+        internal_id,
+        external_id: declared_id,
+        name: Some(name),
+        category_path,
         raw,
     };
     FlowResolution {
@@ -2515,23 +2549,15 @@ fn match_ecospold1_provider<'a>(
 }
 
 fn link_ecospold1_providers(
+    context: &AdapterContext<'_>,
     store: &CanonicalStore,
     providers: &BTreeMap<String, Option<DatasetProvider>>,
     candidate_processes: &[String],
 ) -> Result<(), AdapterError> {
     for process_id in candidate_processes {
-        let mut any_match = false;
-        for exchange in store.iter_process_exchanges(process_id)? {
-            let exchange = exchange?;
-            if match_ecospold1_provider(store, providers, process_id, &exchange)?.is_some() {
-                any_match = true;
-                break;
-            }
-        }
-        if !any_match {
-            continue;
-        }
-        store.rewrite_process_exchanges::<AdapterError>(process_id, |exchange| {
+        context.cancellation.check()?;
+        store.rewrite_process_exchanges_if_modified::<AdapterError>(process_id, |exchange| {
+            context.cancellation.check()?;
             if let Some((provider_num, provider)) =
                 match_ecospold1_provider(store, providers, process_id, exchange)?
             {
@@ -2571,8 +2597,9 @@ fn link_ecospold1_providers(
                         );
                     }
                 }
+                return Ok(true);
             }
-            Ok(())
+            Ok(false)
         })?;
     }
     Ok(())
@@ -4005,5 +4032,85 @@ mod tests {
         // MJ Fuel, solid must NOT fall back to kg provider 7002
         assert!(exchanges[5].get("providerRefId").is_none());
         assert!(exchanges[5].get("sourceProviderDatasetNumber").is_none());
+    }
+
+    #[test]
+    fn ecospold2_uses_exchange_flow_uuids_and_nested_compartment_elements() {
+        let xml = r#"<ecoSpold xmlns="http://www.EcoInvent.org/EcoSpold02">
+          <activityDataset>
+            <activityDescription>
+              <activity id="AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA"><activityName>Producer</activityName></activity>
+              <geography><shortname>GLO</shortname></geography>
+            </activityDescription>
+            <flowData>
+              <intermediateExchange id="11111111-1111-4111-8111-111111111111" intermediateExchangeId="44444444-4444-4444-8444-444444444444" amount="1" treatmentStandardsRoutes="route" mixAndLocationTypes="GLO">
+                <name>Steel</name><unitName>kg</unitName><outputGroup>0</outputGroup>
+              </intermediateExchange>
+              <elementaryExchange id="22222222-2222-4222-8222-222222222222" elementaryExchangeId="55555555-5555-4555-8555-555555555555" amount="2.5">
+                <name>Carbon dioxide, fossil</name><unitName>kg</unitName>
+                <compartment><compartment>air</compartment><subcompartment>urban air close to ground</subcompartment></compartment>
+                <outputGroup>4</outputGroup>
+              </elementaryExchange>
+            </flowData>
+          </activityDataset>
+          <activityDataset>
+            <activityDescription>
+              <activity id="BBBBBBBB-BBBB-4BBB-8BBB-BBBBBBBBBBBB"><activityName>Consumer</activityName></activity>
+              <geography><shortname>GLO</shortname></geography>
+            </activityDescription>
+            <flowData>
+              <intermediateExchange id="33333333-3333-4333-8333-333333333333" intermediateExchangeId="44444444-4444-4444-8444-444444444444" amount="0.5" treatmentStandardsRoutes="route" mixAndLocationTypes="GLO">
+                <name>Steel</name><unitName>kg</unitName><inputGroup>5</inputGroup>
+              </intermediateExchange>
+            </flowData>
+          </activityDataset>
+        </ecoSpold>"#;
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("es2_flow_ids.spold");
+        std::fs::write(&path, xml).unwrap();
+        let cancellation = CancellationToken::default();
+        let memory_budget = MemoryBudget::new(16 * 1024 * 1024);
+        let mut store = CanonicalStore::create(Some(dir.path())).unwrap();
+        let mut issues = IssueSpool::new(Vec::new(), 64 * 1024);
+        read_ecospold(
+            &AdapterContext {
+                source: &path,
+                cancellation: &cancellation,
+                memory_budget: &memory_budget,
+                max_entry_bytes: 1024 * 1024,
+            },
+            &mut store,
+            &mut issues,
+            EcoSpoldVersion::Two,
+        )
+        .unwrap();
+        // Both processes share intermediateExchangeId 44444444-... despite different exchange `id` attributes.
+        assert_eq!(store.counts()["flows"], 2);
+        let steel = store
+            .get("flows", "44444444-4444-4444-8444-444444444444")
+            .unwrap()
+            .unwrap();
+        assert_eq!(steel.name.as_deref(), Some("Steel"));
+        let co2 = store
+            .get("flows", "55555555-5555-4555-8555-555555555555")
+            .unwrap()
+            .unwrap();
+        assert_eq!(co2.category_path, vec!["air", "urban air close to ground"]);
+        let normalized_co2 = crate::normalization::normalize_flow(&co2).unwrap();
+        assert!(
+            !normalized_co2
+                .classification
+                .match_kind
+                .starts_with("fallback-"),
+            "unexpected fallback classification: {:?}",
+            normalized_co2.classification
+        );
+        // Process UUIDs normalized to lowercase.
+        assert!(
+            store
+                .get("processes", "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+                .unwrap()
+                .is_some()
+        );
     }
 }

@@ -7,12 +7,14 @@ use quick_xml::events::Event;
 use quick_xml::reader::Reader;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
+use tidas_runtime::{CancellationToken, RuntimeError};
 use walkdir::WalkDir;
 use zip::ZipArchive;
 
 const TEXT_PROBE_BYTES: u64 = 4 * 1024;
 const STRUCTURED_PROBE_BYTES: u64 = 1024 * 1024;
 const EVIDENCE_LIMIT: usize = 25;
+const CONTENT_PROBE_LIMIT_PER_KIND: usize = 64;
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -117,6 +119,14 @@ impl CandidateAccumulator {
 }
 
 pub fn detect_format(request: &DetectionRequest) -> Result<DetectedFormat, DetectionError> {
+    detect_format_with_cancellation(request, &CancellationToken::default())
+}
+
+pub fn detect_format_with_cancellation(
+    request: &DetectionRequest,
+    cancellation: &CancellationToken,
+) -> Result<DetectedFormat, DetectionError> {
+    cancellation.check()?;
     if !request.source.exists() {
         return Err(DetectionError::MissingSource(request.source.clone()));
     }
@@ -142,7 +152,7 @@ pub fn detect_format(request: &DetectionRequest) -> Result<DetectedFormat, Detec
     }
 
     let mut candidates = CandidateAccumulator::default();
-    scan_path(&request.source, &mut candidates)?;
+    scan_path(&request.source, cancellation, &mut candidates)?;
     select_candidate(candidates)
 }
 
@@ -228,9 +238,14 @@ impl CandidateGroup {
     }
 }
 
-fn scan_path(path: &Path, candidates: &mut CandidateAccumulator) -> Result<(), DetectionError> {
+fn scan_path(
+    path: &Path,
+    cancellation: &CancellationToken,
+    candidates: &mut CandidateAccumulator,
+) -> Result<(), DetectionError> {
+    cancellation.check()?;
     if path.is_dir() {
-        return scan_directory(path, candidates);
+        return scan_directory(path, cancellation, candidates);
     }
     match extension(path).as_deref() {
         Some("spold") => candidates.push(candidate(
@@ -240,8 +255,8 @@ fn scan_path(path: &Path, candidates: &mut CandidateAccumulator) -> Result<(), D
         )),
         Some("csv" | "txt") => scan_csv(&read_probe(path, TEXT_PROBE_BYTES)?, path, candidates),
         Some("xml") => scan_xml(&read_probe(path, STRUCTURED_PROBE_BYTES)?, path, candidates),
-        Some("xlsx") => scan_xlsx(path, candidates)?,
-        Some("zip") => scan_zip(path, candidates)?,
+        Some("xlsx") => scan_xlsx(path, cancellation, candidates)?,
+        Some("zip") => scan_zip(path, cancellation, candidates)?,
         Some("json" | "jsonld") => {
             scan_json(&read_probe(path, STRUCTURED_PROBE_BYTES)?, path, candidates);
         }
@@ -252,8 +267,10 @@ fn scan_path(path: &Path, candidates: &mut CandidateAccumulator) -> Result<(), D
 
 fn scan_directory(
     path: &Path,
+    cancellation: &CancellationToken,
     candidates: &mut CandidateAccumulator,
 ) -> Result<(), DetectionError> {
+    cancellation.check()?;
     if path.join("context.jsonld").is_file() {
         candidates.push(candidate(
             SourceFormat::OpenlcaJsonld,
@@ -261,13 +278,17 @@ fn scan_directory(
             "directory has context.jsonld",
         ));
     }
-    let mut paths = WalkDir::new(path)
-        .follow_links(false)
-        .into_iter()
-        .map(|entry| entry.map(walkdir::DirEntry::into_path))
-        .collect::<Result<Vec<_>, _>>()?;
+    let mut paths = Vec::new();
+    for entry in WalkDir::new(path).follow_links(false) {
+        cancellation.check()?;
+        paths.push(entry?.into_path());
+    }
     paths.sort();
+    let mut csv_probed = 0_usize;
+    let mut xml_probed = 0_usize;
+    let mut json_probed = 0_usize;
     for child in paths {
+        cancellation.check()?;
         if !child.is_file() {
             continue;
         }
@@ -282,56 +303,70 @@ fn scan_directory(
                 DetectionConfidence::High,
                 format!("{}: .spold file", child.display()),
             )),
-            Some("csv" | "txt") => {
+            Some("csv" | "txt") if csv_probed < CONTENT_PROBE_LIMIT_PER_KIND => {
+                csv_probed += 1;
                 scan_csv(&read_probe(&child, TEXT_PROBE_BYTES)?, &child, candidates);
             }
-            Some("xml") => scan_xml(
-                &read_probe(&child, STRUCTURED_PROBE_BYTES)?,
-                &child,
-                candidates,
-            ),
-            Some("json" | "jsonld") => scan_json(
-                &read_probe(&child, STRUCTURED_PROBE_BYTES)?,
-                &child,
-                candidates,
-            ),
-            Some("xlsx") => scan_xlsx(&child, candidates)?,
+            Some("xml") if xml_probed < CONTENT_PROBE_LIMIT_PER_KIND => {
+                xml_probed += 1;
+                scan_xml(
+                    &read_probe(&child, STRUCTURED_PROBE_BYTES)?,
+                    &child,
+                    candidates,
+                );
+            }
+            Some("json" | "jsonld") if json_probed < CONTENT_PROBE_LIMIT_PER_KIND => {
+                json_probed += 1;
+                scan_json(
+                    &read_probe(&child, STRUCTURED_PROBE_BYTES)?,
+                    &child,
+                    candidates,
+                );
+            }
+            Some("xlsx") => scan_xlsx(&child, cancellation, candidates)?,
             _ => {}
         }
     }
     Ok(())
 }
 
-fn scan_zip(path: &Path, candidates: &mut CandidateAccumulator) -> Result<(), DetectionError> {
+#[derive(Clone, Copy)]
+enum ZipProbeKind {
+    Csv,
+    Xml,
+    Json,
+}
+
+fn scan_zip(
+    path: &Path,
+    cancellation: &CancellationToken,
+    candidates: &mut CandidateAccumulator,
+) -> Result<(), DetectionError> {
+    cancellation.check()?;
     let file = File::open(path)?;
     let mut archive = match ZipArchive::new(file) {
         Ok(archive) => archive,
         Err(zip::result::ZipError::InvalidArchive(_)) => return Ok(()),
         Err(error) => return Err(error.into()),
     };
-    let has_context = (0..archive.len()).try_fold(false, |found, index| {
-        let entry = archive.by_index(index)?;
-        Ok::<_, zip::result::ZipError>(
-            found
-                || Path::new(entry.name()?.as_ref())
-                    .file_name()
-                    .is_some_and(|name| name == "context.jsonld"),
-        )
-    })?;
-    if has_context {
-        candidates.push(candidate(
-            SourceFormat::OpenlcaJsonld,
-            DetectionConfidence::High,
-            format!("{}: zip contains context.jsonld", path.display()),
-        ));
-    }
+    let mut has_context = false;
+    let mut csv_samples = 0_usize;
+    let mut xml_samples = 0_usize;
+    let mut json_samples = 0_usize;
+    let mut content_samples: Vec<(usize, ZipProbeKind, String)> = Vec::new();
     for index in 0..archive.len() {
-        let mut entry = archive.by_index(index)?;
+        cancellation.check()?;
+        let entry = archive.by_index_raw(index)?;
         if entry.is_dir() {
             continue;
         }
         let name = entry.name()?.into_owned();
-        let label = PathBuf::from(format!("{}:{name}", path.display()));
+        if Path::new(&name)
+            .file_name()
+            .is_some_and(|file_name| file_name == "context.jsonld")
+        {
+            has_context = true;
+        }
         match extension(Path::new(&name)).as_deref() {
             Some("zolca") => candidates.push(candidate(
                 SourceFormat::UnsupportedZolca,
@@ -343,25 +378,56 @@ fn scan_zip(path: &Path, candidates: &mut CandidateAccumulator) -> Result<(), De
                 DetectionConfidence::High,
                 format!("{}: zip entry {name} has .spold extension", path.display()),
             )),
-            Some("csv" | "txt") => {
+            Some("csv" | "txt") if csv_samples < CONTENT_PROBE_LIMIT_PER_KIND => {
+                csv_samples += 1;
+                content_samples.push((index, ZipProbeKind::Csv, name));
+            }
+            Some("xml") if xml_samples < CONTENT_PROBE_LIMIT_PER_KIND => {
+                xml_samples += 1;
+                content_samples.push((index, ZipProbeKind::Xml, name));
+            }
+            Some("json" | "jsonld") if json_samples < CONTENT_PROBE_LIMIT_PER_KIND => {
+                json_samples += 1;
+                content_samples.push((index, ZipProbeKind::Json, name));
+            }
+            _ => {}
+        }
+    }
+    if has_context {
+        candidates.push(candidate(
+            SourceFormat::OpenlcaJsonld,
+            DetectionConfidence::High,
+            format!("{}: zip contains context.jsonld", path.display()),
+        ));
+    }
+    for (index, kind, name) in content_samples {
+        cancellation.check()?;
+        let mut entry = archive.by_index(index)?;
+        let label = PathBuf::from(format!("{}:{name}", path.display()));
+        match kind {
+            ZipProbeKind::Csv => {
                 let bytes = read_bounded(&mut entry, TEXT_PROBE_BYTES)?;
                 scan_csv(&bytes, &label, candidates);
             }
-            Some("xml") => {
+            ZipProbeKind::Xml => {
                 let bytes = read_bounded(&mut entry, STRUCTURED_PROBE_BYTES)?;
                 scan_xml(&bytes, &label, candidates);
             }
-            Some("json" | "jsonld") => {
+            ZipProbeKind::Json => {
                 let bytes = read_bounded(&mut entry, STRUCTURED_PROBE_BYTES)?;
                 scan_json(&bytes, &label, candidates);
             }
-            _ => {}
         }
     }
     Ok(())
 }
 
-fn scan_xlsx(path: &Path, candidates: &mut CandidateAccumulator) -> Result<(), DetectionError> {
+fn scan_xlsx(
+    path: &Path,
+    cancellation: &CancellationToken,
+    candidates: &mut CandidateAccumulator,
+) -> Result<(), DetectionError> {
+    cancellation.check()?;
     let file = File::open(path)?;
     let mut archive = match ZipArchive::new(file) {
         Ok(archive) => archive,
@@ -371,10 +437,14 @@ fn scan_xlsx(path: &Path, candidates: &mut CandidateAccumulator) -> Result<(), D
     let mut content_types = false;
     let mut workbook = false;
     for index in 0..archive.len() {
-        let entry = archive.by_index(index)?;
+        cancellation.check()?;
+        let entry = archive.by_index_raw(index)?;
         let name = entry.name()?;
         content_types |= name == "[Content_Types].xml";
         workbook |= name == "xl/workbook.xml";
+        if content_types && workbook {
+            break;
+        }
     }
     if content_types && workbook {
         candidates.push(candidate(
@@ -441,16 +511,18 @@ fn xml_root(bytes: &[u8]) -> Option<(String, String)> {
         match reader.read_event_into(&mut buffer).ok()? {
             Event::Start(element) | Event::Empty(element) => {
                 let name = element.name().into_inner().to_owned();
-                let namespace = element
+                let namespaces = element
                     .attributes()
                     .with_checks(true)
                     .filter_map(Result::ok)
-                    .find(|attribute| {
+                    .filter(|attribute| {
                         attribute.key.as_ref() == "xmlns"
                             || attribute.key.as_ref().starts_with("xmlns:")
                     })
-                    .map_or_else(String::new, |attribute| attribute.value.into_owned());
-                return Some((name, namespace));
+                    .map(|attribute| attribute.value.into_owned())
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                return Some((name, namespaces));
             }
             Event::Eof => return None,
             _ => {}
@@ -460,9 +532,11 @@ fn xml_root(bytes: &[u8]) -> Option<(String, String)> {
 }
 
 fn scan_json(bytes: &[u8], label: &Path, candidates: &mut CandidateAccumulator) {
-    let Ok(payload) = serde_json::from_slice::<serde_json::Value>(
-        bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes),
-    ) else {
+    let stripped = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
+    let Ok(payload) = serde_json::from_slice::<serde_json::Value>(stripped) else {
+        if u64::try_from(bytes.len()).unwrap_or(0) >= STRUCTURED_PROBE_BYTES {
+            scan_truncated_json_prefix(stripped, label, candidates);
+        }
         return;
     };
     let Some(object) = payload.as_object() else {
@@ -490,6 +564,64 @@ fn scan_json(bytes: &[u8], label: &Path, candidates: &mut CandidateAccumulator) 
             SourceFormat::OpenlcaJsonld,
             DetectionConfidence::Medium,
             format!("{}: JSON object has openLCA-like fields", label.display()),
+        ));
+    }
+}
+
+fn scan_truncated_json_prefix(bytes: &[u8], label: &Path, candidates: &mut CandidateAccumulator) {
+    let prefix = String::from_utf8_lossy(bytes);
+    let trimmed = prefix.trim_start();
+    if !trimmed.starts_with('{') && !trimmed.starts_with('[') {
+        return;
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    let has_openlca_context = lower.contains("\"@context\"")
+        && (lower.contains("openlca")
+            || lower.contains("olca")
+            || lower.contains("context.jsonld"));
+    let has_openlca_type = lower.contains("\"@type\"")
+        && [
+            "\"actor\"",
+            "\"source\"",
+            "\"unitgroup\"",
+            "\"flowproperty\"",
+            "\"flow\"",
+            "\"process\"",
+            "\"impactcategory\"",
+            "\"impactmethod\"",
+            "\"productsystem\"",
+            "\"epd\"",
+        ]
+        .iter()
+        .any(|kind| lower.contains(kind));
+    if has_openlca_context || has_openlca_type {
+        candidates.push(candidate(
+            SourceFormat::OpenlcaJsonld,
+            DetectionConfidence::High,
+            format!(
+                "{}: truncated JSON-LD prefix @context/@type looks like openLCA",
+                label.display()
+            ),
+        ));
+    } else if ["\"@id\"", "\"refid\"", "\"version\""]
+        .iter()
+        .any(|key| lower.contains(key))
+        && [
+            "\"name\"",
+            "\"category\"",
+            "\"flowtype\"",
+            "\"processtype\"",
+        ]
+        .iter()
+        .any(|key| lower.contains(key))
+    {
+        candidates.push(candidate(
+            SourceFormat::OpenlcaJsonld,
+            DetectionConfidence::Medium,
+            format!(
+                "{}: truncated JSON prefix has openLCA-like fields",
+                label.display()
+            ),
         ));
     }
 }
@@ -579,6 +711,8 @@ pub enum DetectionError {
     Walk(#[from] walkdir::Error),
     #[error("format detection ZIP inspection failed: {0}")]
     Zip(#[from] zip::result::ZipError),
+    #[error("format detection runtime failed: {0}")]
+    Runtime(#[from] RuntimeError),
 }
 
 #[cfg(test)]
@@ -773,5 +907,54 @@ mod tests {
         assert_eq!(detected.format, SourceFormat::Ecospold2);
         assert_eq!(detected.evidence.len(), EVIDENCE_LIMIT + 1);
         assert!(detected.evidence.last().unwrap().contains("99975"));
+    }
+
+    #[test]
+    fn xml_detection_scans_all_xmlns_attributes_after_xsi() {
+        let directory = tempdir().unwrap();
+        let es2 = directory.path().join("es2.xml");
+        std::fs::write(
+            &es2,
+            br#"<ecoSpold xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://www.EcoInvent.org/EcoSpold02"/>"#,
+        )
+        .unwrap();
+        assert_eq!(
+            detect_format(&request(&es2)).unwrap().format,
+            SourceFormat::Ecospold2
+        );
+
+        let ilcd = directory.path().join("ilcd.xml");
+        std::fs::write(
+            &ilcd,
+            br#"<processDataSet xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://lca.jrc.it/ILCD/Process"/>"#,
+        )
+        .unwrap();
+        assert_eq!(
+            detect_format(&request(&ilcd)).unwrap().format,
+            SourceFormat::Ilcd
+        );
+    }
+
+    #[test]
+    fn detects_large_single_json_exceeding_probe_limit_and_honors_cancellation() {
+        let directory = tempdir().unwrap();
+        let large = directory.path().join("large.json");
+        let mut payload = String::from(
+            r#"{"@type":"Process","@id":"11111111-1111-4111-8111-111111111111","description":""#,
+        );
+        payload.push_str(&"x".repeat(usize::try_from(STRUCTURED_PROBE_BYTES).unwrap() + 1024));
+        payload.push_str(r#""}"#);
+        std::fs::write(&large, payload).unwrap();
+        assert_eq!(
+            detect_format(&request(&large)).unwrap().format,
+            SourceFormat::OpenlcaJsonld
+        );
+
+        let cancelled = CancellationToken::default();
+        cancelled.cancel();
+        assert!(matches!(
+            detect_format_with_cancellation(&request(&large), &cancelled),
+            Err(DetectionError::Runtime(RuntimeError::Cancelled))
+        ));
     }
 }

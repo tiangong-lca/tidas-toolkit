@@ -64,7 +64,7 @@ impl SourceAdapter for OpenLcaProcessXlsxAdapter {
                 return Ok::<(), AdapterError>(());
             }
             let process = process_entity(&general, &entry.stable_key);
-            store.begin_process_exchanges(&process.internal_id)?;
+            let mut exchange_writer = store.open_process_exchange_writer(&process.internal_id)?;
             if let Some(path) = layout.get("Flows") {
                 visit_table_rows(&mut archive, path, &shared.values, context, |row| {
                     if let Some(flow) = flow_from_row(&row, &entry.stable_key) {
@@ -92,11 +92,12 @@ impl SourceAdapter for OpenLcaProcessXlsxAdapter {
                     };
                     super::generated_units::add_for_flow(store, &flow)?;
                     store.add(&flow)?;
-                    store.add_process_exchange(&process.internal_id, &exchange)?;
+                    exchange_writer.push(&exchange)?;
                     exchange_count = exchange_count.saturating_add(1);
                     Ok(())
                 })?;
             }
+            exchange_writer.finish()?;
             store.add(&process)?;
             count = count.saturating_add(1);
             issues.push(&ImportIssue {
@@ -168,16 +169,28 @@ fn shared_strings(
     let root = XmlNode::parse(&entry.bytes).map_err(xml_node_io)?;
     let values = root
         .descendants_named("si")
-        .map(|item| {
-            item.descendants_named("t")
-                .filter_map(XmlNode::trimmed_text)
-                .collect::<String>()
-        })
+        .map(extract_shared_string)
         .collect();
     Ok(SharedStrings {
         values,
         _reservation: Some(entry.reservation),
     })
+}
+
+fn extract_shared_string(item: &XmlNode) -> String {
+    let mut text = String::new();
+    for child in &item.children {
+        if child.name == "t" {
+            text.push_str(&child.text);
+        } else if child.name == "r" {
+            for run_child in &child.children {
+                if run_child.name == "t" {
+                    text.push_str(&run_child.text);
+                }
+            }
+        }
+    }
+    text
 }
 
 fn general_information(
@@ -187,8 +200,13 @@ fn general_information(
     context: &AdapterContext<'_>,
 ) -> Result<BTreeMap<String, String>, AdapterError> {
     let mut found_heading = false;
+    let mut seen_field = false;
+    let mut stopped = false;
     let mut result = BTreeMap::new();
     visit_sheet_rows(archive, path, shared, context, |row| {
+        if stopped {
+            return Ok(());
+        }
         if !found_heading {
             found_heading = row
                 .first()
@@ -198,10 +216,21 @@ fn general_information(
         }
         let field = row.first().and_then(Option::as_deref).map_or("", str::trim);
         if field.is_empty() {
+            if seen_field {
+                stopped = true;
+            }
             return Ok(());
         }
-        if let Some(value) = row.get(1).and_then(Option::as_deref) {
-            result.insert(field.to_ascii_lowercase(), value.trim().to_owned());
+        let value = row
+            .get(1)
+            .and_then(Option::as_deref)
+            .map(str::trim)
+            .filter(|value| !value.is_empty());
+        if let Some(value) = value {
+            result.insert(field.to_ascii_lowercase(), value.to_owned());
+            seen_field = true;
+        } else if seen_field {
+            stopped = true;
         }
         Ok(())
     })?;
@@ -256,15 +285,13 @@ fn visit_sheet_rows(
     context.cancellation.check()?;
     let mut file = archive.by_name(path)?;
     validate_zip_entry(&file, context)?;
-    let declared_size = file.size();
-    let mut reservation = context.memory_budget.reserve(declared_size)?;
+    let stream_buffer_bytes = u64::try_from(READ_CHUNK_BYTES.saturating_mul(2)).unwrap_or(u64::MAX);
+    let _stream_reservation = context.memory_budget.reserve(stream_buffer_bytes)?;
     let mut runtime_error = None;
     let bounded = BoundedZipReader {
         inner: &mut file,
         limit: context.max_entry_bytes,
         read_bytes: 0,
-        reserved_bytes: declared_size,
-        reservation: &mut reservation,
         cancellation: context.cancellation,
         runtime_error: &mut runtime_error,
     };
@@ -272,6 +299,7 @@ fn visit_sheet_rows(
     reader.config_mut().check_end_names = true;
     let mut buffer = Vec::new();
     let mut row = None;
+    let mut row_reservation: Option<MemoryReservation> = None;
     let mut cell_column = 0_usize;
     let mut cell_type = String::new();
     let mut cell_value = String::new();
@@ -292,7 +320,10 @@ fn visit_sheet_rows(
             Event::Start(element) => {
                 let name = local_name(element.name().as_ref());
                 match name.as_str() {
-                    "row" => row = Some(Vec::new()),
+                    "row" => {
+                        row = Some(Vec::new());
+                        row_reservation = Some(context.memory_budget.reserve(0)?);
+                    }
                     "c" => {
                         cell_column = 0;
                         cell_type.clear();
@@ -327,16 +358,19 @@ fn visit_sheet_rows(
                 "v" | "t" => in_value = false,
                 "c" => {
                     if let Some(row) = row.as_mut() {
-                        while row.len() <= cell_column {
-                            row.push(None);
-                        }
-                        row[cell_column] = resolve_cell(&cell_type, &cell_value, shared);
+                        push_sheet_cell(
+                            row,
+                            row_reservation.as_mut(),
+                            cell_column,
+                            resolve_cell(&cell_type, &cell_value, shared),
+                        )?;
                     }
                 }
                 "row" => {
                     if let Some(row) = row.take() {
                         visitor(row)?;
                     }
+                    row_reservation = None;
                 }
                 _ => {}
             },
@@ -348,6 +382,28 @@ fn visit_sheet_rows(
     Ok(())
 }
 
+fn push_sheet_cell(
+    row: &mut Vec<Option<String>>,
+    row_reservation: Option<&mut MemoryReservation>,
+    cell_column: usize,
+    resolved: Option<String>,
+) -> Result<(), AdapterError> {
+    if let Some(reservation) = row_reservation {
+        let extra_slots = cell_column.saturating_add(1).saturating_sub(row.len());
+        let cell_bytes = extra_slots
+            .saturating_mul(std::mem::size_of::<Option<String>>())
+            .saturating_add(resolved.as_ref().map_or(0, String::len));
+        if cell_bytes > 0 {
+            reservation.reserve_additional(u64::try_from(cell_bytes).unwrap_or(u64::MAX))?;
+        }
+    }
+    while row.len() <= cell_column {
+        row.push(None);
+    }
+    row[cell_column] = resolved;
+    Ok(())
+}
+
 fn process_entity(info: &BTreeMap<String, String>, source: &str) -> CanonicalEntity {
     let name = info
         .get("name")
@@ -355,8 +411,8 @@ fn process_entity(info: &BTreeMap<String, String>, source: &str) -> CanonicalEnt
         .unwrap_or_else(|| "openLCA process".to_owned());
     let declared_id = info
         .get("uuid")
-        .filter(|value| Uuid::parse_str(value).is_ok())
-        .cloned();
+        .and_then(|value| Uuid::parse_str(value).ok())
+        .map(|uuid| uuid.to_string());
     CanonicalEntity {
         entity_type: "processes".to_owned(),
         internal_id: declared_id
@@ -383,8 +439,8 @@ fn flow_from_row(row: &BTreeMap<String, String>, source: &str) -> Option<Canonic
     let category = row.get("category").cloned().unwrap_or_default();
     let declared_id = row
         .get("uuid")
-        .filter(|value| Uuid::parse_str(value).is_ok())
-        .cloned();
+        .and_then(|value| Uuid::parse_str(value).ok())
+        .map(|uuid| uuid.to_string());
     let mut flow_metadata = Map::from_iter([(
         "flowType".to_owned(),
         Value::String(flow_type(row.get("type").map(String::as_str)).to_owned()),
@@ -492,8 +548,6 @@ struct BoundedZipReader<'a, R> {
     inner: R,
     limit: u64,
     read_bytes: u64,
-    reserved_bytes: u64,
-    reservation: &'a mut MemoryReservation,
     cancellation: &'a tidas_runtime::CancellationToken,
     runtime_error: &'a mut Option<tidas_runtime::RuntimeError>,
 }
@@ -521,17 +575,6 @@ impl<R: Read> Read for BoundedZipReader<'_, R> {
                 std::io::ErrorKind::InvalidData,
                 "XLSX entry exceeds configured size limit",
             ));
-        }
-        if self.read_bytes > self.reserved_bytes {
-            let delta = self.read_bytes - self.reserved_bytes;
-            if let Err(error) = self.reservation.reserve_additional(delta) {
-                *self.runtime_error = Some(error);
-                return Err(std::io::Error::new(
-                    std::io::ErrorKind::OutOfMemory,
-                    "memory budget exceeded",
-                ));
-            }
-            self.reserved_bytes = self.read_bytes;
         }
         Ok(count)
     }
@@ -684,9 +727,24 @@ fn local_name(name: &str) -> String {
 fn flow_key(name: &str, category: &str) -> String {
     format!(
         "{}|{}",
-        name.trim().to_ascii_lowercase(),
-        category.trim().to_ascii_lowercase()
+        sanitize_key_part(name),
+        sanitize_key_part(category)
     )
+}
+
+fn sanitize_key_part(value: &str) -> String {
+    value
+        .chars()
+        .map(|character| {
+            if character.is_control() {
+                ' '
+            } else {
+                character
+            }
+        })
+        .collect::<String>()
+        .trim()
+        .to_ascii_lowercase()
 }
 
 fn flow_type(value: Option<&str>) -> &'static str {
@@ -1173,16 +1231,13 @@ mod tests {
         );
         assert_eq!(tight_budget.used(), 0);
 
-        // Verify BoundedZipReader (used by visit_sheet_rows) enforces both limits as well.
+        // Verify BoundedZipReader (used by visit_sheet_rows) enforces max_entry_bytes as well.
         {
-            let mut reservation = tight_budget.reserve(1).unwrap();
             let mut runtime_error = None;
             let mut reader = BoundedZipReader {
                 inner: Cursor::new(raw_payload.as_slice()),
                 limit: 2048,
                 read_bytes: 0,
-                reserved_bytes: 1,
-                reservation: &mut reservation,
                 cancellation: &cancellation,
                 runtime_error: &mut runtime_error,
             };
@@ -1240,5 +1295,100 @@ mod tests {
                 .is_err()
         );
         assert_eq!(memory_budget.used(), 0);
+    }
+
+    #[test]
+    fn xlsx_handles_rich_text_phonetic_runs_section_boundaries_and_multiline_flow_keys() {
+        let directory = tempdir().unwrap();
+        let source = directory.path().join("rich.xlsx");
+        let mut archive = zip::ZipWriter::new(File::create(&source).unwrap());
+        let options = SimpleFileOptions::default();
+        write_entry(
+            &mut archive,
+            options,
+            "xl/workbook.xml",
+            r#"<workbook xmlns:r="relationships"><sheets><sheet name="General information" r:id="rId1"/><sheet name="Flows" r:id="rId2"/><sheet name="Outputs" r:id="rId3"/></sheets></workbook>"#,
+        );
+        write_entry(
+            &mut archive,
+            options,
+            "xl/_rels/workbook.xml.rels",
+            r#"<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Target="worksheets/sheet3.xml"/></Relationships>"#,
+        );
+        write_entry(
+            &mut archive,
+            options,
+            "xl/sharedStrings.xml",
+            concat!(
+                "<sst>",
+                r#"<si><r><t xml:space="preserve">Primary </t></r><r><t>Steel</t></r><rPh sb="0" eb="1"><t>FURIGANA</t></rPh></si>"#,
+                "<si><t>Line1\nLine2</t></si>",
+                "</sst>",
+            ),
+        );
+        write_entry(
+            &mut archive,
+            options,
+            "xl/worksheets/sheet1.xml",
+            concat!(
+                "<worksheet><sheetData>",
+                r#"<row><c r="A1" t="inlineStr"><is><t>General information</t></is></c></row>"#,
+                r#"<row><c r="A2" t="inlineStr"><is><t>name</t></is></c><c r="B2" t="s"><v>0</v></c></row>"#,
+                r#"<row><c r="A3" t="inlineStr"><is><t>description</t></is></c><c r="B3" t="inlineStr"><is><t>Keep me</t></is></c></row>"#,
+                r#"<row></row>"#,
+                r#"<row><c r="A5" t="inlineStr"><is><t>Administrative information</t></is></c></row>"#,
+                r#"<row><c r="A6" t="inlineStr"><is><t>name</t></is></c><c r="B6" t="inlineStr"><is><t>WRONG OVERWRITE</t></is></c></row>"#,
+                "</sheetData></worksheet>",
+            ),
+        );
+        write_entry(
+            &mut archive,
+            options,
+            "xl/worksheets/sheet2.xml",
+            concat!(
+                "<worksheet><sheetData>",
+                r#"<row><c r="A1" t="inlineStr"><is><t>name</t></is></c><c r="B1" t="inlineStr"><is><t>category</t></is></c><c r="C1" t="inlineStr"><is><t>type</t></is></c></row>"#,
+                r#"<row><c r="A2" t="s"><v>1</v></c><c r="B2" t="inlineStr"><is><t>Products</t></is></c><c r="C2" t="inlineStr"><is><t>Product flow</t></is></c></row>"#,
+                "</sheetData></worksheet>",
+            ),
+        );
+        write_entry(
+            &mut archive,
+            options,
+            "xl/worksheets/sheet3.xml",
+            concat!(
+                "<worksheet><sheetData>",
+                r#"<row><c r="A1" t="inlineStr"><is><t>flow</t></is></c><c r="B1" t="inlineStr"><is><t>category</t></is></c><c r="C1" t="inlineStr"><is><t>amount</t></is></c><c r="D1" t="inlineStr"><is><t>unit</t></is></c></row>"#,
+                r#"<row><c r="A2" t="s"><v>1</v></c><c r="B2" t="inlineStr"><is><t>Products</t></is></c><c r="C2" t="inlineStr"><is><t>1</t></is></c><c r="D2" t="inlineStr"><is><t>kg</t></is></c></row>"#,
+                "</sheetData></worksheet>",
+            ),
+        );
+        archive.finish().unwrap();
+
+        let cancellation = CancellationToken::default();
+        let memory_budget = MemoryBudget::new(16 * 1024 * 1024);
+        let mut store = CanonicalStore::create(Some(directory.path())).unwrap();
+        let mut issues = IssueSpool::new(Vec::new(), 64 * 1024);
+        OpenLcaProcessXlsxAdapter
+            .read(
+                &AdapterContext {
+                    source: &source,
+                    cancellation: &cancellation,
+                    memory_budget: &memory_budget,
+                    max_entry_bytes: 1024 * 1024,
+                },
+                &mut store,
+                &mut issues,
+            )
+            .unwrap();
+        let process = store
+            .iter_type("processes")
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap();
+        assert_eq!(process.name.as_deref(), Some("Primary Steel"));
+        assert_eq!(process.raw["description"], "Keep me");
+        assert_eq!(store.counts()["flows"], 1);
     }
 }

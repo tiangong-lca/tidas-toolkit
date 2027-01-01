@@ -1,5 +1,5 @@
 mod ecospold;
-mod generated_units;
+pub(crate) mod generated_units;
 mod ilcd;
 mod openlca_jsonld;
 mod openlca_normalize;
