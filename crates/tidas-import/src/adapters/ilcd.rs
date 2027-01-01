@@ -1143,4 +1143,145 @@ mod tests {
             "03.00.000"
         );
     }
+
+    #[test]
+    #[allow(clippy::too_many_lines)]
+    fn ilcd_distinguishes_explicit_blank_and_fallback_reference_versions() {
+        let directory = tempdir().unwrap();
+        let root = directory.path().join("ilcd");
+        for dir in ["unitgroups", "flowproperties", "flows", "processes"] {
+            std::fs::create_dir_all(root.join(dir)).unwrap();
+        }
+        let unit_id = "22222222-2222-4222-8222-222222222222";
+        let ext_unit_id = "22222222-2222-4222-8222-222222222229";
+        let property_id = "33333333-3333-4333-8333-333333333333";
+        let ext_property_id = "33333333-3333-4333-8333-333333333339";
+        let fp_ext_id = "33333333-3333-4333-8333-333333333338";
+        let flow_id = "44444444-4444-4444-8444-444444444444";
+        let ext_flow_id = "44444444-4444-4444-8444-444444444449";
+        let process_id = "55555555-5555-4555-8555-555555555555";
+
+        std::fs::write(
+            root.join("unitgroups/u.xml"),
+            format!(
+                r#"<unitGroupDataSet xmlns:common="http://lca.jrc.it/ILCD/Common"><unitGroupInformation><dataSetInformation><common:UUID>{unit_id}</common:UUID><common:name xml:lang="en">Units of mass</common:name></dataSetInformation><quantitativeReference><referenceToReferenceUnit>0</referenceToReferenceUnit></quantitativeReference></unitGroupInformation><administrativeInformation><publicationAndOwnership><common:dataSetVersion>01.00.000</common:dataSetVersion></publicationAndOwnership></administrativeInformation><units><unit dataSetInternalID="0"><name>kg</name><meanValue>1</meanValue></unit></units></unitGroupDataSet>"#
+            ),
+        )
+        .unwrap();
+        // Blank @version falls back to imported unitgroup version 01.00.000.
+        std::fs::write(
+            root.join("flowproperties/p.xml"),
+            format!(
+                r#"<flowPropertyDataSet xmlns:common="http://lca.jrc.it/ILCD/Common"><flowPropertiesInformation><dataSetInformation><common:UUID>{property_id}</common:UUID><common:name xml:lang="en">Mass</common:name></dataSetInformation><quantitativeReference><referenceToReferenceUnitGroup refObjectId="{unit_id}" version="   "><common:shortDescription xml:lang="en">Units of mass</common:shortDescription></referenceToReferenceUnitGroup></quantitativeReference></flowPropertiesInformation><administrativeInformation><publicationAndOwnership><common:dataSetVersion>02.00.000</common:dataSetVersion></publicationAndOwnership></administrativeInformation></flowPropertyDataSet>"#
+            ),
+        )
+        .unwrap();
+        // External unitgroup (absent from package) preserves explicit padded @version 09.01.000.
+        std::fs::write(
+            root.join("flowproperties/p_ext.xml"),
+            format!(
+                r#"<flowPropertyDataSet xmlns:common="http://lca.jrc.it/ILCD/Common"><flowPropertiesInformation><dataSetInformation><common:UUID>{fp_ext_id}</common:UUID><common:name xml:lang="en">External ref mass</common:name></dataSetInformation><quantitativeReference><referenceToReferenceUnitGroup refObjectId="{ext_unit_id}" version=" 09.01.000 "><common:shortDescription xml:lang="en">External units</common:shortDescription></referenceToReferenceUnitGroup></quantitativeReference></flowPropertiesInformation><administrativeInformation><publicationAndOwnership><common:dataSetVersion>02.05.000</common:dataSetVersion></publicationAndOwnership></administrativeInformation></flowPropertyDataSet>"#
+            ),
+        )
+        .unwrap();
+        // Primary property has blank version="" -> falls back to 02.00.000; secondary points to external flowproperty with explicit padded version=" 09.02.000 ".
+        std::fs::write(
+            root.join("flows/f.xml"),
+            format!(
+                r#"<flowDataSet xmlns:common="http://lca.jrc.it/ILCD/Common"><flowInformation><dataSetInformation><common:UUID>{flow_id}</common:UUID><name><baseName xml:lang="en">Steel</baseName><treatmentStandardsRoutes xml:lang="en">production route</treatmentStandardsRoutes><mixAndLocationTypes xml:lang="en">GLO</mixAndLocationTypes></name></dataSetInformation><quantitativeReference><referenceToReferenceFlowProperty>0</referenceToReferenceFlowProperty></quantitativeReference></flowInformation><modellingAndValidation><LCIMethod><typeOfDataSet>Product flow</typeOfDataSet></LCIMethod></modellingAndValidation><administrativeInformation><publicationAndOwnership><common:dataSetVersion>03.00.000</common:dataSetVersion></publicationAndOwnership></administrativeInformation><flowProperties><flowProperty dataSetInternalID="0"><referenceToFlowPropertyDataSet refObjectId="{property_id}" version=""><common:shortDescription xml:lang="en">Mass</common:shortDescription></referenceToFlowPropertyDataSet><meanValue>1</meanValue></flowProperty><flowProperty dataSetInternalID="1"><referenceToFlowPropertyDataSet refObjectId="{ext_property_id}" version=" 09.02.000 "><common:shortDescription xml:lang="en">Energy</common:shortDescription></referenceToFlowPropertyDataSet><meanValue>42.5</meanValue></flowProperty></flowProperties></flowDataSet>"#
+            ),
+        )
+        .unwrap();
+        // Exchange 0 omits @version -> falls back to 03.00.000; Exchange 1 references external flow -> preserves explicit 09.03.000.
+        std::fs::write(
+            root.join("processes/x.xml"),
+            format!(
+                r#"<processDataSet xmlns:common="http://lca.jrc.it/ILCD/Common"><processInformation><dataSetInformation><common:UUID>{process_id}</common:UUID><name><baseName xml:lang="en">Steel process</baseName></name></dataSetInformation><quantitativeReference><referenceToReferenceFlow>0</referenceToReferenceFlow></quantitativeReference></processInformation><administrativeInformation><publicationAndOwnership><common:dataSetVersion>04.00.000</common:dataSetVersion></publicationAndOwnership></administrativeInformation><exchanges><exchange dataSetInternalID="0"><referenceToFlowDataSet refObjectId="{flow_id}"><common:shortDescription xml:lang="en">Steel</common:shortDescription></referenceToFlowDataSet><exchangeDirection>Output</exchangeDirection><meanAmount>1</meanAmount></exchange><exchange dataSetInternalID="1"><referenceToFlowDataSet refObjectId="{ext_flow_id}" version=" 09.03.000 "><common:shortDescription xml:lang="en">External fuel</common:shortDescription></referenceToFlowDataSet><exchangeDirection>Input</exchangeDirection><meanAmount>2</meanAmount></exchange></exchanges></processDataSet>"#
+            ),
+        )
+        .unwrap();
+
+        let cancellation = CancellationToken::default();
+        let memory_budget = MemoryBudget::new(16 * 1024 * 1024);
+        let mut store = CanonicalStore::create(Some(directory.path())).unwrap();
+        let mut issues = IssueSpool::new(Vec::new(), 64 * 1024);
+        IlcdAdapter
+            .read(
+                &AdapterContext {
+                    source: &root,
+                    cancellation: &cancellation,
+                    memory_budget: &memory_budget,
+                    max_entry_bytes: 1024 * 1024,
+                },
+                &mut store,
+                &mut issues,
+            )
+            .unwrap();
+        issues.finish().unwrap();
+
+        let output = directory.path().join("tidas");
+        assert_valid_package(&store, &output, cancellation, memory_budget);
+
+        let written_fp: Value = serde_json::from_slice(
+            &std::fs::read(
+                output
+                    .join("flowproperties")
+                    .join(format!("{property_id}.json")),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            written_fp["flowPropertyDataSet"]["flowPropertiesInformation"]["quantitativeReference"]
+                ["referenceToReferenceUnitGroup"]["@version"],
+            "01.00.000"
+        );
+
+        let written_fp_ext: Value = serde_json::from_slice(
+            &std::fs::read(
+                output
+                    .join("flowproperties")
+                    .join(format!("{fp_ext_id}.json")),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            written_fp_ext["flowPropertyDataSet"]["flowPropertiesInformation"]["quantitativeReference"]
+                ["referenceToReferenceUnitGroup"]["@version"],
+            "09.01.000"
+        );
+
+        let written_flow: Value = serde_json::from_slice(
+            &std::fs::read(output.join("flows").join(format!("{flow_id}.json"))).unwrap(),
+        )
+        .unwrap();
+        let flow_props = written_flow["flowDataSet"]["flowProperties"]["flowProperty"]
+            .as_array()
+            .unwrap();
+        assert_eq!(
+            flow_props[0]["referenceToFlowPropertyDataSet"]["@version"],
+            "02.00.000"
+        );
+        assert_eq!(
+            flow_props[1]["referenceToFlowPropertyDataSet"]["@version"],
+            "09.02.000"
+        );
+
+        let written_process: Value = serde_json::from_slice(
+            &std::fs::read(output.join("processes").join(format!("{process_id}.json"))).unwrap(),
+        )
+        .unwrap();
+        let exchanges = written_process["processDataSet"]["exchanges"]["exchange"]
+            .as_array()
+            .unwrap();
+        assert_eq!(
+            exchanges[0]["referenceToFlowDataSet"]["@version"],
+            "03.00.000"
+        );
+        assert_eq!(
+            exchanges[1]["referenceToFlowDataSet"]["@version"],
+            "09.03.000"
+        );
+    }
 }

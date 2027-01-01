@@ -166,11 +166,16 @@ pub fn flow(flow: &CanonicalFlow, flow_property_versions: &BTreeMap<String, Stri
         .iter()
         .enumerate()
         .map(|(index, property)| {
-            let prop_version = property.version.as_deref().or_else(|| {
-                flow_property_versions
-                    .get(&property.flow_property_uuid)
-                    .map(String::as_str)
-            });
+            let prop_version = property
+                .version
+                .as_deref()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .or_else(|| {
+                    flow_property_versions
+                        .get(&property.flow_property_uuid)
+                        .map(String::as_str)
+                });
             json!({
                 "@dataSetInternalID": index.saturating_add(1).to_string(),
                 "referenceToFlowPropertyDataSet": dataset_ref_version(
