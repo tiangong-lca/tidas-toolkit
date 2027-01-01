@@ -1,7 +1,9 @@
 use std::fs;
+use std::io::BufWriter;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use serde_json::Value;
 use tempfile::NamedTempFile;
 use thiserror::Error;
 use tidas_assets::{AssetError, asset_fingerprint};
@@ -101,11 +103,11 @@ pub fn validate_tidas_package(
         ));
     }
 
-    let catalog = SchemaCatalog::load()?;
-    let semantic = SemanticCatalog::load()?;
+    let catalog = SchemaCatalog::bundled()?;
+    let semantic = SemanticCatalog::bundled()?;
     let mut flow_index = crate::flow_evidence::FlowEvidenceIndex::default();
     let flow_dir = request.input_dir.join("flows");
-    if flow_dir.is_dir() {
+    if is_real_directory(&flow_dir)? {
         let (files, _paths) = sorted_json_files(&flow_dir, &request.memory_budget)?;
         for path in files {
             flow_index.add(&path, request)?;
@@ -118,10 +120,10 @@ pub fn validate_tidas_package(
     for category in SUPPORTED_TIDAS_CATEGORIES {
         request.cancellation.check()?;
         let category_dir = request.input_dir.join(category.as_str());
-        if !category_dir.is_dir() {
+        if !is_real_directory(&category_dir)? {
             continue;
         }
-        let validator = catalog.validator(category)?;
+        let validator = catalog.cached_validator(category)?;
         let (files, _path_reservation) = sorted_json_files(&category_dir, &request.memory_budget)?;
         let mut category_summary = CategorySummaryV1 {
             category: category.as_str().to_owned(),
@@ -135,8 +137,8 @@ pub fn validate_tidas_package(
                 &request.input_dir,
                 &file_path,
                 category,
-                &validator,
-                &semantic,
+                validator,
+                semantic,
                 &flow_index,
                 request,
                 &mut summary,
@@ -194,6 +196,56 @@ pub(crate) fn report_progress(
     );
 }
 
+pub(crate) fn is_real_directory(path: &Path) -> Result<bool, ValidationError> {
+    match fs::symlink_metadata(path) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(ValidationError::Io(error)),
+        Ok(metadata) => {
+            if metadata.file_type().is_symlink() {
+                return Err(ValidationError::Symlink(path.to_path_buf()));
+            }
+            Ok(metadata.is_dir())
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn validate_parsed_document(
+    instance: &Value,
+    relative_path: &str,
+    category: TidasCategory,
+    estimated_bytes: u64,
+    validator: &crate::schema::TidasValidator,
+    semantic: &SemanticCatalog,
+    flow_index: &crate::flow_evidence::FlowEvidenceIndex,
+    request: &ValidationRequest,
+    mut on_issue: impl FnMut(ValidationIssueV1) -> Result<(), ValidationError>,
+) -> Result<Option<crate::ProcessSemanticAnalysis>, ValidationError> {
+    for issue in validator.issues(instance, relative_path) {
+        request.cancellation.check()?;
+        on_issue(issue)?;
+    }
+    let (flows, _flow_memory) = flow_index.for_process(instance, request)?;
+    let _analysis_memory = if category == TidasCategory::Processes {
+        Some(
+            request.memory_budget.reserve(
+                estimated_bytes
+                    .checked_mul(2)
+                    .ok_or(ValidationError::SizeOverflow)?,
+            )?,
+        )
+    } else {
+        None
+    };
+    let projection_bytes = crate::process_semantic_projection_memory_bytes(instance)
+        .ok_or(ValidationError::SizeOverflow)?;
+    let _projection_memory = request.memory_budget.reserve(projection_bytes)?;
+    semantic.validate_with_flows(instance, category, relative_path, &flows, &mut |issue| {
+        request.cancellation.check()?;
+        on_issue(issue)
+    })
+}
+
 #[allow(clippy::too_many_arguments)]
 fn validate_file(
     package_root: &Path,
@@ -208,13 +260,20 @@ fn validate_file(
     sink: &mut IssueSink,
 ) -> Result<(), ValidationError> {
     let relative_path = normalized_relative_path(package_root, file_path)?;
-    let file_bytes = fs::metadata(file_path)?.len();
+    let metadata = fs::symlink_metadata(file_path)?;
+    if metadata.file_type().is_symlink() {
+        return Err(ValidationError::Symlink(file_path.to_path_buf()));
+    }
+    let file_bytes = metadata.len();
     let estimated_bytes = file_bytes
         .checked_mul(JSON_MEMORY_MULTIPLIER)
         .and_then(|value| value.checked_add(JSON_MEMORY_OVERHEAD))
         .ok_or(ValidationError::SizeOverflow)?;
     let _file_reservation = request.memory_budget.reserve(estimated_bytes)?;
     let bytes = fs::read(file_path)?;
+    if u64::try_from(bytes.len()).map_err(|_| ValidationError::SizeOverflow)? != file_bytes {
+        return Err(ValidationError::SourceChanged(file_path.to_path_buf()));
+    }
     let instance = match serde_json::from_slice(&bytes) {
         Ok(instance) => instance,
         Err(error) => {
@@ -229,34 +288,16 @@ fn validate_file(
             return Ok(());
         }
     };
-    for issue in validator.issues(&instance, &relative_path) {
-        request.cancellation.check()?;
-        record_issue(summary, category_summary, sink, issue)?;
-    }
-    let (flows, _flow_memory) = flow_index.for_process(&instance, request)?;
-    let _analysis_memory = if category == TidasCategory::Processes {
-        Some(
-            request.memory_budget.reserve(
-                estimated_bytes
-                    .checked_mul(8)
-                    .ok_or(ValidationError::SizeOverflow)?,
-            )?,
-        )
-    } else {
-        None
-    };
-    let projection_bytes = crate::process_semantic_projection_memory_bytes(&instance)
-        .ok_or(ValidationError::SizeOverflow)?;
-    let _projection_memory = request.memory_budget.reserve(projection_bytes)?;
-    let analysis = semantic.validate_with_flows(
+    let analysis = validate_parsed_document(
         &instance,
-        category,
         &relative_path,
-        &flows,
-        &mut |issue| {
-            request.cancellation.check()?;
-            record_issue(summary, category_summary, sink, issue)
-        },
+        category,
+        estimated_bytes,
+        validator,
+        semantic,
+        flow_index,
+        request,
+        |issue| record_issue(summary, category_summary, sink, issue),
     )?;
     if let Some(analysis) = analysis {
         summary
@@ -334,7 +375,7 @@ fn normalized_relative_path(root: &Path, path: &Path) -> Result<String, Validati
 
 pub(crate) struct IssueSink {
     target: Option<SpoolDestination>,
-    spool: Option<JsonlSpool<NamedTempFile>>,
+    spool: Option<JsonlSpool<BufWriter<NamedTempFile>>>,
     next_ordinal: u64,
 }
 
@@ -346,7 +387,10 @@ impl IssueSink {
                 let temporary = destination.temporary()?;
                 (
                     Some(destination),
-                    Some(JsonlSpool::new(temporary, MAX_ISSUE_EVENT_BYTES)),
+                    Some(JsonlSpool::new(
+                        BufWriter::new(temporary),
+                        MAX_ISSUE_EVENT_BYTES,
+                    )),
                 )
             }
             None => (None, None),
@@ -378,7 +422,10 @@ impl IssueSink {
         let target = self
             .target
             .expect("a configured spool always has a target path");
-        let (temporary, summary) = spool.finish()?;
+        let (buffered, summary) = spool.finish()?;
+        let temporary = buffered
+            .into_inner()
+            .map_err(|error| ValidationError::Io(error.into_error()))?;
         Ok((Some(target.persist(temporary)?), Some(summary)))
     }
 }
@@ -391,6 +438,10 @@ pub enum ValidationError {
     ZeroQueueCapacity,
     #[error("validation path is outside the input directory: {0}")]
     PathOutsideInput(PathBuf),
+    #[error("validation encountered a symlink: {0}")]
+    Symlink(PathBuf),
+    #[error("validation input changed while being read: {0}")]
+    SourceChanged(PathBuf),
     #[error("issue spool parent directory does not exist: {0}")]
     SpoolParentMissing(PathBuf),
     #[error("failed to persist issue spool at {path}: {source}")]

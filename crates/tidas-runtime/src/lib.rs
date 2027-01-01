@@ -4,7 +4,7 @@ mod fs_transaction;
 
 pub use fs_transaction::{
     PathOverlapError, StagedDirectory, StagedDirectoryError, is_portable_component,
-    parent_dir_or_current, reject_overlapping_output,
+    parent_dir_or_current, reject_overlapping_output, replace_file,
 };
 
 use std::fmt::Write as _;
@@ -299,6 +299,27 @@ pub fn digest_hex(digest: impl AsRef<[u8]>) -> String {
 #[must_use]
 pub fn sha256_hex(bytes: impl AsRef<[u8]>) -> String {
     digest_hex(Sha256::digest(bytes.as_ref()))
+}
+
+/// Recursively sort every JSON object's keys lexicographically so serialization
+/// and hashing remain deterministic even when `serde_json/preserve_order` is active.
+#[must_use]
+pub fn canonicalize_json_value(value: serde_json::Value) -> serde_json::Value {
+    match value {
+        serde_json::Value::Object(object) => {
+            let mut entries: Vec<(String, serde_json::Value)> = object.into_iter().collect();
+            entries.sort_by(|left, right| left.0.cmp(&right.0));
+            let mut sorted = serde_json::Map::with_capacity(entries.len());
+            for (key, child) in entries {
+                sorted.insert(key, canonicalize_json_value(child));
+            }
+            serde_json::Value::Object(sorted)
+        }
+        serde_json::Value::Array(items) => {
+            serde_json::Value::Array(items.into_iter().map(canonicalize_json_value).collect())
+        }
+        other => other,
+    }
 }
 
 #[derive(Debug, Error)]

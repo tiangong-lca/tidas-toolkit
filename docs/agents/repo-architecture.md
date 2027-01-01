@@ -30,8 +30,8 @@ checkPaths:
   - .githooks/pre-push
   - scripts/**
 lastReviewedAt: 2027-01-01
-lastReviewedCommit: 984502ba271d5f7137bbffced2a7f2914c880cd3
-lastReviewedNote: "Issue #367: Reviewed architecture notes after reusing tidas-references in tidas-release/tidas-export, adding ExactFlowIndex in tidas-validation, enforcing build_packages semantic closure gating and parent-directory symlink checks, and hardening tidas-export array normalization, S3 folder markers, DB timeouts, and Unix/ZIP64 pre-publish archive hashing."
+lastReviewedCommit: 35d937d137cc61d28ae0d77555d709bf241630ef
+lastReviewedNote: "Issue #369: Updated XML/XSD portability notes after removing libxslt; recorded precompiled schema ordering, field-level projection recovery, OnceLock-cached schema/ruleset/XSD catalogs, unified validation helper, and atomic tidas-runtime StagedDirectory/replace_file hardening."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
@@ -308,12 +308,12 @@ explicitly offline. Registered relative references resolve locally and missing
 HTTP/file references fail compilation. Regex evaluation failures remain schema
 findings with bounded diagnostics; they are never treated as valid input.
 
-## XML/XSD/XSLT portability
+## XML/XSD portability
 
 - `quick-xml` owns strict streaming inspection.
-- `libxml2` through `libxml` owns XSD validation.
-- `libxslt` owns XSLT 1.0 compatibility for bundled eILCD stylesheets.
-- Native schema/transform calls are serialized behind one process-wide lock.
+- `libxml2` through `libxml` owns XSD validation (no native XSLT runtime is
+  linked; bundled eILCD `.xsl` files remain static package assets).
+- Native schema calls are serialized behind one process-wide lock.
 - Development builds use platform libraries; release builds use pinned static
   inputs and reject build-machine runtime dependency leakage.
 - Windows CI and release builds select the `x64-windows-static` XML triplet and

@@ -104,6 +104,15 @@ pub enum PathOverlapError {
     Io(#[from] std::io::Error),
 }
 
+fn normalize_directory_target(target: &Path) -> PathBuf {
+    let normalized: PathBuf = target.components().collect();
+    if normalized.as_os_str().is_empty() {
+        target.to_path_buf()
+    } else {
+        normalized
+    }
+}
+
 pub struct StagedDirectory {
     target: PathBuf,
     staging: TempDir,
@@ -116,11 +125,24 @@ impl StagedDirectory {
         staging_prefix: &'static str,
         backup_prefix: &'static str,
     ) -> Result<Self, StagedDirectoryError> {
-        let parent = parent_dir_or_current(target);
+        let target = normalize_directory_target(target);
+        if target.file_name().is_none() {
+            return Err(StagedDirectoryError::OutputNotDirectory(target));
+        }
+        match fs::symlink_metadata(&target) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(StagedDirectoryError::Io(error)),
+            Ok(metadata) => {
+                if metadata.file_type().is_symlink() || !metadata.is_dir() {
+                    return Err(StagedDirectoryError::OutputNotDirectory(target));
+                }
+            }
+        }
+        let parent = parent_dir_or_current(&target);
         fs::create_dir_all(parent)?;
         let staging = Builder::new().prefix(staging_prefix).tempdir_in(parent)?;
         Ok(Self {
-            target: target.to_path_buf(),
+            target,
             staging,
             backup_prefix,
         })
@@ -154,8 +176,57 @@ impl StagedDirectory {
             return match fs::rename(&previous, &self.target) {
                 Ok(()) => Err(StagedDirectoryError::Io(source)),
                 Err(restore) => {
-                    let _preserved_backup = backup.keep();
-                    Err(StagedDirectoryError::CommitRollback { source, restore })
+                    let backup_path = backup.keep().join("previous");
+                    Err(StagedDirectoryError::CommitRollback {
+                        backup_path,
+                        source,
+                        restore,
+                    })
+                }
+            };
+        }
+        Ok(())
+    }
+}
+
+/// Atomically replace `target` with staged file `source` on the same filesystem.
+///
+/// On Unix this is a single atomic `rename(2)` call. On platforms where `rename`
+/// does not overwrite an existing target (Windows), the previous file is moved
+/// aside into a sibling backup directory and restored on failure.
+pub fn replace_file(
+    source: &Path,
+    target: &Path,
+    backup_prefix: &'static str,
+) -> Result<(), StagedDirectoryError> {
+    #[cfg(unix)]
+    {
+        let _ = backup_prefix;
+        fs::rename(source, target).map_err(StagedDirectoryError::Io)
+    }
+    #[cfg(not(unix))]
+    {
+        match fs::symlink_metadata(target) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                return fs::rename(source, target).map_err(StagedDirectoryError::Io);
+            }
+            Err(error) => return Err(StagedDirectoryError::Io(error)),
+            Ok(_) => {}
+        }
+        let parent = parent_dir_or_current(target);
+        let backup = Builder::new().prefix(backup_prefix).tempdir_in(parent)?;
+        let previous = backup.path().join("previous");
+        fs::rename(target, &previous)?;
+        if let Err(commit_error) = fs::rename(source, target) {
+            return match fs::rename(&previous, target) {
+                Ok(()) => Err(StagedDirectoryError::Io(commit_error)),
+                Err(restore) => {
+                    let backup_path = backup.keep().join("previous");
+                    Err(StagedDirectoryError::CommitRollback {
+                        backup_path,
+                        source: commit_error,
+                        restore,
+                    })
                 }
             };
         }
@@ -168,9 +239,10 @@ pub enum StagedDirectoryError {
     #[error("output path exists and is not a directory: {0}")]
     OutputNotDirectory(PathBuf),
     #[error(
-        "failed to commit output directory and restore previous output: commit={source}; restore={restore}"
+        "failed to commit output and restore previous path (preserved backup at {backup_path}): commit={source}; restore={restore}"
     )]
     CommitRollback {
+        backup_path: PathBuf,
         source: std::io::Error,
         restore: std::io::Error,
     },
@@ -300,11 +372,39 @@ mod tests {
 
         let file_target = root.path().join("file");
         fs::write(&file_target, b"keep").unwrap();
-        let blocked = StagedDirectory::new(&file_target, ".test-stage-", ".test-backup-").unwrap();
         assert!(matches!(
-            blocked.commit(),
+            StagedDirectory::new(&file_target, ".test-stage-", ".test-backup-"),
             Err(StagedDirectoryError::OutputNotDirectory(path)) if path == file_target
         ));
         assert_eq!(fs::read(&file_target).unwrap(), b"keep");
+
+        // Trailing separators normalize cleanly and replace_file updates targets atomically.
+        let trailing = PathBuf::from(format!("{}/", target.display()));
+        let third = StagedDirectory::new(&trailing, ".test-stage-", ".test-backup-").unwrap();
+        fs::write(third.path().join("marker"), b"v3").unwrap();
+        third.commit().unwrap();
+        assert_eq!(fs::read(target.join("marker")).unwrap(), b"v3");
+
+        let staged_file = root.path().join("next-file");
+        fs::write(&staged_file, b"replaced").unwrap();
+        replace_file(&staged_file, &file_target, ".test-file-backup-").unwrap();
+        assert_eq!(fs::read(&file_target).unwrap(), b"replaced");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn staged_directory_rejects_symlink_targets_even_with_trailing_slash() {
+        use std::os::unix::fs::symlink;
+
+        let root = tempdir().unwrap();
+        let real = root.path().join("real");
+        fs::create_dir(&real).unwrap();
+        let link = root.path().join("link");
+        symlink(&real, &link).unwrap();
+        let with_slash = PathBuf::from(format!("{}/", link.display()));
+        assert!(matches!(
+            StagedDirectory::new(&with_slash, ".test-stage-", ".test-backup-"),
+            Err(StagedDirectoryError::OutputNotDirectory(path)) if path == link
+        ));
     }
 }

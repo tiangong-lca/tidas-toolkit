@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::sync::OnceLock;
 
 use jsonschema::error::ValidationErrorKind;
 use jsonschema::{Registry, Validator};
@@ -55,6 +56,19 @@ impl TidasCategory {
         }
     }
 
+    const fn index(self) -> usize {
+        match self {
+            Self::Contacts => 0,
+            Self::Flowproperties => 1,
+            Self::Flows => 2,
+            Self::Lciamethods => 3,
+            Self::Lifecyclemodels => 4,
+            Self::Processes => 5,
+            Self::Sources => 6,
+            Self::Unitgroups => 7,
+        }
+    }
+
     fn schema_filename(self) -> String {
         format!("tidas_{}.json", self.as_str())
     }
@@ -66,11 +80,31 @@ impl TidasCategory {
     }
 }
 
+static BUNDLED_SCHEMA_CATALOG: OnceLock<SchemaCatalog> = OnceLock::new();
+
 pub(crate) struct SchemaCatalog {
     schemas: BTreeMap<String, Value>,
+    registry: OnceLock<Registry<'static>>,
+    compiled: [OnceLock<TidasValidator>; 8],
 }
 
 impl SchemaCatalog {
+    fn from_schemas(schemas: BTreeMap<String, Value>) -> Self {
+        Self {
+            schemas,
+            registry: OnceLock::new(),
+            compiled: std::array::from_fn(|_| OnceLock::new()),
+        }
+    }
+
+    pub(crate) fn bundled() -> Result<&'static Self, SchemaError> {
+        if let Some(catalog) = BUNDLED_SCHEMA_CATALOG.get() {
+            return Ok(catalog);
+        }
+        let loaded = Self::load()?;
+        Ok(BUNDLED_SCHEMA_CATALOG.get_or_init(|| loaded))
+    }
+
     pub(crate) fn load() -> Result<Self, SchemaError> {
         let mut schemas = BTreeMap::new();
         for asset in bundled_assets()
@@ -99,7 +133,36 @@ impl SchemaCatalog {
         if schemas.is_empty() {
             return Err(SchemaError::NoSchemas);
         }
-        Ok(Self { schemas })
+        Ok(Self::from_schemas(schemas))
+    }
+
+    fn registry(&self, filename: &str) -> Result<&Registry<'static>, SchemaError> {
+        if let Some(registry) = self.registry.get() {
+            return Ok(registry);
+        }
+        let resources = self.schemas.iter().map(|(resource_name, schema)| {
+            (format!("{SCHEMA_BASE_URI}{resource_name}"), schema.clone())
+        });
+        let registry = Registry::new()
+            .extend(resources)
+            .and_then(jsonschema::RegistryBuilder::prepare)
+            .map_err(|source| SchemaError::Compile {
+                filename: filename.to_owned(),
+                reason: source.to_string(),
+            })?;
+        Ok(self.registry.get_or_init(|| registry))
+    }
+
+    pub(crate) fn cached_validator(
+        &self,
+        category: TidasCategory,
+    ) -> Result<&TidasValidator, SchemaError> {
+        let slot = &self.compiled[category.index()];
+        if let Some(validator) = slot.get() {
+            return Ok(validator);
+        }
+        let validator = self.validator(category)?;
+        Ok(slot.get_or_init(|| validator))
     }
 
     pub(crate) fn validator(&self, category: TidasCategory) -> Result<TidasValidator, SchemaError> {
@@ -108,19 +171,10 @@ impl SchemaCatalog {
             .schemas
             .get(&filename)
             .ok_or_else(|| SchemaError::MissingCategory(filename.clone()))?;
-        let resources = self.schemas.iter().map(|(resource_name, schema)| {
-            (format!("{SCHEMA_BASE_URI}{resource_name}"), schema.clone())
-        });
-        let registry = Registry::new()
-            .extend(resources)
-            .and_then(jsonschema::RegistryBuilder::prepare)
-            .map_err(|source| SchemaError::Compile {
-                filename: filename.clone(),
-                reason: source.to_string(),
-            })?;
+        let registry = self.registry(&filename)?;
         let validator = jsonschema::draft7::options()
             .with_base_uri(format!("{SCHEMA_BASE_URI}{filename}"))
-            .with_registry(&registry)
+            .with_registry(registry)
             .offline()
             .with_format("cas-number", is_valid_cas_number)
             .should_validate_formats(true)
@@ -344,9 +398,13 @@ const fn schema_keyword(kind: &ValidationErrorKind) -> &'static str {
 #[must_use]
 pub fn is_valid_cas_number(value: &str) -> bool {
     let mut parts = value.rsplitn(2, '-');
-    let Some(check_digit) = parts.next().and_then(|part| part.parse::<u8>().ok()) else {
+    let Some(check_part) = parts.next() else {
         return false;
     };
+    if check_part.len() != 1 || !check_part.as_bytes()[0].is_ascii_digit() {
+        return false;
+    }
+    let check_digit = check_part.as_bytes()[0] - b'0';
     let Some(body) = parts.next() else {
         return false;
     };
@@ -397,6 +455,8 @@ mod tests {
         assert!(is_valid_cas_number("64-17-5"));
         assert!(is_valid_cas_number("7732-18-5"));
         assert!(!is_valid_cas_number("64-17-6"));
+        assert!(!is_valid_cas_number("64-17-05"));
+        assert!(!is_valid_cas_number("64-17-+5"));
         assert!(!is_valid_cas_number("2023600"));
         assert!(!is_valid_cas_number(" 64-17-5 "));
     }
@@ -421,7 +481,7 @@ mod tests {
             if let Some(schema) = extra {
                 schemas.insert("shared.json".to_owned(), schema);
             }
-            SchemaCatalog { schemas }
+            SchemaCatalog::from_schemas(schemas)
         };
         let validator = catalog_for("shared.json", Some(json!({"type": "string"})))
             .validator(TidasCategory::Contacts)
@@ -785,6 +845,6 @@ mod tests {
             })
             .collect::<BTreeMap<_, _>>();
         assert!(!schemas.is_empty());
-        SchemaCatalog { schemas }
+        SchemaCatalog::from_schemas(schemas)
     }
 }

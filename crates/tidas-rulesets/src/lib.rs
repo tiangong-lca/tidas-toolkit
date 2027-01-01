@@ -1,13 +1,14 @@
 //! Integrity-locked runtime methodology/ruleset catalog.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt::Write as _;
+use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 use tidas_assets::{AssetKind, bundled_asset};
+use tidas_runtime::{canonicalize_json_value, digest_hex};
 
 const RUNTIME_PROFILES_PATH: &str = "assets/tidas/methodologies/runtime_profiles.v1.json";
 const RUNTIME_PROFILES_SCHEMA_PATH: &str =
@@ -69,7 +70,19 @@ pub struct RulesetCatalog {
     methodology_report: MethodologyValidationReportV1,
 }
 
+static CACHED_CATALOG: OnceLock<RulesetCatalog> = OnceLock::new();
+
 impl RulesetCatalog {
+    /// Return a process-wide cached catalog to avoid repeatedly parsing and
+    /// validating the immutable bundled ruleset and methodology assets.
+    pub fn cached() -> Result<&'static Self, RulesetError> {
+        if let Some(catalog) = CACHED_CATALOG.get() {
+            return Ok(catalog);
+        }
+        let loaded = Self::load()?;
+        Ok(CACHED_CATALOG.get_or_init(|| loaded))
+    }
+
     pub fn load() -> Result<Self, RulesetError> {
         let metadata = compose_runtime_catalog()?;
 
@@ -120,12 +133,12 @@ impl RulesetCatalog {
             .and_then(Value::as_str)
             .ok_or(RulesetError::MissingVersion)?
             .to_owned();
-        let canonical = serde_json::to_vec(&metadata)?;
+        let canonical = serde_json::to_vec(&canonicalize_json_value(metadata.clone()))?;
         let methodology_report = validate_methodologies()?;
         let description = RulesetDescriptionV1 {
             schema_version: RULESET_DESCRIPTION_SCHEMA_V1.to_owned(),
             ruleset_version,
-            catalog_sha256: digest_hex(&Sha256::digest(canonical)),
+            catalog_sha256: digest_hex(Sha256::digest(canonical)),
             ruleset_count: u64::try_from(profile_rule_ids.len())
                 .map_err(|_| RulesetError::SizeOverflow)?,
             rule_count: u64::try_from(rules_by_id.len()).map_err(|_| RulesetError::SizeOverflow)?,
@@ -294,8 +307,8 @@ fn verify_public_source_identity(
     schema_bytes: &[u8],
 ) -> Result<(), RulesetError> {
     for (field, expected) in [
-        ("index_sha256", digest_hex(&Sha256::digest(index_bytes))),
-        ("schema_sha256", digest_hex(&Sha256::digest(schema_bytes))),
+        ("index_sha256", digest_hex(Sha256::digest(index_bytes))),
+        ("schema_sha256", digest_hex(Sha256::digest(schema_bytes))),
     ] {
         if identity.get(field).and_then(Value::as_str) != Some(expected.as_str()) {
             return Err(RulesetError::PublicSourceIdentity(field));
@@ -463,11 +476,7 @@ fn schema_only_warnings(
     schema
         .iter()
         .filter(|(key, _)| !methodology.contains_key(*key))
-        .filter(|(_, path)| {
-            IMPORTANT.iter().any(|important| {
-                path.contains(important) && path.split('.').next() == Some(important)
-            })
-        })
+        .filter(|(_, path)| path.split('.').any(|segment| IMPORTANT.contains(&segment)))
         .map(|(_, path)| format!("Schema field '{path}' not covered in YAML methodology"))
         .collect()
 }
@@ -558,22 +567,12 @@ fn required_id(value: &Value, kind: &'static str) -> Result<String, RulesetError
         .ok_or(RulesetError::MissingId(kind))
 }
 
-fn digest_hex(digest: &[u8]) -> String {
-    let mut output = String::with_capacity(digest.len() * 2);
-    for byte in digest {
-        write!(&mut output, "{byte:02x}").expect("writing to a String cannot fail");
-    }
-    output
-}
-
 #[derive(Debug, Error)]
 pub enum RulesetError {
     #[error("required ruleset asset is missing: {0}")]
     MissingAsset(String),
     #[error("ruleset asset has an unexpected kind: {0}")]
     UnexpectedAssetKind(String),
-    #[error("runtime ruleset schema failed to compile: {0}")]
-    SchemaCompile(String),
     #[error("public rule schema failed to compile: {0}")]
     PublicSchemaCompile(String),
     #[error("public rule index failed schema validation: {0}")]
@@ -584,8 +583,6 @@ pub enum RulesetError {
     ProfileSchemaValidation(String),
     #[error("public rule source identity is invalid or stale for {0}")]
     PublicSourceIdentity(&'static str),
-    #[error("runtime ruleset metadata failed schema validation: {0}")]
-    SchemaValidation(String),
     #[error("runtime ruleset metadata has no rules array")]
     MissingRules,
     #[error("runtime ruleset metadata has no rulesets array")]
@@ -608,8 +605,6 @@ pub enum RulesetError {
     PublicPolicyMismatch,
     #[error("a rule cannot be both public and toolkit-local")]
     PublicLocalOverlap,
-    #[error("the checked-in runtime compatibility projection differs from the composed catalog")]
-    CompatibilityProjectionDrift,
     #[error("runtime ruleset metadata has no ruleset_version")]
     MissingVersion,
     #[error("{0} entry has no non-empty id")]

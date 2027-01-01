@@ -29,8 +29,8 @@ checkPaths:
   - README.md
   - README_CN.md
 lastReviewedAt: 2027-01-01
-lastReviewedCommit: 984502ba271d5f7137bbffced2a7f2914c880cd3
-lastReviewedNote: "Issue #367: Reviewed CLI contract after enforcing closure semantic-coverage gating in tidas release build-packages (DataIssues + Partial completeness when incomplete), mapping ExportError::DatabaseTimeout to Io and BudgetExceeded to memory_budget_exceeded, and removing dead ReleaseError match arms; public command tree and exit classes are unchanged."
+lastReviewedCommit: 35d937d137cc61d28ae0d77555d709bf241630ef
+lastReviewedNote: "Issue #369: Reviewed CLI contract after updating XmlEngineDecisionV1 (xslt_engine=none, quick-xml-0.42), ValidationDescribeV1 engine metadata, canonical JSON object-key sorting in OperationReportV1, and ValidationError symlink/source-changed IO classification; public CLI commands and exit classes are unchanged."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml

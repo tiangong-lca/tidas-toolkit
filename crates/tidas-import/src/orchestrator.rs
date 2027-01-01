@@ -296,9 +296,9 @@ fn map_staged_error(error: StagedDirectoryError) -> ImportExecutionError {
                 ),
             ))
         }
-        StagedDirectoryError::CommitRollback { source, restore } => {
-            ImportExecutionError::CommitRollback { source, restore }
-        }
+        StagedDirectoryError::CommitRollback {
+            source, restore, ..
+        } => ImportExecutionError::CommitRollback { source, restore },
         StagedDirectoryError::Io(source) => ImportExecutionError::Io(source),
     }
 }

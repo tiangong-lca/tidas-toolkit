@@ -13,10 +13,16 @@ pub(crate) struct SpoolDestination {
 
 impl SpoolDestination {
     pub(crate) fn new(target: &Path) -> Result<Self, ValidationError> {
-        let parent = target
-            .parent()
-            .filter(|parent| !parent.as_os_str().is_empty())
-            .unwrap_or_else(|| Path::new("."));
+        if target.file_name().is_none() {
+            return Err(ValidationError::PersistSpool {
+                path: target.to_path_buf(),
+                source: std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    "spool target has no file name",
+                ),
+            });
+        }
+        let parent = tidas_runtime::parent_dir_or_current(target);
         if !parent.is_dir() {
             return Err(ValidationError::SpoolParentMissing(parent.to_path_buf()));
         }
@@ -35,10 +41,7 @@ impl SpoolDestination {
     }
 
     pub(crate) fn temporary(&self) -> Result<NamedTempFile, ValidationError> {
-        let parent = self
-            .native
-            .parent()
-            .expect("a spool target always has a parent");
+        let parent = tidas_runtime::parent_dir_or_current(&self.native);
         Ok(NamedTempFile::new_in(parent)?)
     }
 
@@ -87,5 +90,15 @@ mod tests {
         temporary.write_all(b"new\n").unwrap();
         assert_eq!(destination.persist(temporary).unwrap(), target);
         assert_eq!(fs::read(target).unwrap(), b"new\n");
+    }
+
+    #[test]
+    fn root_and_empty_spool_targets_are_rejected_without_panicking() {
+        for invalid in [Path::new("/"), Path::new(""), Path::new(".")] {
+            assert!(matches!(
+                SpoolDestination::new(invalid),
+                Err(ValidationError::PersistSpool { .. })
+            ));
+        }
     }
 }

@@ -658,9 +658,9 @@ fn map_staged_error(error: StagedDirectoryError) -> PackageWriteError {
         StagedDirectoryError::OutputNotDirectory(path) => {
             PackageWriteError::OutputNotDirectory(path)
         }
-        StagedDirectoryError::CommitRollback { source, restore } => {
-            PackageWriteError::CommitRollback { source, restore }
-        }
+        StagedDirectoryError::CommitRollback {
+            source, restore, ..
+        } => PackageWriteError::CommitRollback { source, restore },
         StagedDirectoryError::Io(source) => PackageWriteError::Io(source),
     }
 }

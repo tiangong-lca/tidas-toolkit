@@ -97,7 +97,6 @@ futures-util = "0.3.31"
 include_dir = "0.7.4"
 jsonschema = { version = "0.65.0", default-features = false }
 libxml = "0.3.16"
-libxslt = "0.1.5"
 noyalib = { version = "0.0.16", default-features = false, features = ["std", "compat-serde-yaml"] }
 object_store = { version = "0.14.1", default-features = false, features = ["aws"] }
 quick-xml = "0.42.0"

@@ -102,7 +102,6 @@ runs:
         {
           echo "PKG_CONFIG_PATH=$RUNNER_TEMP/vcpkg/installed/$TRIPLET/lib/pkgconfig"
           echo "LIBXML2_STATIC=1"
-          echo "LIBXSLT_STATIC=1"
         } >> "$GITHUB_ENV"
 
     - name: Install pinned XML dependencies on Windows

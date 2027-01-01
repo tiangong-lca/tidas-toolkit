@@ -10,6 +10,8 @@ use tidas_runtime::CancellationToken;
 
 use crate::ConversionError;
 
+const MAX_XML_DEPTH: usize = 128;
+
 pub fn json_to_xml(
     bytes: &[u8],
     cancellation: &CancellationToken,
@@ -35,7 +37,7 @@ pub(crate) fn json_value_to_xml(
         .expect("a one-member object has a root element");
     let mut writer = Writer::new_with_indent(Vec::new(), b'\t', 1);
     writer.write_event(Event::Decl(BytesDecl::new("1.0", Some("utf-8"), None)))?;
-    write_element(&mut writer, root, value, cancellation)?;
+    write_element(&mut writer, root, value, 0, cancellation)?;
     Ok(writer.into_inner())
 }
 
@@ -43,13 +45,17 @@ fn write_element(
     writer: &mut Writer<Vec<u8>>,
     name: &str,
     value: &Value,
+    depth: usize,
     cancellation: &CancellationToken,
 ) -> Result<(), ConversionError> {
     cancellation.check()?;
+    if depth >= MAX_XML_DEPTH {
+        return Err(ConversionError::XmlDepthExceeded(MAX_XML_DEPTH));
+    }
     validate_xml_name(name)?;
     if let Value::Array(items) = value {
         for item in items {
-            write_element(writer, name, item, cancellation)?;
+            write_element(writer, name, item, depth, cancellation)?;
         }
         return Ok(());
     }
@@ -81,7 +87,7 @@ fn write_element(
                 if key.starts_with('@') || key == "#text" {
                     continue;
                 }
-                write_element(writer, key, child, cancellation)?;
+                write_element(writer, key, child, depth + 1, cancellation)?;
             }
             if let Some(text) = object.get("#text") {
                 let text = scalar_text(text)?;
@@ -130,9 +136,15 @@ pub(crate) fn xml_to_value(
         let event = reader.read_event_into(&mut buffer)?;
         match event {
             Event::Start(element) => {
+                if stack.len() >= MAX_XML_DEPTH {
+                    return Err(ConversionError::XmlDepthExceeded(MAX_XML_DEPTH));
+                }
                 stack.push(Frame::new(&element)?);
             }
             Event::Empty(element) => {
+                if stack.len() >= MAX_XML_DEPTH {
+                    return Err(ConversionError::XmlDepthExceeded(MAX_XML_DEPTH));
+                }
                 let frame = Frame::new(&element)?;
                 let (name, value) = frame.finish();
                 append_value(&mut stack, &mut root, name, value)?;
@@ -246,17 +258,17 @@ impl Frame {
         }
         let mut object: Map<String, Value> = attributes.into_iter().collect();
         for (child_name, value) in children {
-            match object.remove(&child_name) {
-                None => {
-                    object.insert(child_name, value);
+            match object.entry(child_name) {
+                serde_json::map::Entry::Vacant(slot) => {
+                    slot.insert(value);
                 }
-                Some(Value::Array(mut values)) => {
-                    values.push(value);
-                    object.insert(child_name, Value::Array(values));
-                }
-                Some(previous) => {
-                    object.insert(child_name, Value::Array(vec![previous, value]));
-                }
+                serde_json::map::Entry::Occupied(mut slot) => match slot.get_mut() {
+                    Value::Array(values) => values.push(value),
+                    previous => {
+                        let first = previous.take();
+                        *previous = Value::Array(vec![first, value]);
+                    }
+                },
             }
         }
         if !text.is_empty() {

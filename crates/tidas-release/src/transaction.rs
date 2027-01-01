@@ -28,9 +28,9 @@ impl StagedDirectory {
 fn map_staged_error(error: StagedDirectoryError) -> ReleaseError {
     match error {
         StagedDirectoryError::OutputNotDirectory(path) => ReleaseError::OutputNotDirectory(path),
-        StagedDirectoryError::CommitRollback { source, restore } => {
-            ReleaseError::CommitRollback { source, restore }
-        }
+        StagedDirectoryError::CommitRollback {
+            source, restore, ..
+        } => ReleaseError::CommitRollback { source, restore },
         StagedDirectoryError::Io(source) => ReleaseError::Io(source),
     }
 }

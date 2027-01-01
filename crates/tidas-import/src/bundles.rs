@@ -369,9 +369,9 @@ fn map_staged_error(error: StagedDirectoryError) -> ProcessBundleError {
                 ),
             ))
         }
-        StagedDirectoryError::CommitRollback { source, restore } => {
-            ProcessBundleError::CommitRollback { source, restore }
-        }
+        StagedDirectoryError::CommitRollback {
+            source, restore, ..
+        } => ProcessBundleError::CommitRollback { source, restore },
         StagedDirectoryError::Io(source) => ProcessBundleError::Io(source),
     }
 }

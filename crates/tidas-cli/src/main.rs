@@ -807,7 +807,7 @@ fn failed_conversion_report(error: &ConversionError) -> OperationReportV1 {
 }
 
 fn ruleset_report(arguments: &RulesetArgs) -> OperationReportV1 {
-    let catalog = match RulesetCatalog::load() {
+    let catalog = match RulesetCatalog::cached() {
         Ok(catalog) => catalog,
         Err(error) => {
             return OperationReportV1::failed(
@@ -1282,6 +1282,8 @@ fn failed_validation_report(error: &ValidationError) -> OperationReportV1 {
         ValidationError::InputNotDirectory(_)
         | ValidationError::SpoolParentMissing(_)
         | ValidationError::PersistSpool { .. }
+        | ValidationError::Symlink(_)
+        | ValidationError::SourceChanged(_)
         | ValidationError::Io(_) => (ExitClass::Io, "validation_io_failed"),
         ValidationError::FlowEvidenceDrift(_) => (ExitClass::DataIssues, "flow_evidence_drift"),
         ValidationError::BatchProtocol(_) => (ExitClass::DataIssues, "batch_protocol_failed"),
@@ -1377,7 +1379,7 @@ fn version_report(execution: &ExecutionContext) -> OperationReportV1 {
             );
         }
     }
-    match RulesetCatalog::load() {
+    match RulesetCatalog::cached() {
         Ok(catalog) => {
             report.summary.insert(
                 "ruleset_catalog".to_owned(),
