@@ -296,13 +296,13 @@ jobs:
           fi
 
       - if: runner.environment == 'github-hosted'
-        uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
+        uses: Swatinem/rust-cache@40880b8e0c0c94957362ab1608d2c2b424e2f026 # v2
         with:
           env-vars: CARGO_PROFILE_DEV_DEBUG, CARGO_PROFILE_TEST_DEBUG
 
       - name: Install prebuilt cargo-nextest
         if: runner.environment == 'github-hosted' || matrix.family == 'windows'
-        uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2
+        uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2
         with:
           tool: nextest
 
