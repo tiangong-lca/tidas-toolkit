@@ -61,7 +61,7 @@ pub(crate) fn write_package(
     for (name, path) in &members.entries {
         request.runtime.cancellation.check()?;
         let metadata = fs::metadata(path)?;
-        let options = base_options.large_file(metadata.len() > u64::from(u32::MAX));
+        let options = base_options.large_file(metadata.len() >= u64::from(u32::MAX));
         writer.start_file(name, options)?;
         let mut source = File::open(path)?;
         loop {

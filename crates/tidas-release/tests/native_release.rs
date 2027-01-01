@@ -1080,3 +1080,126 @@ fn release_convert_and_roundtrip_ignore_root_manifest_json_and_allow_uncreated_o
     assert_eq!(roundtrip_report.dataset_count, 4);
     assert_eq!(roundtrip_report.mismatch_count, 0);
 }
+
+#[test]
+fn build_packages_rejects_closure_semantic_failures_without_publishing() {
+    let temporary = tempfile::tempdir().unwrap();
+    let (tidas, index_path) = result_only_fixture(temporary.path());
+
+    // Locate the imported product flow and process from result_only_fixture.
+    let mut index_doc: Value = serde_json::from_slice(&fs::read(&index_path).unwrap()).unwrap();
+    let product_entry = index_doc["datasets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entry| {
+            if entry["datasetType"] != "flow" {
+                return false;
+            }
+            let rel = entry["path"].as_str().unwrap();
+            let doc: Value = serde_json::from_slice(&fs::read(tidas.join(rel)).unwrap()).unwrap();
+            doc.pointer("/flowDataSet/modellingAndValidation/LCIMethod/typeOfDataSet")
+                .and_then(Value::as_str)
+                == Some("Product flow")
+        })
+        .unwrap()
+        .clone();
+    let proc_entry = index_doc["datasets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entry| entry["datasetType"] == "process")
+        .unwrap()
+        .clone();
+
+    // Add a valid explicit allocation targeting exchange 1 (the Product flow) on exchange 2.
+    let proc_rel = proc_entry["path"].as_str().unwrap();
+    let proc_path = tidas.join(proc_rel);
+    let mut proc_doc: Value = serde_json::from_slice(&fs::read(&proc_path).unwrap()).unwrap();
+    proc_doc["processDataSet"]["exchanges"]["exchange"][1]["allocations"] = json!({
+        "allocation": [
+            {
+                "@internalReferenceToCoProduct": "1",
+                "@allocatedFraction": "100"
+            }
+        ]
+    });
+    let proc_bytes = serde_json::to_vec_pretty(&proc_doc).unwrap();
+    fs::write(&proc_path, &proc_bytes).unwrap();
+
+    // Create an alternate Elementary-flow copy outside `flows/` and point the dataset index at it.
+    // `validate_tidas_package` indexes `flows/` (Product flow) and passes, while closure admission
+    // reads the index-selected Elementary flow and must fail with `ClosureSemanticIssues`.
+    let product_rel = product_entry["path"].as_str().unwrap();
+    let mut alt_flow: Value =
+        serde_json::from_slice(&fs::read(tidas.join(product_rel)).unwrap()).unwrap();
+    alt_flow["flowDataSet"]["modellingAndValidation"]["LCIMethod"]["typeOfDataSet"] =
+        json!("Elementary flow");
+    let alt_rel = format!(
+        "indexed-flows/{}.json",
+        product_entry["uuid"].as_str().unwrap()
+    );
+    let alt_path = tidas.join(&alt_rel);
+    fs::create_dir_all(alt_path.parent().unwrap()).unwrap();
+    let alt_bytes = serde_json::to_vec_pretty(&alt_flow).unwrap();
+    fs::write(&alt_path, &alt_bytes).unwrap();
+
+    for entry in index_doc["datasets"].as_array_mut().unwrap() {
+        if entry["path"].as_str() == Some(proc_rel) {
+            entry["sha256"] = json!(tidas_runtime::sha256_hex(&proc_bytes));
+            entry["byteSize"] = json!(proc_bytes.len());
+        } else if entry["path"].as_str() == Some(product_rel) {
+            entry["path"] = json!(alt_rel);
+            entry["sha256"] = json!(tidas_runtime::sha256_hex(&alt_bytes));
+            entry["byteSize"] = json!(alt_bytes.len());
+        }
+    }
+    fs::write(&index_path, serde_json::to_vec_pretty(&index_doc).unwrap()).unwrap();
+
+    let output = temporary.path().join("release-out");
+    let err = run_release(
+        &ReleaseRequest::BuildResultPackages {
+            tidas_dir: tidas,
+            dataset_index: index_path,
+            output_dir: output.clone(),
+            issue_spool: None,
+        },
+        &runtime(),
+    )
+    .unwrap_err();
+    assert!(
+        matches!(
+            err,
+            ReleaseError::ClosureSemanticIssues {
+                issue_count,
+                complete: true,
+                ..
+            } if issue_count > 0
+        ),
+        "{err:?}"
+    );
+    assert!(!output.exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn validate_closure_rejects_symlinked_parent_directory() {
+    use std::os::unix::fs::symlink;
+
+    let temporary = tempfile::tempdir().unwrap();
+    let (tidas, index) = fixture(temporary.path());
+    let outside = temporary.path().join("outside-flows");
+    fs::rename(tidas.join("flows"), &outside).unwrap();
+    symlink(&outside, tidas.join("flows")).unwrap();
+
+    let err = run_release(
+        &ReleaseRequest::ValidateClosure {
+            input_dir: tidas,
+            dataset_index: index,
+            profile: ReleaseProfile::UnitProcess,
+        },
+        &runtime(),
+    )
+    .unwrap_err();
+    assert!(matches!(err, ReleaseError::Symlink(_)), "{err:?}");
+}

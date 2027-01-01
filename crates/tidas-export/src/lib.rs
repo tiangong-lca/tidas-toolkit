@@ -262,6 +262,8 @@ pub enum ExportError {
     DatabaseConnect(#[source] tokio_postgres::Error),
     #[error("no native TLS root certificates are available for database connections")]
     DatabaseTlsRoots,
+    #[error("database snapshot operation timed out")]
+    DatabaseTimeout,
     #[error("database snapshot export failed")]
     Database(#[source] tokio_postgres::Error),
     #[error("database producer task failed: {0}")]
@@ -309,6 +311,34 @@ mod tests {
             schema["properties"]["schema_version"]["const"],
             EXPORT_REPORT_SCHEMA_V1
         );
+        let validator = jsonschema::draft202012::new(&schema).unwrap();
+        let report = ExportReportV1 {
+            schema_version: EXPORT_REPORT_SCHEMA_V1.to_owned(),
+            format: ExportFormat::Tidas,
+            database_record_count: 3,
+            common_record_count: 1,
+            category_record_count: 2,
+            external_document_count: 1,
+            external_document_bytes: 128,
+            external_documents_skipped: false,
+            version_normalization: Some(VersionNormalizationV1 {
+                scanned_records: 2,
+                dataset_count: 1,
+                duplicate_dataset_count: 1,
+                kept_records: 1,
+                removed_records: 1,
+                rewritten_files: 1,
+                updated_references: 1,
+                removed_preceding_references: 1,
+            }),
+            archive_member_count: 3,
+            archive_bytes: 512,
+            archive_sha256: "a".repeat(64),
+            peak_accounted_memory_bytes: 4096,
+            warnings: Vec::new(),
+        };
+        let encoded = serde_json::to_value(report).unwrap();
+        assert!(validator.is_valid(&encoded));
     }
 
     #[test]

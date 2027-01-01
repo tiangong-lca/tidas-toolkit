@@ -1,7 +1,7 @@
 //! Pure allocation/reference consumer policy. No I/O and no authored-data mutation.
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 pub const PROCESS_SEMANTIC_PROFILE: &str = "tidas.process-allocation-reference.v1";
 pub const ALLOCATION_SUM_TOLERANCE: f64 = 0.001_000_000_1;
@@ -14,6 +14,57 @@ pub struct ExactFlowEvidence {
     pub r#type: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub content_hash: Option<String>,
+}
+
+/// Pre-indexed flow evidence for O(1) allocation target lookups across many processes.
+#[derive(Debug, Default)]
+pub struct ExactFlowIndex<'a> {
+    by_uuid_version: HashMap<(String, &'a str), Vec<&'a ExactFlowEvidence>>,
+    uuids: HashSet<String>,
+}
+
+impl<'a> ExactFlowIndex<'a> {
+    #[must_use]
+    pub fn new(flows: &'a [ExactFlowEvidence]) -> Self {
+        let mut by_uuid_version: HashMap<(String, &'a str), Vec<&'a ExactFlowEvidence>> =
+            HashMap::with_capacity(flows.len());
+        let mut uuids = HashSet::with_capacity(flows.len());
+        for flow in flows {
+            let uuid_lower = flow.uuid.to_ascii_lowercase();
+            uuids.insert(uuid_lower.clone());
+            by_uuid_version
+                .entry((uuid_lower, flow.version.as_str()))
+                .or_default()
+                .push(flow);
+        }
+        Self {
+            by_uuid_version,
+            uuids,
+        }
+    }
+
+    fn lookup(&self, uuid: &str, version: &str) -> (&'static str, &'static str) {
+        let uuid_lower = uuid.to_ascii_lowercase();
+        if let Some(found) = self.by_uuid_version.get(&(uuid_lower.clone(), version)) {
+            if found.len() > 1 {
+                ("unresolved", "allocation_flow_evidence_ambiguous")
+            } else if let Some(flow) = found.first() {
+                match flow.r#type.as_str() {
+                    "Product flow" | "Waste flow" => ("passed", ""),
+                    "Elementary flow" | "Other flow" => {
+                        ("invalid", "allocation_target_flow_type_invalid")
+                    }
+                    _ => ("unresolved", "allocation_flow_evidence_invalid"),
+                }
+            } else {
+                ("unresolved", "allocation_flow_evidence_unavailable")
+            }
+        } else if self.uuids.contains(&uuid_lower) {
+            ("unresolved", "allocation_flow_version_mismatch")
+        } else {
+            ("unresolved", "allocation_flow_evidence_unavailable")
+        }
+    }
 }
 
 /// JSON-compatible analysis shared with the TypeScript SDK conformance contract.
@@ -141,10 +192,20 @@ fn coefficients(ids: &[String], value: impl Fn(&str) -> f64) -> Value {
 
 /// Caller supplies exact, bounded Flow evidence. Missing evidence never passes applicable checks.
 #[must_use]
-#[allow(clippy::too_many_lines)] // Shared policy state machine preserves deterministic finding order.
 pub fn analyze_process_semantics(
     process: &Value,
     flows: &[ExactFlowEvidence],
+) -> ProcessSemanticAnalysis {
+    let index = ExactFlowIndex::new(flows);
+    analyze_process_semantics_indexed(process, &index)
+}
+
+/// Variant of [`analyze_process_semantics`] reusing a pre-built [`ExactFlowIndex`] across processes.
+#[must_use]
+#[allow(clippy::too_many_lines)] // Shared policy state machine preserves deterministic finding order.
+pub fn analyze_process_semantics_indexed(
+    process: &Value,
+    flow_index: &ExactFlowIndex<'_>,
 ) -> ProcessSemanticAnalysis {
     let mut r = ProcessSemanticAnalysis {
         profile: PROCESS_SEMANTIC_PROFILE,
@@ -412,25 +473,7 @@ pub fn analyze_process_semantics(
                     reference["@version"].as_str(),
                 ) {
                     (Some(uuid), Some(version)) if !uuid.is_empty() && !version.is_empty() => {
-                        let found = flows
-                            .iter()
-                            .filter(|f| f.uuid == uuid && f.version == version)
-                            .collect::<Vec<_>>();
-                        if found.len() > 1 {
-                            ("unresolved", "allocation_flow_evidence_ambiguous")
-                        } else if let Some(f) = found.first() {
-                            match f.r#type.as_str() {
-                                "Product flow" | "Waste flow" => ("passed", ""),
-                                "Elementary flow" | "Other flow" => {
-                                    ("invalid", "allocation_target_flow_type_invalid")
-                                }
-                                _ => ("unresolved", "allocation_flow_evidence_invalid"),
-                            }
-                        } else if flows.iter().any(|f| f.uuid == uuid) {
-                            ("unresolved", "allocation_flow_version_mismatch")
-                        } else {
-                            ("unresolved", "allocation_flow_evidence_unavailable")
-                        }
+                        flow_index.lookup(uuid, version)
                     }
                     _ => ("unresolved", "allocation_flow_reference_inexact"),
                 };
@@ -521,15 +564,15 @@ pub fn analyze_process_semantics(
             }
         }
         if output_shares && accepted_process_mode {
+            let share_by_target: HashMap<&str, f64> = shares
+                .iter()
+                .filter_map(|s| Some((s["targetId"].as_str()?, s["fraction"].as_f64()?)))
+                .collect();
             for interpretation in &mut r.interpretations {
                 interpretation["mode"] = json!("legacy-output-share");
                 interpretation["allocations"] = json!(shares);
                 interpretation["coefficients"] = coefficients(&ids, |id| {
-                    shares
-                        .iter()
-                        .find(|s| s["targetId"] == id)
-                        .map_or(100.0, |s| s["fraction"].as_f64().unwrap())
-                        / 100.0
+                    share_by_target.get(id).copied().unwrap_or(100.0) / 100.0
                 });
             }
         }

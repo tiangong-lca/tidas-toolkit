@@ -265,6 +265,7 @@ fn failed_release_report(error: &ReleaseError) -> OperationReportV1 {
         | ReleaseError::ReferenceClosureMissing(_)
         | ReleaseError::StandaloneMissingUnitClosure(_)
         | ReleaseError::DatasetJson { .. }
+        | ReleaseError::ClosureSemanticIssues { .. }
         | ReleaseError::ValidationIssues { .. }
         | ReleaseError::SemanticRoundtripIssues { .. } => {
             (ExitClass::DataIssues, "release_input_invalid")
@@ -280,13 +281,9 @@ fn failed_release_report(error: &ReleaseError) -> OperationReportV1 {
         }
         ReleaseError::Runtime(_)
         | ReleaseError::DuplicateArchiveMember(_)
-        | ReleaseError::OrderingSchemaMissing(_)
-        | ReleaseError::OrderingSchemaReference(_)
-        | ReleaseError::OrderingSchemaCycle(_)
         | ReleaseError::InvalidGeneratedPath
         | ReleaseError::SizeOverflow
         | ReleaseError::Validation(_)
-        | ReleaseError::Asset(_)
         | ReleaseError::Json(_) => (ExitClass::Internal, "release_runtime_failed"),
         ReleaseError::Conversion(error) => classify_release_conversion_error(error),
         ReleaseError::UnsafePath(_)
@@ -295,6 +292,12 @@ fn failed_release_report(error: &ReleaseError) -> OperationReportV1 {
     };
     let mut report =
         OperationReportV1::failed(CommandNameV1::Release, exit_class, code, error.to_string());
+    if let ReleaseError::ClosureSemanticIssues {
+        complete: false, ..
+    } = error
+    {
+        report.completeness = tidas_contracts::Completeness::Partial;
+    }
     if let ReleaseError::ValidationIssues {
         summary,
         issue_spool,
@@ -452,6 +455,7 @@ fn failed_export_report(error: &ExportError) -> OperationReportV1 {
         }
         ExportError::DatabaseConnect(_)
         | ExportError::DatabaseTlsRoots
+        | ExportError::DatabaseTimeout
         | ExportError::Database(_)
         | ExportError::StorageConfiguration(_)
         | ExportError::Storage(_)
@@ -460,6 +464,9 @@ fn failed_export_report(error: &ExportError) -> OperationReportV1 {
         | ExportError::OutputNotRegularFile(_)
         | ExportError::Io(_)
         | ExportError::CommitRollback { .. } => (ExitClass::Io, "export_io_failed"),
+        ExportError::Runtime(RuntimeError::BudgetExceeded { .. }) => {
+            (ExitClass::Internal, "memory_budget_exceeded")
+        }
         ExportError::DatabaseTask(_) | ExportError::RuntimeCreate(_) | ExportError::Runtime(_) => {
             (ExitClass::Internal, "export_runtime_failed")
         }

@@ -260,9 +260,9 @@ fn issue<const N: usize>(
     }
 }
 
-fn category_from_type(raw_type: &Value) -> Option<&'static str> {
+#[must_use]
+pub fn category_from_reference_type(raw_type: &str) -> Option<&'static str> {
     let normalized = raw_type
-        .as_str()?
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")
@@ -283,10 +283,39 @@ fn category_from_type(raw_type: &Value) -> Option<&'static str> {
     }
 }
 
+#[must_use]
+pub fn dataset_type_from_reference_type(raw_type: &str) -> Option<&'static str> {
+    match category_from_reference_type(raw_type)? {
+        "contacts" => Some("contact"),
+        "flows" => Some("flow"),
+        "flowproperties" => Some("flowproperty"),
+        "lciamethods" => Some("lciamethod"),
+        "lifecyclemodels" => Some("lifecyclemodel"),
+        "processes" => Some("process"),
+        "sources" => Some("source"),
+        "unitgroups" => Some("unitgroup"),
+        _ => None,
+    }
+}
+
+fn category_from_type(raw_type: &Value) -> Option<&'static str> {
+    category_from_reference_type(raw_type.as_str()?)
+}
+
 fn category_from_uri(uri: &Value) -> Option<&'static str> {
-    uri.as_str()?
+    let path = uri.as_str()?.split(['?', '#']).next()?;
+    let parts: Vec<&str> = path
         .split(['/', '\\'])
         .filter(|part| !part.is_empty())
+        .collect();
+    let dir_parts = if parts.len() > 1 {
+        &parts[..parts.len() - 1]
+    } else {
+        parts.as_slice()
+    };
+    dir_parts
+        .iter()
+        .rev()
         .find_map(|part| match part.to_ascii_lowercase().as_str() {
             "contacts" | "contact" => Some("contacts"),
             "flows" | "flow" => Some("flows"),
@@ -306,6 +335,7 @@ fn reference_role(
     parent_key: Option<&str>,
     target_category: Option<&str>,
 ) -> &'static str {
+    let source_category = source_category.to_ascii_lowercase();
     let normalized_path = path.to_ascii_lowercase();
     let normalized_key = parent_key.unwrap_or_default().to_ascii_lowercase();
     if source_category == "processes"
@@ -482,5 +512,37 @@ mod tests {
                 .collect();
             assert!(errors.is_empty(), "{}: {errors:?}", case["name"]);
         }
+    }
+
+    #[test]
+    fn mixed_case_source_category_and_nested_uri_segments_resolve_correctly() {
+        let result = extract_references(
+            "process:test@01.00.000",
+            "Processes",
+            &serde_json::json!({
+                "processDataSet": {
+                    "exchanges": {
+                        "exchange": [
+                            {
+                                "referenceToFlowDataSet": {
+                                    "@refObjectId": "22222222-2222-4222-8222-222222222222",
+                                    "@version": "01.00.000",
+                                    "@uri": "https://sources.example.test/process/flows/22222222-2222-4222-8222-222222222222.xml?view=1"
+                                }
+                            }
+                        ]
+                    }
+                }
+            }),
+        )
+        .unwrap();
+
+        assert!(result.issues.is_empty(), "{:?}", result.issues);
+        assert_eq!(result.edges.len(), 1);
+        assert_eq!(result.edges[0].target_category, "flows");
+        assert_eq!(
+            result.edges[0].reference_role,
+            REFERENCE_ROLE_PROCESS_EXCHANGE_FLOW
+        );
     }
 }

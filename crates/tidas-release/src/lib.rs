@@ -280,12 +280,7 @@ pub fn run_release(
         } => {
             let index = index::DatasetIndex::load(dataset_index, input_dir, runtime)?;
             let (_, closure) = closure::resolve(input_dir, &index, *profile, runtime)?;
-            report.ok = closure.semantic_coverage.as_ref().is_none_or(|c| {
-                c.complete
-                    && c.checks
-                        .values()
-                        .all(|v| v.invalid == 0 && v.unresolved == 0)
-            });
+            report.ok = closure_semantic_ok(&closure);
             report.closure = Some(closure);
         }
         ReleaseRequest::ConvertIlcd {
@@ -390,6 +385,21 @@ fn build_packages(
 
     let index = index::DatasetIndex::load(dataset_index, tidas_dir, runtime)?;
     let profiles = resolve_build_profiles(tidas_dir, &index, result_only, runtime)?;
+    for (_, _, closure) in &profiles {
+        if !closure_semantic_ok(closure) {
+            return Err(ReleaseError::ClosureSemanticIssues {
+                profile_id: closure.profile_id.clone(),
+                issue_count: closure
+                    .semantic_diagnostics
+                    .as_ref()
+                    .map_or(0, |d| d.issue_count),
+                complete: closure
+                    .semantic_coverage
+                    .as_ref()
+                    .is_none_or(|c| c.complete),
+            });
+        }
+    }
 
     let staging = transaction::StagedDirectory::new(output_dir)?;
     let ilcd_dir = staging.path().join("ilcd");
@@ -495,6 +505,15 @@ fn resolve_build_profiles(
     }
 }
 
+fn closure_semantic_ok(closure: &ReferenceClosureReportV1) -> bool {
+    closure.semantic_coverage.as_ref().is_none_or(|c| {
+        c.complete
+            && c.checks
+                .values()
+                .all(|v| v.invalid == 0 && v.unresolved == 0)
+    })
+}
+
 fn remove_successful_spool(issue_spool: Option<&std::path::Path>) -> Result<(), ReleaseError> {
     let Some(path) = issue_spool else {
         return Ok(());
@@ -550,12 +569,14 @@ pub enum ReleaseError {
         #[source]
         source: serde_json::Error,
     },
-    #[error("target eILCD ordering schema is missing for {0}")]
-    OrderingSchemaMissing(String),
-    #[error("target eILCD ordering schema reference is invalid: {0}")]
-    OrderingSchemaReference(String),
-    #[error("target eILCD ordering schema reference cycle: {0}")]
-    OrderingSchemaCycle(String),
+    #[error(
+        "release closure semantic validation failed for profile {profile_id} ({issue_count} issues, complete={complete})"
+    )]
+    ClosureSemanticIssues {
+        profile_id: String,
+        issue_count: u64,
+        complete: bool,
+    },
     #[error("release validation found issues in the {format:?} tree")]
     ValidationIssues {
         format: ReleaseDataFormat,
@@ -583,8 +604,6 @@ pub enum ReleaseError {
     Validation(#[from] ValidationError),
     #[error(transparent)]
     Runtime(#[from] RuntimeError),
-    #[error(transparent)]
-    Asset(#[from] tidas_assets::AssetError),
     #[error(transparent)]
     Json(#[from] serde_json::Error),
     #[error(transparent)]

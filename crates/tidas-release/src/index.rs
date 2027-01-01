@@ -209,11 +209,19 @@ pub(crate) fn safe_relative(raw: &str) -> Result<String, ReleaseError> {
 
 pub(crate) fn contained(root: &Path, relative: &str) -> Result<PathBuf, ReleaseError> {
     let safe = safe_relative(relative)?;
-    let path = root.join(safe);
-    if path.strip_prefix(root).is_err() {
-        return Err(ReleaseError::PathOutsideRoot(path));
+    let mut current = root.to_path_buf();
+    for part in safe.split('/') {
+        current.push(part);
+        if let Ok(meta) = fs::symlink_metadata(&current)
+            && meta.file_type().is_symlink()
+        {
+            return Err(ReleaseError::Symlink(current));
+        }
     }
-    Ok(path)
+    if current.strip_prefix(root).is_err() {
+        return Err(ReleaseError::PathOutsideRoot(current));
+    }
+    Ok(current)
 }
 
 pub(crate) fn sha256_file(path: &Path, runtime: &ReleaseRuntime) -> Result<String, ReleaseError> {
