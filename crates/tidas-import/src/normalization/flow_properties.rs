@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
-use uuid::Uuid;
 
 use crate::model::CanonicalEntity;
+use crate::util::stable_id;
 
 use super::FlowNormalizationError;
 
@@ -175,10 +175,6 @@ fn legacy_single_property(entity: &CanonicalEntity) -> CanonicalFlowPropertyAssi
         source_order: 0,
         source_evidence: json!({"referenceDecision": "legacy-single-property-source-contract"}),
     }
-}
-
-fn stable_id(seed: &str) -> String {
-    Uuid::new_v5(&Uuid::NAMESPACE_URL, seed.as_bytes()).to_string()
 }
 
 fn localized_text(value: &Value) -> Option<&str> {

@@ -103,13 +103,10 @@ pub struct ImportReportV1 {
     pub source_path: String,
     pub detected_format: SourceFormat,
     pub detection_evidence: Vec<String>,
-    pub target: String,
     pub object_counts: BTreeMap<String, u64>,
     pub warning_count: u64,
     pub error_count: u64,
     pub issues_spooled: u64,
-    pub output_tree_sha256: Option<String>,
-    pub output_bytes: Option<u64>,
     pub peak_accounted_memory_bytes: u64,
 }
 
@@ -125,13 +122,10 @@ impl ImportReportV1 {
             source_path: source_path.into(),
             detected_format,
             detection_evidence,
-            target: "tidas".to_owned(),
             object_counts: BTreeMap::new(),
             warning_count: 0,
             error_count: 0,
             issues_spooled: 0,
-            output_tree_sha256: None,
-            output_bytes: None,
             peak_accounted_memory_bytes: 0,
         }
     }

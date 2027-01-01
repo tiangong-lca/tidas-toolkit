@@ -1,20 +1,24 @@
+mod allocations;
+mod provider_graph;
+
 use std::collections::BTreeMap;
-use std::str::FromStr;
 
 use bigdecimal::{BigDecimal, RoundingMode};
 use serde_json::{Map, Value, json};
-use tidas_runtime::{MemoryReservation, RuntimeError};
+use tidas_runtime::MemoryReservation;
 use uuid::Uuid;
 
+use self::allocations::apply_allocations;
+use self::provider_graph::provider_graph_lifecycle_model;
 use super::{AdapterContext, AdapterError, SourceAdapter};
 use crate::detect::SourceFormat;
 use crate::model::CanonicalEntity;
 use crate::report::{ImportIssue, IssueSeverity, IssueSink};
 use crate::source::{SourceReadRequest, visit_source_entries};
 use crate::store::CanonicalStore;
-
-const MAX_PROVIDER_GRAPH_PROCESSES: usize = 2_000;
-const MAX_PROVIDER_GRAPH_CONNECTIONS: usize = 10_000;
+use crate::util::{
+    extract_year_value as year, parse_decimal as decimal, stable_id, valid_cas_number,
+};
 
 pub struct OpenLcaJsonLdAdapter;
 
@@ -689,312 +693,11 @@ fn uncertainty_dispersion(uncertainty: &Map<String, Value>) -> Option<String> {
         .then(|| rounded.to_string())
 }
 
-struct AllocationExchangeIndex {
-    by_internal_id: BTreeMap<String, usize>,
-    coproduct_flows: BTreeMap<String, String>,
-    coproduct_positions: std::collections::BTreeSet<usize>,
-}
-
-fn index_exchanges_for_allocation(exchanges: &[Value]) -> AllocationExchangeIndex {
-    let mut by_internal_id = BTreeMap::new();
-    let mut coproduct_flows = BTreeMap::new();
-    let mut coproduct_positions = std::collections::BTreeSet::new();
-    for (index, exchange) in exchanges.iter().filter_map(Value::as_object).enumerate() {
-        let emitted_id = index.saturating_add(1).to_string();
-        if let Some(internal_id) = exchange.get("internalId") {
-            by_internal_id.insert(value_key(internal_id), index);
-        }
-        let is_input = exchange
-            .get("isInput")
-            .and_then(Value::as_bool)
-            .unwrap_or(false);
-        let is_avoided = exchange
-            .get("isAvoidedProduct")
-            .and_then(Value::as_bool)
-            .unwrap_or(false);
-        let flow_type = exchange
-            .get("flow")
-            .and_then(Value::as_object)
-            .and_then(|flow| text(flow.get("flowType")));
-        let is_coproduct = if is_avoided {
-            false
-        } else {
-            match flow_type {
-                Some("ELEMENTARY_FLOW") => false,
-                Some("WASTE_FLOW") => is_input,
-                _ => !is_input,
-            }
-        };
-        if is_coproduct && let Some(flow_id) = text(exchange.get("flowRefId")) {
-            coproduct_flows
-                .entry(flow_id.to_owned())
-                .or_insert(emitted_id);
-            coproduct_positions.insert(index);
-        }
-    }
-    AllocationExchangeIndex {
-        by_internal_id,
-        coproduct_flows,
-        coproduct_positions,
-    }
-}
-
-fn collect_process_level_allocations(
-    factors: &[Value],
-    allocation_type: &str,
-    coproduct_flow_indexes: &BTreeMap<String, String>,
-) -> Vec<Value> {
-    let mut by_coproduct: BTreeMap<usize, (String, BigDecimal)> = BTreeMap::new();
-    for factor in factors.iter().filter_map(Value::as_object) {
-        if text(factor.get("allocationType")) != Some(allocation_type)
-            || factor.get("exchange").is_some()
-        {
-            continue;
-        }
-        let Some(product_id) = factor
-            .get("product")
-            .and_then(Value::as_object)
-            .and_then(|product| text(product.get("@id")))
-            .map(|raw_id| canonical_entity_id("flows", raw_id))
-        else {
-            continue;
-        };
-        let Some(coproduct) = coproduct_flow_indexes.get(&product_id) else {
-            continue;
-        };
-        let Some(raw_value) = decimal(factor.get("value")) else {
-            continue;
-        };
-        let sort_key = coproduct.parse::<usize>().unwrap_or(usize::MAX);
-        by_coproduct.insert(sort_key, (coproduct.clone(), raw_value));
-    }
-    format_allocation_entries(by_coproduct.into_values().collect())
-}
-
-fn apply_allocations(process: &Map<String, Value>, exchanges: &mut [Value]) {
-    let default_method = text(process.get("defaultAllocationMethod"));
-    if default_method == Some("NO_ALLOCATION") {
-        return;
-    }
-    let Some(factors) = process.get("allocationFactors").and_then(Value::as_array) else {
-        return;
-    };
-    let idx = index_exchanges_for_allocation(exchanges);
-
-    if let Some(method @ ("PHYSICAL_ALLOCATION" | "ECONOMIC_ALLOCATION")) = default_method {
-        let entries = collect_process_level_allocations(factors, method, &idx.coproduct_flows);
-        if !entries.is_empty() {
-            for (index, exchange) in exchanges.iter_mut().enumerate() {
-                if idx.coproduct_positions.contains(&index) {
-                    continue;
-                }
-                if let Some(object) = exchange.as_object_mut() {
-                    object.insert("allocations".to_owned(), Value::Array(entries.clone()));
-                }
-            }
-        }
-        return;
-    }
-
-    let mut causal_by_exchange: BTreeMap<usize, Vec<(String, BigDecimal)>> = BTreeMap::new();
-    for factor in factors.iter().filter_map(Value::as_object) {
-        if default_method == Some("CAUSAL_ALLOCATION")
-            && let Some(allocation_type) = text(factor.get("allocationType"))
-            && allocation_type != "CAUSAL_ALLOCATION"
-        {
-            continue;
-        }
-        let Some(exchange_id) = factor
-            .get("exchange")
-            .and_then(Value::as_object)
-            .and_then(|exchange| exchange.get("internalId"))
-            .map(value_key)
-        else {
-            continue;
-        };
-        let Some(target_index) = idx.by_internal_id.get(&exchange_id).copied() else {
-            continue;
-        };
-        let Some(product_id) = factor
-            .get("product")
-            .and_then(Value::as_object)
-            .and_then(|product| text(product.get("@id")))
-            .map(|raw_id| canonical_entity_id("flows", raw_id))
-        else {
-            continue;
-        };
-        let Some(coproduct) = idx.coproduct_flows.get(&product_id) else {
-            continue;
-        };
-        let Some(raw_value) = decimal(factor.get("value")) else {
-            continue;
-        };
-        if raw_value == 0 {
-            continue;
-        }
-        causal_by_exchange
-            .entry(target_index)
-            .or_default()
-            .push((coproduct.clone(), raw_value));
-    }
-
-    let physical_fallback = if default_method == Some("CAUSAL_ALLOCATION") {
-        collect_process_level_allocations(factors, "PHYSICAL_ALLOCATION", &idx.coproduct_flows)
-    } else {
-        Vec::new()
-    };
-
-    for (index, exchange) in exchanges.iter_mut().enumerate() {
-        let entries = if let Some(raw_entries) = causal_by_exchange.remove(&index) {
-            format_allocation_entries(raw_entries)
-        } else if !physical_fallback.is_empty() && !idx.coproduct_positions.contains(&index) {
-            physical_fallback.clone()
-        } else {
-            Vec::new()
-        };
-        if !entries.is_empty()
-            && let Some(object) = exchange.as_object_mut()
-        {
-            object.insert("allocations".to_owned(), Value::Array(entries));
-        }
-    }
-}
-
-fn format_allocation_entries(raw_entries: Vec<(String, BigDecimal)>) -> Vec<Value> {
-    let zero = BigDecimal::from(0);
-    let positive: Vec<(String, BigDecimal)> = raw_entries
-        .into_iter()
-        .filter(|(_, value)| value > &zero)
-        .collect();
-    if positive.is_empty() {
-        return Vec::new();
-    }
-    let scale_factor = BigDecimal::from(100_000);
-    let raw_sum: BigDecimal = positive.iter().map(|(_, value)| value).sum();
-    let mut scaled_milli_pct: Vec<i64> = Vec::with_capacity(positive.len());
-    let mut remainders: Vec<(usize, BigDecimal)> = Vec::with_capacity(positive.len());
-
-    for (idx, (_, value)) in positive.iter().enumerate() {
-        let exact_milli = value * &scale_factor;
-        let rounded = exact_milli.with_scale_round(0, RoundingMode::HalfEven);
-        let rounded_i64 = rounded
-            .to_string()
-            .parse::<i64>()
-            .unwrap_or_default()
-            .max(0);
-        remainders.push((idx, exact_milli - BigDecimal::from(rounded_i64)));
-        scaled_milli_pct.push(rounded_i64);
-    }
-
-    // If raw factors represent a closed 100% vector (within 0.01%), adjust rounding
-    // residuals at 0.001% precision (Hamilton largest-remainder) so the emitted
-    // percentages sum to exactly 100.000% (required by strict TIDAS solver semantics).
-    let low = BigDecimal::from_str("0.9999").expect("valid decimal");
-    let high = BigDecimal::from_str("1.0001").expect("valid decimal");
-    if raw_sum >= low && raw_sum <= high {
-        let total: i64 = scaled_milli_pct.iter().sum();
-        let diff = 100_000 - total;
-        if diff > 0 {
-            remainders.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-            for step in 0..usize::try_from(diff).unwrap_or(0) {
-                let target = remainders[step % remainders.len()].0;
-                scaled_milli_pct[target] += 1;
-            }
-        } else if diff < 0 {
-            remainders.sort_by(|a, b| a.1.cmp(&b.1).then_with(|| a.0.cmp(&b.0)));
-            for step in 0..usize::try_from(-diff).unwrap_or(0) {
-                let target = remainders[step % remainders.len()].0;
-                if scaled_milli_pct[target] > 0 {
-                    scaled_milli_pct[target] -= 1;
-                }
-            }
-        }
-    }
-
-    positive
-        .into_iter()
-        .zip(scaled_milli_pct)
-        .filter(|(_, milli)| *milli > 0)
-        .map(|((coproduct, _), milli)| {
-            let pct = (BigDecimal::from(milli) / BigDecimal::from(1000))
-                .with_scale_round(3, RoundingMode::HalfEven)
-                .normalized()
-                .to_string();
-            json!({
-                "internalReferenceToCoProduct": coproduct,
-                "allocatedFraction": pct,
-            })
-        })
-        .collect()
-}
-
-fn decimal(value: Option<&Value>) -> Option<BigDecimal> {
-    match value? {
-        Value::String(value) => BigDecimal::from_str(value.trim()).ok(),
-        Value::Number(value) => BigDecimal::from_str(&value.to_string()).ok(),
-        _ => None,
-    }
-}
-
-fn value_key(value: &Value) -> String {
-    match value {
-        Value::String(value) => value.clone(),
-        other => other.to_string(),
-    }
-}
-
-fn year(value: &Value) -> Option<u64> {
-    let text = match value {
-        Value::String(value) => value.as_str(),
-        Value::Number(value) => return value.as_u64(),
-        _ => return None,
-    };
-    text.split(|character: char| !character.is_ascii_digit())
-        .find(|token| token.len() == 4)
-        .and_then(|token| token.parse().ok())
-}
-
 fn is_missing_token(value: &str) -> bool {
     matches!(
         value.trim().to_ascii_lowercase().as_str(),
         "" | "nan" | "n.a." | "n/a" | "na" | "none" | "null" | "-"
     )
-}
-
-pub(super) fn valid_cas_number(raw: &str) -> Option<String> {
-    let trimmed = raw.trim();
-    let stripped = trimmed
-        .strip_prefix("CAS ")
-        .or_else(|| trimmed.strip_prefix("cas "))
-        .unwrap_or(trimmed)
-        .trim();
-    let parts: Vec<&str> = stripped.split('-').collect();
-    if parts.len() != 3 {
-        return None;
-    }
-    let (p1, p2, p3) = (parts[0], parts[1], parts[2]);
-    if !(2..=7).contains(&p1.len())
-        || p2.len() != 2
-        || p3.len() != 1
-        || !p1.bytes().all(|b| b.is_ascii_digit())
-        || !p2.bytes().all(|b| b.is_ascii_digit())
-        || !p3.bytes().all(|b| b.is_ascii_digit())
-    {
-        return None;
-    }
-    let digits: Vec<u32> = p1
-        .bytes()
-        .chain(p2.bytes())
-        .map(|b| u32::from(b - b'0'))
-        .collect();
-    let checksum: u32 = digits
-        .iter()
-        .rev()
-        .enumerate()
-        .map(|(idx, digit)| (u32::try_from(idx).unwrap_or(0) + 1) * digit)
-        .sum();
-    let check_digit = u32::from(p3.as_bytes()[0] - b'0');
-    (checksum % 10 == check_digit).then(|| stripped.to_owned())
 }
 
 fn actor_raw(object: &Map<String, Value>) -> Map<String, Value> {
@@ -1125,10 +828,6 @@ fn split_path(value: &str) -> Vec<String> {
         .filter(|item| !item.is_empty())
         .map(ToOwned::to_owned)
         .collect()
-}
-
-fn stable_id(seed: &str) -> String {
-    Uuid::new_v5(&Uuid::NAMESPACE_URL, seed.as_bytes()).to_string()
 }
 
 fn resolve_process_locations(
@@ -1410,184 +1109,6 @@ fn quality_level(score: u8) -> Option<&'static str> {
     }
 }
 
-enum ProviderConnections {
-    Collected(Vec<Value>),
-    Skipped(&'static str),
-}
-
-fn collect_provider_connections(
-    context: &AdapterContext<'_>,
-    store: &CanonicalStore,
-    process_ids: &std::collections::BTreeSet<String>,
-    reservation: &mut MemoryReservation,
-) -> Result<ProviderConnections, AdapterError> {
-    let mut connections = Vec::new();
-    for consumer_id in store.iter_type_ids("processes")? {
-        context.cancellation.check()?;
-        let consumer_id = consumer_id?;
-        for exchange in store.iter_process_exchanges(&consumer_id)? {
-            context.cancellation.check()?;
-            let exchange = exchange?;
-            let Some(provider_id) = exchange.get("providerRefId").and_then(Value::as_str) else {
-                continue;
-            };
-            if !exchange
-                .get("isInput")
-                .and_then(Value::as_bool)
-                .unwrap_or(false)
-                || !process_ids.contains(provider_id)
-            {
-                continue;
-            }
-            let Some(flow_id) = exchange.get("flowRefId").and_then(Value::as_str) else {
-                continue;
-            };
-            if Uuid::parse_str(flow_id).is_err() {
-                continue;
-            }
-            if connections.len() >= MAX_PROVIDER_GRAPH_CONNECTIONS {
-                return Ok(ProviderConnections::Skipped("connection_limit_exceeded"));
-            }
-            if let Err(RuntimeError::BudgetExceeded { .. }) = reservation.reserve_additional(512) {
-                return Ok(ProviderConnections::Skipped("memory_budget_exceeded"));
-            }
-            connections.push(json!({
-                "providerProcessId": provider_id,
-                "consumerProcessId": consumer_id,
-                "flowRefId": flow_id,
-                "flowName": exchange.get("flowName").cloned().unwrap_or(Value::Null),
-                "consumerExchangeInternalId": exchange.get("internalId").cloned().unwrap_or(Value::Null),
-                "amount": exchange.get("amount").cloned().unwrap_or(Value::String("0".to_owned())),
-                "location": exchange.get("location").cloned().unwrap_or(Value::Null),
-            }));
-        }
-    }
-    Ok(ProviderConnections::Collected(connections))
-}
-
-fn emit_provider_graph_skipped(
-    issues: &mut dyn IssueSink,
-    reason: &str,
-    process_count: usize,
-) -> Result<(), AdapterError> {
-    issues.push(&ImportIssue {
-        severity: IssueSeverity::Warning,
-        code: "openlca_provider_graph_skipped".to_owned(),
-        message: "Skipped candidate provider-graph lifecycle model synthesis to stay within bounded-memory and graph-size limits.".to_owned(),
-        source_object: None,
-        context: BTreeMap::from([
-            ("reason".to_owned(), Value::String(reason.to_owned())),
-            ("process_count".to_owned(), json!(process_count)),
-            ("max_processes".to_owned(), json!(MAX_PROVIDER_GRAPH_PROCESSES)),
-            ("max_connections".to_owned(), json!(MAX_PROVIDER_GRAPH_CONNECTIONS)),
-        ]),
-    })?;
-    Ok(())
-}
-
-fn provider_graph_lifecycle_model(
-    context: &AdapterContext<'_>,
-    store: &CanonicalStore,
-    issues: &mut dyn IssueSink,
-) -> Result<Option<CanonicalEntity>, AdapterError> {
-    let process_count = usize::try_from(store.counts().get("processes").copied().unwrap_or(0))
-        .unwrap_or(usize::MAX);
-    if process_count < 2 {
-        return Ok(None);
-    }
-    if process_count > MAX_PROVIDER_GRAPH_PROCESSES {
-        emit_provider_graph_skipped(issues, "process_limit_exceeded", process_count)?;
-        return Ok(None);
-    }
-    let mut reservation = context.memory_budget.reserve(0)?;
-    let mut process_ids = std::collections::BTreeSet::new();
-    for process_id in store.iter_type_ids("processes")? {
-        context.cancellation.check()?;
-        let process_id = process_id?;
-        if let Err(RuntimeError::BudgetExceeded { .. }) = reservation.reserve_additional(
-            u64::try_from(process_id.len().saturating_add(64)).unwrap_or(u64::MAX),
-        ) {
-            emit_provider_graph_skipped(issues, "memory_budget_exceeded", process_count)?;
-            return Ok(None);
-        }
-        process_ids.insert(process_id);
-    }
-    let connections =
-        match collect_provider_connections(context, store, &process_ids, &mut reservation)? {
-            ProviderConnections::Collected(connections) if !connections.is_empty() => connections,
-            ProviderConnections::Collected(_) => return Ok(None),
-            ProviderConnections::Skipped(reason) => {
-                emit_provider_graph_skipped(issues, reason, process_ids.len())?;
-                return Ok(None);
-            }
-        };
-    let provider_connection_count = connections.len();
-    let mut first_process_id = None;
-    let mut lci_result_process_id = None;
-    let mut process_refs = Vec::new();
-    let mut model_seed = String::new();
-    for process in store.iter_type("processes")? {
-        context.cancellation.check()?;
-        let process = process?;
-        if first_process_id.is_none() {
-            first_process_id = Some(process.internal_id.clone());
-        }
-        let source_process_type = process.raw.get("sourceProcessType");
-        if lci_result_process_id.is_none()
-            && source_process_type.and_then(Value::as_str) == Some("LCI_RESULT")
-        {
-            lci_result_process_id = Some(process.internal_id.clone());
-        }
-        if !model_seed.is_empty() {
-            model_seed.push('/');
-        }
-        model_seed.push_str(&process.internal_id);
-        if let Err(RuntimeError::BudgetExceeded { .. }) = reservation.reserve_additional(256) {
-            emit_provider_graph_skipped(issues, "memory_budget_exceeded", process_ids.len())?;
-            return Ok(None);
-        }
-        process_refs.push(json!({
-            "id": process.internal_id,
-            "name": process.name.as_deref().unwrap_or("Process"),
-            "processType": source_process_type.cloned().unwrap_or(Value::Null),
-        }));
-    }
-    let Some(reference_process_id) = lci_result_process_id.or(first_process_id) else {
-        return Ok(None);
-    };
-    Ok(Some(CanonicalEntity {
-        entity_type: "lifecyclemodels".to_owned(),
-        internal_id: stable_id(&format!("openlca-jsonld/lifecyclemodel/{model_seed}")),
-        external_id: None,
-        name: Some("openLCA JSON-LD provider graph".to_owned()),
-        category_path: Vec::new(),
-        raw: Map::from_iter([
-            (
-                "description".to_owned(),
-                Value::String(
-                    "Candidate lifecycle model derived from openLCA JSON-LD exchange defaultProvider hints."
-                        .to_owned(),
-                ),
-            ),
-            (
-                "referenceProcessId".to_owned(),
-                Value::String(reference_process_id),
-            ),
-            ("processRefs".to_owned(), Value::Array(process_refs)),
-            ("connections".to_owned(), Value::Array(connections)),
-            (
-                "sourceTrace".to_owned(),
-                json!({
-                    "format": "openlca-jsonld",
-                    "sourceObject": "provider-graph",
-                    "derivedEntity": "default-provider-candidate-lifecyclemodel",
-                    "providerConnectionCount": provider_connection_count,
-                }),
-            ),
-        ]),
-    }))
-}
-
 #[cfg(test)]
 mod tests {
     use tempfile::tempdir;
@@ -1597,9 +1118,7 @@ mod tests {
     use super::*;
     use crate::normalization::normalize_flow;
     use crate::report::IssueSpool;
-    use crate::writers::{
-        IlcdWriteRequest, TidasWriteRequest, write_ilcd_package, write_tidas_package,
-    };
+    use crate::writers::{TidasWriteRequest, write_ilcd_for_test, write_tidas_package};
 
     #[test]
     fn openlca_entities_and_decimal_lexemes_are_preserved() {
@@ -1865,14 +1384,12 @@ mod tests {
                 .unwrap()["@dataSetInternalID"]
         );
         let ilcd = directory.path().join("ilcd");
-        write_ilcd_package(&IlcdWriteRequest {
-            store: &store,
-            output_dir: &ilcd,
-            cancellation: &CancellationToken::default(),
-            memory_budget: &MemoryBudget::new(32 * 1024 * 1024),
-            queue_capacity: 2,
-        })
-        .unwrap();
+        write_ilcd_for_test(
+            &store,
+            &ilcd,
+            &CancellationToken::default(),
+            &MemoryBudget::new(32 * 1024 * 1024),
+        );
         let ilcd_issues = directory.path().join("ilcd-validation.jsonl");
         let ilcd_validation = validate_ilcd_package(&ValidationRequest {
             input_dir: ilcd,

@@ -1,0 +1,6170 @@
+# bafu-ecospold1-ef31-extended.v2.tsv
+T	fe0acd60-3ddc-11dd-a2eb-0050c2490048	ethyl benzene	kg
+T	fe0acd60-3ddc-11dd-a2ed-0050c2490048	ethyl benzene	kg
+T	fe0acd60-3ddc-11dd-a2ee-0050c2490048	ethyl benzene	kg
+T	fe0acd60-3ddc-11dd-a2ef-0050c2490048	ethyl benzene	kg
+T	08a91e70-3ddc-11dd-a2f8-0050c2490048	ethyl benzene	kg
+T	08a91e70-3ddc-11dd-a2f6-0050c2490048	ethyl benzene	kg
+T	08a91e70-3ddc-11dd-9910-0050c2490048	styrene	kg
+T	08a91e70-3ddc-11dd-9912-0050c2490048	styrene	kg
+T	08a91e70-3ddc-11dd-9913-0050c2490048	styrene	kg
+T	08a91e70-3ddc-11dd-9915-0050c2490048	styrene	kg
+T	8ce8b2f0-f0ca-4409-9f4a-5b204132953a	benzyl alcohol	kg
+T	08a91e70-3ddc-11dd-91f7-0050c2490048	benzaldehyde	kg
+T	08a91e70-3ddc-11dd-91f9-0050c2490048	benzaldehyde	kg
+T	08a91e70-3ddc-11dd-91fa-0050c2490048	benzaldehyde	kg
+T	fe0acd60-3ddc-11dd-a95a-0050c2490048	hydrogen iodide	kg
+T	fe0acd60-3ddc-11dd-aaaa-0050c2490048	hydrogen bromide	kg
+T	f66e5500-77f8-468a-973c-54248ef0b40c	Boric acid	kg
+T	fe0acd60-3ddc-11dd-a7ec-0050c2490048	iodine-131	kBq
+T	fe0acd60-3ddc-11dd-a7ef-0050c2490048	iodine-131	kBq
+T	fe0acd60-3ddc-11dd-a7f0-0050c2490048	iodine-131	kBq
+T	08a91e70-3ddc-11dd-9586-0050c2490048	iodine-131	kBq
+T	08a91e70-3ddc-11dd-9585-0050c2490048	iodine-131	kBq
+T	4d9a8790-3ddd-11dd-9b3a-0050c2490048	cesium-137	kBq
+T	4d9a8790-3ddd-11dd-9b3d-0050c2490048	cesium-137	kBq
+T	c378beea-5bf3-4385-a602-fbc79ac93204	chlorine dioxide	kg
+T	4d9a8790-3ddd-11dd-9c05-0050c2490048	halosulfuron-methyl	kg
+T	4d9a8790-3ddd-11dd-926c-0050c2490048	strontium-90	kBq
+T	fe0acd60-3ddc-11dd-9f07-0050c2490048	strontium-90	kBq
+T	4d9a8790-3ddd-11dd-93c8-0050c2490048	tribenuron-methyl	kg
+T	e9347753-50dc-4b48-b0ba-0bfc946c0e70	cycloxydim	kg
+T	08a91e70-3ddc-11dd-969e-0050c2490048	cobalt-60	kBq
+T	08a91e70-3ddc-11dd-96a1-0050c2490048	cobalt-60	kBq
+T	fe0acd60-3ddc-11dd-a79a-0050c2490048	cobalt-60	kBq
+T	fe0acd60-3ddc-11dd-a79d-0050c2490048	cobalt-60	kBq
+T	fe0acd60-3ddc-11dd-a79c-0050c2490048	cobalt-60	kBq
+T	08a91e70-3ddc-11dd-a20a-0050c2490048	methamidophos	kg
+T	8d17358d-676e-43c9-9ed6-83e189bb7cde	flumioxazin	kg
+T	aa74fbea-4268-423c-ab40-41b2d38aa56c	mesotrione (iso); 2-[4-(methylsulfonyl)-2-nitrobenzoyl]-1,3-cyclohexanedione	kg
+T	fe0acd60-3ddc-11dd-9fcf-0050c2490048	caprolactam	kg
+T	71e3e774-b14c-40a2-980c-079e8a9da900	clodinafop-propargyl	kg
+T	12767da0-91a5-41d3-bd80-e0e5bdc0ea31	chloramide	kg
+T	b58d235e-0da5-4128-8200-2298b9b18a6d	chloramide	kg
+T	fe0acd60-3ddc-11dd-a014-0050c2490048	4-chlorophenol	kg
+T	08a91e70-3ddc-11dd-9313-0050c2490048	1,2-dibromoethane	kg
+T	4d9a8790-3ddd-11dd-94c2-0050c2490048	n-butane	kg
+T	4d9a8790-3ddd-11dd-94c4-0050c2490048	n-butane	kg
+T	4d9a8790-3ddd-11dd-94c5-0050c2490048	n-butane	kg
+T	4d9a8790-3ddd-11dd-98e7-0050c2490048	butadiene	kg
+T	4d9a8790-3ddd-11dd-98e9-0050c2490048	butadiene	kg
+T	4d9a8790-3ddd-11dd-98ea-0050c2490048	butadiene	kg
+T	4d9a8790-3ddd-11dd-98eb-0050c2490048	butadiene	kg
+T	fe0acd60-3ddc-11dd-a812-0050c2490048	carbendazim	kg
+T	6b45dd11-4805-498d-9c73-b75fdfc613ca	bas 480f	kg
+T	08a91e70-3ddc-11dd-91a4-0050c2490048	acrolein	kg
+T	08a91e70-3ddc-11dd-91a6-0050c2490048	acrolein	kg
+T	fe0acd60-3ddc-11dd-a26b-0050c2490048	acrolein	kg
+T	f2145ffa-6555-11dd-ad8b-0800200c9a66	acrolein	kg
+T	fe0acd60-3ddc-11dd-a745-0050c2490048	1,2-dichloroethane	kg
+T	fe0acd60-3ddc-11dd-a747-0050c2490048	1,2-dichloroethane	kg
+T	fe0acd60-3ddc-11dd-a748-0050c2490048	1,2-dichloroethane	kg
+T	fe0acd60-3ddc-11dd-a749-0050c2490048	1,2-dichloroethane	kg
+T	fe0acd60-3ddc-11dd-a74b-0050c2490048	1,2-dichloroethane	kg
+T	c75c7ec4-8e33-442e-aaa7-117c0cfbc6e5	propylamine	kg
+T	a5582986-7f28-49ea-a279-5e443c09f713	propylamine	kg
+T	08a91e70-3ddc-11dd-91ae-0050c2490048	acryolonitrile	kg
+T	08a91e70-3ddc-11dd-91b2-0050c2490048	acryolonitrile	kg
+T	4d9a8790-3ddd-11dd-97e7-0050c2490048	ethylenediamine	kg
+T	4d9a8790-3ddd-11dd-97e9-0050c2490048	ethylenediamine	kg
+T	4d9a8790-3ddd-11dd-97eb-0050c2490048	ethylenediamine	kg
+T	08a91e70-3ddc-11dd-9dd5-0050c2490048	ethylenediamine	kg
+T	08a91e70-3ddc-11dd-938a-0050c2490048	ethylene glycol	kg
+T	fe0acd60-3ddc-11dd-afcf-0050c2490048	methyl formate	kg
+T	fe0acd60-3ddc-11dd-a98a-0050c2490048	methyl formate	kg
+T	f214600d-6555-11dd-ad8b-0800200c9a66	methyl formate	kg
+T	08a91e70-3ddc-11dd-a01f-0050c2490048	2-methylpentane	kg
+T	fe0acd60-3ddc-11dd-a646-0050c2490048	glyphosate	kg
+T	fe0acd60-3ddc-11dd-a64a-0050c2490048	glyphosate	kg
+T	fe0acd60-3ddc-11dd-a644-0050c2490048	glyphosate	kg
+T	fe0acd60-3ddc-11dd-a64d-0050c2490048	glyphosate	kg
+T	4d9a8790-3ddd-11dd-8dc4-0050c2490048	vinyl acetate	kg
+T	08a91e70-3ddc-11dd-9092-0050c2490048	vinyl acetate	kg
+T	fe0acd60-3ddc-11dd-a994-0050c2490048	methyl isobutyl ketone	kg
+T	fe0acd60-3ddc-11dd-a996-0050c2490048	methyl isobutyl ketone	kg
+T	fe0acd60-3ddc-11dd-a998-0050c2490048	methyl isobutyl ketone	kg
+T	fc279678-a1fe-429e-8d32-08f3277a1f17	4-methylpentan-2-ol	kg
+T	08a91e70-3ddc-11dd-96c1-0050c2490048	m-xylene	kg
+T	08a91e70-3ddc-11dd-96fb-0050c2490048	m-xylene	kg
+T	08a91e70-3ddc-11dd-96f3-0050c2490048	m-xylene	kg
+T	fe0acd60-3ddc-11dd-9eff-0050c2490048	m-xylene	kg
+T	08a91e70-3ddc-11dd-9467-0050c2490048	m-xylene	kg
+T	4d9a8790-3ddd-11dd-8f57-0050c2490048	m-cresol	kg
+T	658ab93a-edff-463e-8137-6a3239281129	dimethyl malonate	kg
+T	deeb7d56-80f6-475a-8d80-925ab0704687	2,4,6,8-tetramethyl-1,3,5,7-tetraoxacyclooctane	kg
+T	866cc973-10aa-4fa2-9cac-514c7399e3cf	2,6-dimethylheptan-4-one	kg
+T	4d9a8790-3ddd-11dd-9bb5-0050c2490048	toluene	kg
+T	4d9a8790-3ddd-11dd-9bb7-0050c2490048	toluene	kg
+T	4d9a8790-3ddd-11dd-9bb8-0050c2490048	toluene	kg
+T	08a91e70-3ddc-11dd-9988-0050c2490048	toluene	kg
+T	08a91e70-3ddc-11dd-99a6-0050c2490048	toluene	kg
+T	08a91e70-3ddc-11dd-998a-0050c2490048	toluene	kg
+T	fe0acd60-3ddc-11dd-a2e0-0050c2490048	chlorobenzene	kg
+T	fe0acd60-3ddc-11dd-a2e4-0050c2490048	chlorobenzene	kg
+T	fe0acd60-3ddc-11dd-a2e6-0050c2490048	chlorobenzene	kg
+T	fe0acd60-3ddc-11dd-a2e5-0050c2490048	chlorobenzene	kg
+T	fe0acd60-3ddc-11dd-aa41-0050c2490048	phenol	kg
+T	08a91e70-3ddc-11dd-9759-0050c2490048	phenol	kg
+T	08a91e70-3ddc-11dd-975a-0050c2490048	phenol	kg
+T	08a91e70-3ddc-11dd-975b-0050c2490048	phenol	kg
+T	08a91e70-3ddc-11dd-975f-0050c2490048	phenol	kg
+T	08a91e70-3ddc-11dd-975d-0050c2490048	phenol	kg
+T	08a91e70-3ddc-11dd-a02e-0050c2490048	pentane	kg
+T	08a91e70-3ddc-11dd-a030-0050c2490048	pentane	kg
+T	08a91e70-3ddc-11dd-a031-0050c2490048	pentane	kg
+T	fe0acd60-3ddc-11dd-9fe2-0050c2490048	1-pentene	kg
+T	fe0acd60-3ddc-11dd-9fe4-0050c2490048	1-pentene	kg
+T	fe0acd60-3ddc-11dd-9fe5-0050c2490048	1-pentene	kg
+T	f214d52e-6555-11dd-ad8b-0800200c9a66	1-pentene	kg
+T	fe0acd60-3ddc-11dd-a40f-0050c2490048	diethylamine	kg
+T	08a91e70-3ddc-11dd-92d6-0050c2490048	diethylamine	kg
+T	f214fc33-6555-11dd-ad8b-0800200c9a66	diethylamine	kg
+T	2c5f9b04-96da-4be1-bcf6-60541113746e	Diflufenzopyr-sodium	kg
+T	fe0acd60-3ddc-11dd-a632-0050c2490048	furan	kg
+T	fe0acd60-3ddc-11dd-a635-0050c2490048	furan	kg
+T	08a91e70-3ddc-11dd-947d-0050c2490048	hexane	kg
+T	08a91e70-3ddc-11dd-947f-0050c2490048	hexane	kg
+T	fe0acd60-3ddc-11dd-a692-0050c2490048	hexane	kg
+T	fe0acd60-3ddc-11dd-a694-0050c2490048	hexane	kg
+T	fe0acd60-3ddc-11dd-a698-0050c2490048	hexane	kg
+T	fe0acd60-3ddc-11dd-a8a7-0050c2490048	butylene glycol	kg
+T	fe0acd60-3ddc-11dd-a8a9-0050c2490048	butylene glycol	kg
+T	fe0acd60-3ddc-11dd-a8ab-0050c2490048	butylene glycol	kg
+T	4d9a8790-3ddd-11dd-97b6-0050c2490048	2-ethoxyethanol	kg
+T	fe0acd60-3ddc-11dd-aaf7-0050c2490048	2-ethoxyethanol	kg
+T	fe0acd60-3ddc-11dd-a7e0-0050c2490048	cyclohexane	kg
+T	fe0acd60-3ddc-11dd-a7e2-0050c2490048	cyclohexane	kg
+T	fe0acd60-3ddc-11dd-a7e3-0050c2490048	cyclohexane	kg
+T	fe0acd60-3ddc-11dd-a7e4-0050c2490048	cyclohexane	kg
+T	4d9a8790-3ddd-11dd-8f62-0050c2490048	dimethomorph	kg
+T	fe0acd60-3ddc-11dd-a63f-0050c2490048	glutaraldehyde	kg
+T	4d9a8790-3ddd-11dd-914e-0050c2490048	diethylene glycol	kg
+T	4d9a8790-3ddd-11dd-9150-0050c2490048	diethylene glycol	kg
+T	08a91e70-3ddc-11dd-9734-0050c2490048	octane	kg
+T	7bd8c14d-910d-434a-8e18-944dfbd6d547	azadirachtin	kg
+T	fe0acd60-3ddc-11dd-ab3a-0050c2490048	propaquizafop	kg
+T	0a51e24a-6201-47bb-b8f2-eb52bca60c83	nicosulfuron	kg
+T	08a91e70-3ddc-11dd-9b1c-0050c2490048	triethylene glycol	kg
+T	08a91e70-3ddc-11dd-9b1f-0050c2490048	triethylene glycol	kg
+T	fe0acd60-3ddc-11dd-a228-0050c2490048	tebufenozide	kg
+T	fe0acd60-3ddc-11dd-aec4-0050c2490048	cyclanilide	kg
+T	4d9a8790-3ddd-11dd-92e2-0050c2490048	imazamox	kg
+T	08a91e70-3ddc-11dd-a07b-0050c2490048	fenbuconazole	kg
+T	fe0acd60-3ddc-11dd-ab3d-0050c2490048	propene	kg
+T	fe0acd60-3ddc-11dd-ab3f-0050c2490048	propene	kg
+T	fe0acd60-3ddc-11dd-ab40-0050c2490048	propene	kg
+T	f2154a53-6555-11dd-ad8b-0800200c9a66	propene	kg
+T	fe0acd60-3ddc-11dd-ab41-0050c2490048	propene	kg
+T	f2154a55-6555-11dd-ad8b-0800200c9a66	methyl ether	kg
+T	fe0acd60-3ddc-11dd-ab44-0050c2490048	2-methyl-1-propene	kg
+T	a19c0c30-e251-11e6-bf01-fe55135034f3	PFC-318	kg
+T	fe0acd60-3ddc-11dd-a66b-0050c2490048	endosulfan	kg
+T	4d9a8790-3ddd-11dd-8ea5-0050c2490048	dicofol	kg
+T	08a91e70-3ddc-11dd-91bc-0050c2490048	aldicarb	kg
+T	fe0acd60-3ddc-11dd-b1a2-0050c2490048	bromuconazole	kg
+T	f94bd30c-b337-49e3-871e-4d3a9d01cf51	Picoxystrobin	kg
+T	08a91e70-3ddc-11dd-a2fb-0050c2490048	hexachlorobenzene	kg
+T	08a91e70-3ddc-11dd-a2fd-0050c2490048	hexachlorobenzene	kg
+T	08a91e70-3ddc-11dd-a2fe-0050c2490048	hexachlorobenzene	kg
+T	08a91e70-3ddc-11dd-a2ff-0050c2490048	hexachlorobenzene	kg
+T	fe0acd60-3ddc-11dd-a2ba-0050c2490048	hexachlorobenzene	kg
+T	af92ae94-16d9-4d12-b94f-55e756bc86df	Anthranilic acid	kg
+T	379d2362-2896-4d93-a459-c879b3bbdab5	Spiroxamine	kg
+T	4d9a8790-3ddd-11dd-9134-0050c2490048	difenoconazole	kg
+T	fe0acd60-3ddc-11dd-a300-0050c2490048	anthracene	kg
+T	fe0acd60-3ddc-11dd-a302-0050c2490048	anthracene	kg
+T	fe0acd60-3ddc-11dd-a304-0050c2490048	anthracene	kg
+T	08a91e70-3ddc-11dd-9686-0050c2490048	anthracene	kg
+T	08a91e70-3ddc-11dd-976f-0050c2490048	2,4-dichlorophenol	kg
+T	08a91e70-3ddc-11dd-a088-0050c2490048	fipronil	kg
+T	08a91e70-3ddc-11dd-a08c-0050c2490048	fipronil	kg
+T	08a91e70-3ddc-11dd-a086-0050c2490048	fipronil	kg
+T	4d9a8790-3ddd-11dd-92d7-0050c2490048	amidosulfuron	kg
+T	24dc1383-a758-4909-92fc-44ad22fb64d8	methyl borate	kg
+T	dc1c11e2-4bc8-45aa-8819-a3d20b22f807	Methyl borate	kg
+T	fe0acd60-3ddc-11dd-a865-0050c2490048	malathion	kg
+T	08a91e70-3ddc-11dd-9410-0050c2490048	cyprodinil	kg
+T	08a91e70-3ddc-11dd-98e2-0050c2490048	simazine	kg
+T	4d9a8790-3ddd-11dd-9b89-0050c2490048	sulfentrazone	kg
+T	fe0acd60-3ddc-11dd-abbd-0050c2490048	rimsulfuron	kg
+T	08a91e70-3ddc-11dd-90ca-0050c2490048	maleic hydrazide acid	kg
+T	fe0acd60-3ddc-11dd-9f05-0050c2490048	propanal	kg
+T	fe0acd60-3ddc-11dd-aae2-0050c2490048	propanal	kg
+T	fe0acd60-3ddc-11dd-aae3-0050c2490048	propanal	kg
+T	fe0acd60-3ddc-11dd-aae4-0050c2490048	propanal	kg
+T	ea525a04-4052-44d6-863d-a7bceda36927	3-methylbutan-1-ol	kg
+T	a0325e14-30ca-43b6-a479-d67679b2b9a9	3-methylbutan-1-ol	kg
+T	4d9a8790-3ddd-11dd-97df-0050c2490048	n-butyl-acetate	kg
+T	4d9a8790-3ddd-11dd-97e3-0050c2490048	n-butyl-acetate	kg
+T	4d9a8790-3ddd-11dd-9a24-0050c2490048	pymetrozine	kg
+T	4d9a8790-3ddd-11dd-9a62-0050c2490048	pyrithiobac-sodium	kg
+T	08a91e70-3ddc-11dd-9473-0050c2490048	hexamethylene diamine	kg
+T	08a91e70-3ddc-11dd-9808-0050c2490048	decane	kg
+T	08a91e70-3ddc-11dd-980c-0050c2490048	decane	kg
+T	08a91e70-3ddc-11dd-980b-0050c2490048	decane	kg
+T	fe0acd60-3ddc-11dd-a590-0050c2490048	dimethylamine	kg
+T	fe0acd60-3ddc-11dd-ac1a-0050c2490048	dimethylamine	kg
+T	08a91e70-3ddc-11dd-9ea6-0050c2490048	dimethylamine	kg
+T	08a91e70-3ddc-11dd-9ea8-0050c2490048	dimethylamine	kg
+T	fe0acd60-3ddc-11dd-a460-0050c2490048	maneb	kg
+T	4ec68631-75ce-4d0d-a501-15e7d53e4132	metconazole	kg
+T	2bbc8a79-08c6-4252-8b42-d0ea63d39018	n-(2,3-dichloro-4-hydroxyphenyl)-1-methylcyclohexanecarboxamide	kg
+T	fe0acd60-3ddc-11dd-a3fc-0050c2490048	tetrachloroethene	kg
+T	fe0acd60-3ddc-11dd-a3fe-0050c2490048	tetrachloroethene	kg
+T	fe0acd60-3ddc-11dd-a3ff-0050c2490048	tetrachloroethene	kg
+T	fe0acd60-3ddc-11dd-a400-0050c2490048	tetrachloroethene	kg
+T	fe0acd60-3ddc-11dd-a404-0050c2490048	tetrachloroethene	kg
+T	fe0acd60-3ddc-11dd-a402-0050c2490048	tetrachloroethene	kg
+T	ba727a53-2c10-4993-b4a6-18b6257fe74e	Prohexadione-calcium	kg
+T	6707f57c-9a1c-4809-91bf-c3fc3eaf5288	carfentrazone-ethyl	kg
+T	fe0acd60-3ddc-11dd-a255-0050c2490048	terbufos	kg
+T	fe0acd60-3ddc-11dd-a259-0050c2490048	terbufos	kg
+T	fe0acd60-3ddc-11dd-a429-0050c2490048	terbufos	kg
+T	fe0acd60-3ddc-11dd-9f5a-0050c2490048	lead dioxide	kg
+T	72848d23-c462-4f5b-ae59-34e6fa16103e	sodium hydroxide	kg
+T	4e3055e7-440f-43ee-899b-9cc87fe5f58c	Sodium hydroxide	kg
+T	08a91e70-3ddc-11dd-a0a6-0050c2490048	fludioxonil	kg
+T	4d9a8790-3ddd-11dd-9448-0050c2490048	zinc oxide	kg
+T	08a91e70-3ddc-11dd-9a8e-0050c2490048	azoxystrobin	kg
+T	4d9a8790-3ddd-11dd-8f53-0050c2490048	cresol	kg
+T	4d9a8790-3ddd-11dd-8f56-0050c2490048	cresol	kg
+T	08a91e70-3ddc-11dd-9360-0050c2490048	ethoprophos	kg
+T	08a91e70-3ddc-11dd-97d8-0050c2490048	arsenic trioxide	kg
+T	fe0acd60-3ddc-11dd-ad91-0050c2490048	xylene (all isomers)	kg
+T	fe0acd60-3ddc-11dd-ad93-0050c2490048	xylene (all isomers)	kg
+T	fe0acd60-3ddc-11dd-ad94-0050c2490048	xylene (all isomers)	kg
+T	fe0acd60-3ddc-11dd-ad96-0050c2490048	xylene (all isomers)	kg
+T	fe0acd60-3ddc-11dd-ad9a-0050c2490048	xylene (all isomers)	kg
+T	fe0acd60-3ddc-11dd-ad98-0050c2490048	xylene (all isomers)	kg
+T	08a91e70-3ddc-11dd-9578-0050c2490048	tin oxide	kg
+T	08a91e70-3ddc-11dd-97e4-0050c2490048	polychlorinated biphenyls	kg
+T	08a91e70-3ddc-11dd-97e6-0050c2490048	polychlorinated biphenyls	kg
+T	08a91e70-3ddc-11dd-97e7-0050c2490048	polychlorinated biphenyls	kg
+T	08a91e70-3ddc-11dd-97ea-0050c2490048	polychlorinated biphenyls	kg
+T	fe0acd60-3ddc-11dd-ac69-0050c2490048	tellurium	kg
+T	1f31999a-6556-11dd-ad8b-0800200c9a66	tellurium	kg
+T	a4c10ace-f34b-4d76-960d-0c1f5581aec8	Mefenpyr-diethyl	kg
+T	aa8f0b67-2fef-4b84-a6d9-3acc8d88cfb2	Fluquinconazole	kg
+T	fe0acd60-3ddc-11dd-aa38-0050c2490048	phenmedipham	kg
+T	fe0acd60-3ddc-11dd-ac79-0050c2490048	thiram	kg
+T	a561f3ba-df5c-4160-9776-431d6c39bced	metam-sodium	kg
+T	f1266d9a-a062-4c3c-80cf-191c61912911	imidacloprid	kg
+T	ebee5f8e-9bcc-4cfd-9ea5-b555946efea6	Metosulam	kg
+T	4d9a8790-3ddd-11dd-8daf-0050c2490048	uranium-234	kBq
+T	4d9a8790-3ddd-11dd-8db2-0050c2490048	uranium-234	kBq
+T	fe0acd60-3ddc-11dd-ae3f-0050c2490048	uranium-234	kBq
+T	fe0acd60-3ddc-11dd-ae42-0050c2490048	uranium-234	kBq
+T	fe0acd60-3ddc-11dd-ae41-0050c2490048	uranium-234	kBq
+T	fe0acd60-3ddc-11dd-9e61-0050c2490048	manganese-54	kBq
+T	fe0acd60-3ddc-11dd-9e63-0050c2490048	manganese-54	kBq
+T	fe0acd60-3ddc-11dd-abdb-0050c2490048	ruthenium-106	kBq
+T	fe0acd60-3ddc-11dd-abde-0050c2490048	ruthenium-106	kBq
+T	4d9a8790-3ddd-11dd-9b2c-0050c2490048	cesium-134	kBq
+T	4d9a8790-3ddd-11dd-9b2f-0050c2490048	cesium-134	kBq
+T	4d9a8790-3ddd-11dd-9b30-0050c2490048	cesium-134	kBq
+T	4d9a8790-3ddd-11dd-9b33-0050c2490048	cesium-134	kBq
+T	4d9a8790-3ddd-11dd-9b32-0050c2490048	cesium-134	kBq
+T	4d9a8790-3ddd-11dd-99d3-0050c2490048	plutonium-238	kBq
+T	fe0acd60-3ddc-11dd-a4f7-0050c2490048	cobalt-58	kBq
+T	08a91e70-3ddc-11dd-9699-0050c2490048	cobalt-58	kBq
+T	08a91e70-3ddc-11dd-969a-0050c2490048	cobalt-58	kBq
+T	08a91e70-3ddc-11dd-969c-0050c2490048	cobalt-58	kBq
+T	fe0acd60-3ddc-11dd-aa99-0050c2490048	polonium-210	kBq
+T	08a91e70-3ddc-11dd-97bd-0050c2490048	polonium-210	kBq
+T	08a91e70-3ddc-11dd-97be-0050c2490048	polonium-210	kBq
+T	fe0acd60-3ddc-11dd-aba6-0050c2490048	radium-226	kBq
+T	08a91e70-3ddc-11dd-98bd-0050c2490048	radium-226	kBq
+T	08a91e70-3ddc-11dd-98be-0050c2490048	radium-226	kBq
+T	08a91e70-3ddc-11dd-98bf-0050c2490048	radium-226	kBq
+T	08a91e70-3ddc-11dd-98c2-0050c2490048	radium-226	kBq
+T	08a91e70-3ddc-11dd-98c1-0050c2490048	radium-226	kBq
+T	fe0acd60-3ddc-11dd-a9d1-0050c2490048	monoethanolamine	kg
+T	fe0acd60-3ddc-11dd-a9d3-0050c2490048	monoethanolamine	kg
+T	34707459-0ff3-4713-8334-9f63b4cbf68c	sodium formate	kg
+T	9b3eb5cd-1799-420f-a3e5-3a81bd2fb579	sodium formate	kg
+T	fe0acd60-3ddc-11dd-b125-0050c2490048	Bidrin	kg
+T	4d9a8790-3ddd-11dd-97ba-0050c2490048	ethyl acetate	kg
+T	4d9a8790-3ddd-11dd-97bc-0050c2490048	ethyl acetate	kg
+T	4d9a8790-3ddd-11dd-97be-0050c2490048	ethyl acetate	kg
+T	4d9a8790-3ddd-11dd-9d1b-0050c2490048	isoxaflutole	kg
+T	4d9a8790-3ddd-11dd-9baa-0050c2490048	sulfosulfuron	kg
+T	fe0acd60-3ddc-11dd-a663-0050c2490048	heptane	kg
+T	fe0acd60-3ddc-11dd-a665-0050c2490048	heptane	kg
+T	fe0acd60-3ddc-11dd-a666-0050c2490048	heptane	kg
+T	24532755-869f-4d6e-a6a5-be6772d3f4ea	dipropylamine	kg
+T	af198fd4-56b9-42d0-b3a8-7623cc56045c	dipropylamine	kg
+T	32cc855e-6556-11dd-ad8b-0800200c9a66	antimony-125	kBq
+T	32ccac7e-6556-11dd-ad8b-0800200c9a66	antimony-125	kBq
+T	4d9a8790-3ddd-11dd-9105-0050c2490048	flufenacet	kg
+T	4d9a8790-3ddd-11dd-91e5-0050c2490048	lead-210	kBq
+T	08a91e70-3ddc-11dd-95d2-0050c2490048	lead-210	kBq
+T	08a91e70-3ddc-11dd-95d3-0050c2490048	lead-210	kBq
+T	32ccd36d-6556-11dd-ad8b-0800200c9a66	phosphate	kg
+T	08a91e70-3ddc-11dd-9976-0050c2490048	thorium-230	kBq
+T	08a91e70-3ddc-11dd-9979-0050c2490048	thorium-230	kBq
+T	4a763efe-793f-49d4-82c1-20ae97db1b2a	lead (ii)	kg
+T	36e8f97f-c030-4d46-9d7c-ed7acb9dfa9d	mercury (ii)	kg
+T	08a91e70-3ddc-11dd-95c2-0050c2490048	kresoxim methyl	kg
+T	08a91e70-3ddc-11dd-98de-0050c2490048	silver-110	kBq
+T	bfa27e9c-788d-4a61-9ada-298f6232ea7f	Iodosulfuron-methyl-sodium	kg
+T	bc79942f-dc4d-4c83-a58c-d9774c508802	Flupyrsulfuron-methyl	kg
+T	4d9a8790-3ddd-11dd-8e84-0050c2490048	endothall	kg
+T	22db948c-cea0-43df-a2b0-a82fb222c4b3	Florasulam	kg
+T	4d9a8790-3ddd-11dd-977f-0050c2490048	antimony-124	kBq
+T	4d9a8790-3ddd-11dd-9781-0050c2490048	antimony-124	kBq
+T	d79f903e-a73d-4156-95ce-0b094512e74e	nickel (ii)	kg
+T	08a91e70-3ddc-11dd-925d-0050c2490048	carbon-14	kBq
+T	08a91e70-3ddc-11dd-96d8-0050c2490048	nitrate	kg
+T	08a91e70-3ddc-11dd-96e0-0050c2490048	nitrite	kg
+T	08a91e70-3ddc-11dd-96e3-0050c2490048	nitrite	kg
+T	08a91e70-3ddc-11dd-96e2-0050c2490048	nitrite	kg
+T	08a91e70-3ddc-11dd-96e1-0050c2490048	nitrite	kg
+T	08a91e70-3ddc-11dd-958a-0050c2490048	iodine-133	kBq
+T	4d9a8790-3ddd-11dd-9b3f-0050c2490048	chlorate	kg
+T	08a91e70-3ddc-11dd-9263-0050c2490048	chlorate	kg
+T	08a91e70-3ddc-11dd-94dd-0050c2490048	xenon-133	kBq
+T	08a91e70-3ddc-11dd-94e0-0050c2490048	xenon-133	kBq
+T	fe0acd60-3ddc-11dd-a7e7-0050c2490048	iodine-129	kBq
+T	fe0acd60-3ddc-11dd-a7ea-0050c2490048	iodine-129	kBq
+T	08a91e70-3ddc-11dd-9c3c-0050c2490048	uranium-235	kBq
+T	08a91e70-3ddc-11dd-9c3f-0050c2490048	uranium-235	kBq
+T	08a91e70-3ddc-11dd-9c40-0050c2490048	uranium-235	kBq
+T	08a91e70-3ddc-11dd-9c42-0050c2490048	uranium-235	kBq
+T	20cefd2c-4475-4cd2-9fd2-6bebaadb6ba2	Dichlorprop-P	kg
+T	fe0acd60-3ddc-11dd-a9e6-0050c2490048	napropamide	kg
+T	7f67f3c2-f63d-44b3-ae69-c4ba4cd38079	Thiamethoxam	kg
+T	08a91e70-3ddc-11dd-a0ff-0050c2490048	bromate	kg
+T	4d9a8790-3ddd-11dd-8ddf-0050c2490048	bromate	kg
+T	08a91e70-3ddc-11dd-9ac8-0050c2490048	chlortoluron	kg
+T	08a91e70-3ddc-11dd-9238-0050c2490048	carbofuran	kg
+T	72fc65c0-4af9-4bfb-be56-034b82341644	n-(cyanomethyl)-4-(trifluoromethyl)pyridine-3-carboxamide	kg
+T	4d9a8790-3ddd-11dd-9782-0050c2490048	trifluralin	kg
+T	08a91e70-3ddc-11dd-9b34-0050c2490048	trifluralin	kg
+T	08a91e70-3ddc-11dd-9b20-0050c2490048	trifluralin	kg
+T	4d9a8790-3ddd-11dd-91a5-0050c2490048	lasso	kg
+T	4d9a8790-3ddd-11dd-98d4-0050c2490048	lasso	kg
+T	08a91e70-3ddc-11dd-9f7b-0050c2490048	chromium (iii)	kg
+T	4d9a8790-3ddd-11dd-8fd2-0050c2490048	chromium (iii)	kg
+T	4d9a8790-3ddd-11dd-98a2-0050c2490048	carbetamide	kg
+T	08a91e70-3ddc-11dd-9934-0050c2490048	tert-butyl methyl ether	kg
+T	08a91e70-3ddc-11dd-9936-0050c2490048	tert-butyl methyl ether	kg
+T	08a91e70-3ddc-11dd-9938-0050c2490048	tert-butyl methyl ether	kg
+T	08a91e70-3ddc-11dd-993b-0050c2490048	tert-butyl methyl ether	kg
+T	08a91e70-3ddc-11dd-993a-0050c2490048	tert-butyl methyl ether	kg
+T	8926e6d1-baea-45f1-a70d-552790f493eb	manganese (ii)	kg
+T	5fb3229a-3f82-4bb9-b2cd-fccf9d7be7e5	(R)-2-(4-chloro-2-methylphenoxy)propionic acid	kg
+T	fe0acd60-3ddc-11dd-a41b-0050c2490048	ethephon	kg
+T	fe0acd60-3ddc-11dd-a940-0050c2490048	methomyl	kg
+T	fe0acd60-3ddc-11dd-a944-0050c2490048	methomyl	kg
+T	fe0acd60-3ddc-11dd-a93e-0050c2490048	methomyl	kg
+T	4d9a8790-3ddd-11dd-9444-0050c2490048	chloride	kg
+T	08a91e70-3ddc-11dd-9508-0050c2490048	chloride	kg
+T	fe0acd60-3ddc-11dd-aa2f-0050c2490048	chloride	kg
+T	08a91e70-3ddc-11dd-950a-0050c2490048	chloride	kg
+T	08a91e70-3ddc-11dd-9509-0050c2490048	chloride	kg
+T	3e4c8d3d-6556-11dd-ad8b-0800200c9a66	chloride	kg
+T	fe0acd60-3ddc-11dd-a959-0050c2490048	chloride	kg
+T	3e4c8d3f-6556-11dd-ad8b-0800200c9a66	chloride	kg
+T	08a91e70-3ddc-11dd-958e-0050c2490048	ioxynil	kg
+T	fe0acd60-3ddc-11dd-b09e-0050c2490048	bromoxynil	kg
+T	4d9a8790-3ddd-11dd-90a1-0050c2490048	chloridazon	kg
+T	08a91e70-3ddc-11dd-93f7-0050c2490048	fluoride	kg
+T	08a91e70-3ddc-11dd-93f9-0050c2490048	fluoride	kg
+T	08a91e70-3ddc-11dd-93fb-0050c2490048	fluoride	kg
+T	08a91e70-3ddc-11dd-93ff-0050c2490048	fluoride	kg
+T	08a91e70-3ddc-11dd-93fd-0050c2490048	fluoride	kg
+T	08a91e70-3ddc-11dd-93fc-0050c2490048	fluoride	kg
+T	fe0acd60-3ddc-11dd-a5e8-0050c2490048	fluoride	kg
+T	08a91e70-3ddc-11dd-93fe-0050c2490048	fluoride	kg
+T	fe0acd60-3ddc-11dd-a5e9-0050c2490048	fluoride	kg
+T	08a91e70-3ddc-11dd-927a-0050c2490048	clopyralid	kg
+T	5f20dcd8-edf1-4b56-a49c-f8329b733e1d	Foramsulfuron	kg
+T	fe0acd60-3ddc-11dd-a84c-0050c2490048	indoxacarb	kg
+T	fe0acd60-3ddc-11dd-ab67-0050c2490048	2,3,7,8-tetrachlorodibenzo-p-dioxin	kg
+T	fe0acd60-3ddc-11dd-ab69-0050c2490048	2,3,7,8-tetrachlorodibenzo-p-dioxin	kg
+T	fe0acd60-3ddc-11dd-ab6a-0050c2490048	2,3,7,8-tetrachlorodibenzo-p-dioxin	kg
+T	77d2a10a-f49d-4204-bbb1-79ef1901e2ee	2,3,7,8-tetrachlorodibenzo-p-dioxin	kg
+T	d5bd7d7d-552f-42c3-a531-bc51e2e67ccd	Pyraclostrobin (prop)	kg
+T	088101f4-16a0-41cf-a64c-a9fafd7e582c	Silthiofam	kg
+T	4d9a8790-3ddd-11dd-978e-0050c2490048	benomyl	kg
+T	fe0acd60-3ddc-11dd-a9ee-0050c2490048	benomyl	kg
+T	4d9a8790-3ddd-11dd-978c-0050c2490048	benomyl	kg
+T	a75721cb-85d6-48ef-a6dd-b89bf5ef7358	Prothioconazol	kg
+T	aa50f9ca-306a-42fc-ab6a-edf719c4a289	Propoxycarbazone-sodium (prop)	kg
+T	08a91e70-3ddc-11dd-950b-0050c2490048	chromium (vi)	kg
+T	fe0acd60-3ddc-11dd-a70c-0050c2490048	chromium (vi)	kg
+T	fe0acd60-3ddc-11dd-a70d-0050c2490048	chromium (vi)	kg
+T	fe0acd60-3ddc-11dd-a70b-0050c2490048	chromium (vi)	kg
+T	4d9a8790-3ddd-11dd-8fd7-0050c2490048	chromium (vi)	kg
+T	4d9a8790-3ddd-11dd-9c1f-0050c2490048	chromium (vi)	kg
+T	4d9a8790-3ddd-11dd-9c1d-0050c2490048	chromium (vi)	kg
+T	4d9a8790-3ddd-11dd-8fd8-0050c2490048	chromium (vi)	kg
+T	4d9a8790-3ddd-11dd-8fd6-0050c2490048	chromium (vi)	kg
+T	4d9a8790-3ddd-11dd-920e-0050c2490048	chlorothalonil	kg
+T	fe0acd60-3ddc-11dd-a3cc-0050c2490048	atrazine	kg
+T	08a91e70-3ddc-11dd-962f-0050c2490048	atrazine	kg
+T	fe0acd60-3ddc-11dd-a3ca-0050c2490048	atrazine	kg
+T	fe0acd60-3ddc-11dd-a984-0050c2490048	dicamba	kg
+T	fe0acd60-3ddc-11dd-a988-0050c2490048	dicamba	kg
+T	fe0acd60-3ddc-11dd-a982-0050c2490048	dicamba	kg
+T	d30218b2-2308-4f2a-a014-73437a69c537	4-amino-3,5,6-trichloropyridine-2-carboxylic acid	kg
+T	fe0acd60-3ddc-11dd-ab8b-0050c2490048	indeno(1,2,3-cd)pyrene	kg
+T	08a91e70-3ddc-11dd-94d6-0050c2490048	iodide	kg
+T	fe0acd60-3ddc-11dd-a7bc-0050c2490048	iodide	kg
+T	fe0acd60-3ddc-11dd-a7bb-0050c2490048	iodide	kg
+T	08a91e70-3ddc-11dd-94d7-0050c2490048	iodide	kg
+T	3e4cb442-6556-11dd-ad8b-0800200c9a66	iodide	kg
+T	fe0acd60-3ddc-11dd-9ee1-0050c2490048	fluoranthene	kg
+T	fe0acd60-3ddc-11dd-a5df-0050c2490048	fluoranthene	kg
+T	fe0acd60-3ddc-11dd-a5e3-0050c2490048	fluoranthene	kg
+T	4d9a8790-3ddd-11dd-94a1-0050c2490048	benzo[k]fluoranthene	kg
+T	4d9a8790-3ddd-11dd-94a5-0050c2490048	benzo[k]fluoranthene	kg
+T	4d9a8790-3ddd-11dd-94a9-0050c2490048	benzo[k]fluoranthene	kg
+T	fe0acd60-3ddc-11dd-ad00-0050c2490048	acenaphthylene	kg
+T	08a91e70-3ddc-11dd-9199-0050c2490048	acenaphthylene	kg
+T	08a91e70-3ddc-11dd-919c-0050c2490048	acenaphthylene	kg
+T	21525e5e-c36d-4c3d-8f24-b00055fa6f5e	Mesosulfuron-methyl (prop)	kg
+T	fe0acd60-3ddc-11dd-afd4-0050c2490048	metribuzin	kg
+T	2f044334-11c9-47a2-a440-678c2da52113	sodium methylarsonate	kg
+T	08a91e70-3ddc-11dd-9c4a-0050c2490048	fluometuron	kg
+T	4d9a8790-3ddd-11dd-9894-0050c2490048	cyanazine	kg
+T	fe0acd60-3ddc-11dd-a7b1-0050c2490048	chrysene	kg
+T	fe0acd60-3ddc-11dd-a7b5-0050c2490048	chrysene	kg
+T	fe0acd60-3ddc-11dd-a7b9-0050c2490048	chrysene	kg
+T	fe0acd60-3ddc-11dd-a892-0050c2490048	molinate	kg
+T	c9b156f3-7d47-4bb2-ad51-385b54c8612a	aluminium (iii)	kg
+T	8574e214-55f9-4b11-97e9-c1a5c3ce8788	cadmium (ii)	kg
+T	021dfb46-b3b6-4700-b6c2-d430c7cd86ef	tin (ii)	kg
+T	08a91e70-3ddc-11dd-93aa-0050c2490048	triallate	kg
+T	fe0acd60-3ddc-11dd-aa8b-0050c2490048	pirimicarb	kg
+T	4d9a8790-3ddd-11dd-99b6-0050c2490048	propargite	kg
+T	08a91e70-3ddc-11dd-973a-0050c2490048	oxamyl	kg
+T	55395941-31d1-4ba7-954d-e7cf55e30416	zinc (ii)	kg
+T	08a91e70-3ddc-11dd-981d-0050c2490048	pronamide	kg
+T	08a91e70-3ddc-11dd-9112-0050c2490048	mepiquat chloride	kg
+T	3e4cdb4a-6556-11dd-ad8b-0800200c9a66	bromide	kg
+T	08a91e70-3ddc-11dd-931a-0050c2490048	bromide	kg
+T	fe0acd60-3ddc-11dd-a9f3-0050c2490048	bentazone	kg
+T	4d9a8790-3ddd-11dd-9b16-0050c2490048	butene	kg
+T	4d9a8790-3ddd-11dd-9b18-0050c2490048	butene	kg
+T	4d9a8790-3ddd-11dd-9b1b-0050c2490048	butene	kg
+T	5816d9eb-5546-48dc-8f68-5d485e37d3a1	dichlorobenzene	kg
+T	946840f9-710b-4be7-9446-0e3aabe80372	trichloroethane	kg
+T	25eded36-bad4-429e-af33-0bc5ecf66bd1	propyl [3-(dimethylamino)propyl]carbamate monohydrochloride	kg
+T	08a91e70-3ddc-11dd-9fe8-0050c2490048	etridiazole	kg
+T	08a91e70-3ddc-11dd-9359-0050c2490048	ethofumesate	kg
+T	4d9a8790-3ddd-11dd-9569-0050c2490048	norflurazon	kg
+T	4d9a8790-3ddd-11dd-95a4-0050c2490048	thiobencarb	kg
+T	fe0acd60-3ddc-11dd-ab9c-0050c2490048	HCFC-124	kg
+T	08a91e70-3ddc-11dd-9273-0050c2490048	chlorpyrifos	kg
+T	32a05179-e4cf-4cb1-aea1-15516aa7d9a6	(aminooxy)(hydroxy)sulfane dioxide	kg
+T	4d9a8790-3ddd-11dd-9825-0050c2490048	phorate	kg
+T	fe0acd60-3ddc-11dd-a59a-0050c2490048	disulfoton	kg
+T	08a91e70-3ddc-11dd-a278-0050c2490048	naled	kg
+T	08a91e70-3ddc-11dd-92ac-0050c2490048	demeton-s-methyl sulfoxide	kg
+T	08a91e70-3ddc-11dd-919d-0050c2490048	acephate	kg
+T	4d9a8790-3ddd-11dd-9904-0050c2490048	aldrin	kg
+T	87353ad1-06e8-47a1-91d1-c9df8f0ecfd6	3-(3,5-dichlorophenyl)-1,5-dimethyl-3-azabicyclo[3.1.0]hexane-2,4-dione	kg
+T	fe0acd60-3ddc-11dd-a2f4-0050c2490048	diuron	kg
+T	fe0acd60-3ddc-11dd-a6c4-0050c2490048	linuron	kg
+T	fe0acd60-3ddc-11dd-af84-0050c2490048	diazinon	kg
+T	08a91e70-3ddc-11dd-91e5-0050c2490048	asulam	kg
+T	904ce552-a7dd-4a9f-8770-dbe0f587051f	dithianon	kg
+T	fe0acd60-3ddc-11dd-a3d5-0050c2490048	isoproturon	kg
+T	4d9a8790-3ddd-11dd-9248-0050c2490048	acetochlor	kg
+T	4d9a8790-3ddd-11dd-924c-0050c2490048	acetochlor	kg
+T	4d9a8790-3ddd-11dd-9246-0050c2490048	acetochlor	kg
+T	08a91e70-3ddc-11dd-9737-0050c2490048	orbencarb	kg
+T	fe0acd60-3ddc-11dd-a8f8-0050c2490048	Halon-1211	kg
+T	fe0acd60-3ddc-11dd-a8fb-0050c2490048	Halon-1211	kg
+T	08a91e70-3ddc-11dd-9c9a-0050c2490048	diflubenzuron	kg
+T	fe0acd60-3ddc-11dd-a3ea-0050c2490048	HFC-125	kg
+T	fe0acd60-3ddc-11dd-a3ec-0050c2490048	HFC-125	kg
+T	fe0acd60-3ddc-11dd-a3ed-0050c2490048	HFC-125	kg
+T	08a91e70-3ddc-11dd-9583-0050c2490048	iprodione	kg
+T	349b532c-6a9c-418d-a063-8eadb4d0f3b8	Cyanoacetic acid	kg
+T	08a91e70-3ddc-11dd-9433-0050c2490048	fosetyl-aluminum	kg
+T	4d9a8790-3ddd-11dd-90db-0050c2490048	fenpropathrin	kg
+T	fe0acd60-3ddc-11dd-ae39-0050c2490048	pendimethalin	kg
+T	8e813e5a-151b-481d-95b1-07874b005438	O-(4-bromo-2-chlorophenyl) O-ethyl S-propyl phosphorothioate	kg
+T	08a91e70-3ddc-11dd-95fd-0050c2490048	metamitron	kg
+T	bbf674e3-25c7-4a70-aaa1-44ec595e1a96	5-butyl-2-ethylamino-6-methylpyrimidin-4-yldimethylsulphamate	kg
+T	fe0acd60-3ddc-11dd-b130-0050c2490048	bifenox	kg
+T	fe0acd60-3ddc-11dd-9ef3-0050c2490048	oxyfluorofen	kg
+T	08a91e70-3ddc-11dd-9305-0050c2490048	HFC-143	kg
+T	e1baa14e-3363-4e99-91cb-a93aa8d295a7	1,1'-dimethyl-4,4'-bipyridinium	kg
+T	08a91e70-3ddc-11dd-941b-0050c2490048	formaldehyde	kg
+T	08a91e70-3ddc-11dd-941d-0050c2490048	formaldehyde	kg
+T	08a91e70-3ddc-11dd-941e-0050c2490048	formaldehyde	kg
+T	08a91e70-3ddc-11dd-941f-0050c2490048	formaldehyde	kg
+T	fe0acd60-3ddc-11dd-9ee6-0050c2490048	formaldehyde	kg
+T	08a91e70-3ddc-11dd-9421-0050c2490048	formaldehyde	kg
+T	2c45d112-aee5-4d3e-a252-1895687dc2ec	Lactic acid	kg
+T	08a91e70-3ddc-11dd-9221-0050c2490048	benzo[a]pyrene	kg
+T	08a91e70-3ddc-11dd-9223-0050c2490048	benzo[a]pyrene	kg
+T	08a91e70-3ddc-11dd-9224-0050c2490048	benzo[a]pyrene	kg
+T	08a91e70-3ddc-11dd-9225-0050c2490048	benzo[a]pyrene	kg
+T	08a91e70-3ddc-11dd-9227-0050c2490048	benzo[a]pyrene	kg
+T	08a91e70-3ddc-11dd-9083-0050c2490048	vinclozolin	kg
+T	5a0ebfe5-b556-41f1-8997-3380aa09b1ef	2-chloro-N-(2,6-dimethylphenyl)-N-(2-methoxyethyl)acetamide	kg
+T	bb7d51f4-7cfc-499c-9c92-10db0d4c18a2	Ammonium carbonate	kg
+T	c04dff59-9caf-47de-89bb-c5217dba1f11	2-(2-butoxyethoxy)ethyl 6-propylpiperonyl ether	kg
+T	fe0acd60-3ddc-11dd-afea-0050c2490048	metolachlor	kg
+T	fe0acd60-3ddc-11dd-a30c-0050c2490048	2-methyl-2-butene	kg
+T	fe0acd60-3ddc-11dd-a30e-0050c2490048	2-methyl-2-butene	kg
+T	0d79ecc9-6556-11dd-ad8b-0800200c9a66	2-methyl-2-butene	kg
+T	4d9a8790-3ddd-11dd-8e9a-0050c2490048	diclofop-methyl	kg
+T	fe0acd60-3ddc-11dd-aed3-0050c2490048	thidiazuron	kg
+T	4d9a8790-3ddd-11dd-92ff-0050c2490048	trichlorofon	kg
+T	fe0acd60-3ddc-11dd-ad72-0050c2490048	cypermethrin	kg
+T	4d9a8790-3ddd-11dd-975d-0050c2490048	carboxin	kg
+T	fe0acd60-3ddc-11dd-9fe7-0050c2490048	permethrin	kg
+T	4d9a8790-3ddd-11dd-9389-0050c2490048	deltamethrin	kg
+T	4d9a8790-3ddd-11dd-938d-0050c2490048	deltamethrin	kg
+T	08a91e70-3ddc-11dd-92a1-0050c2490048	deltamethrin	kg
+T	08a91e70-3ddc-11dd-92b1-0050c2490048	dibenz[a,h]anthracene	kg
+T	08a91e70-3ddc-11dd-995a-0050c2490048	1,2-dichloroethylene	kg
+T	7068ccbf-9303-4a94-b63c-e8da4fb18afb	methyl lactate	kg
+T	50284652-846d-4ddf-9548-9d992469a13e	β-([1,1'-biphenyl]-4-yloxy)-α-tert-butyl-1H-1,2,4-triazol-1-ethanol	kg
+T	fe0acd60-3ddc-11dd-a82b-0050c2490048	triadimenol	kg
+T	4d9a8790-3ddd-11dd-8fb8-0050c2490048	ethalfluralin	kg
+T	08a91e70-3ddc-11dd-9e78-0050c2490048	dimethipin	kg
+T	9e51fc0f-7fc8-44b6-ac64-c11e7f7de4de	[(3,5,6-trichloropyridin-2-yl)oxy]acetic acid	kg
+T	fd009330-fb96-4fa4-a68b-60750db4707a	chlorpyrifos-methyl	kg
+T	fe0acd60-3ddc-11dd-a929-0050c2490048	CFC-10	kg
+T	fe0acd60-3ddc-11dd-a92b-0050c2490048	CFC-10	kg
+T	fe0acd60-3ddc-11dd-a92d-0050c2490048	CFC-10	kg
+T	fe0acd60-3ddc-11dd-a92f-0050c2490048	CFC-10	kg
+T	fe0acd60-3ddc-11dd-a92e-0050c2490048	CFC-10	kg
+T	fe0acd60-3ddc-11dd-a6ed-0050c2490048	tributyltin oxide	kg
+T	4d9a8790-3ddd-11dd-909d-0050c2490048	parathion	kg
+T	fe0acd60-3ddc-11dd-a2b0-0050c2490048	benzo[a]anthracene	kg
+T	fe0acd60-3ddc-11dd-a2b4-0050c2490048	benzo[a]anthracene	kg
+T	fe0acd60-3ddc-11dd-a2b8-0050c2490048	benzo[a]anthracene	kg
+T	d86c61e4-6555-11dd-ad8b-0800200c9a66	cyanide	kg
+T	d86c88c0-6555-11dd-ad8b-0800200c9a66	cyanide	kg
+T	d86c61e8-6555-11dd-ad8b-0800200c9a66	cyanide	kg
+T	fe0acd60-3ddc-11dd-a7d8-0050c2490048	cyanide	kg
+T	fe0acd60-3ddc-11dd-a7db-0050c2490048	cyanide	kg
+T	fe0acd60-3ddc-11dd-a7da-0050c2490048	cyanide	kg
+T	9abf6aa9-c299-47ae-b9d7-539d65107fd8	urea	kg
+T	fe0acd60-3ddc-11dd-a8ce-0050c2490048	metalaxil	kg
+T	4d9a8790-3ddd-11dd-8cfc-0050c2490048	cymoxanil	kg
+T	fe0acd60-3ddc-11dd-a445-0050c2490048	diethyl ether	kg
+T	08a91e70-3ddc-11dd-93c3-0050c2490048	acetamide	kg
+T	4d9a8790-3ddd-11dd-9b7c-0050c2490048	dimethoate	kg
+T	fe0acd60-3ddc-11dd-ab48-0050c2490048	propiconazole	kg
+T	fe0acd60-3ddc-11dd-a29a-0050c2490048	pentachlorobenzene	kg
+T	fe0acd60-3ddc-11dd-a29c-0050c2490048	pentachlorobenzene	kg
+T	fe0acd60-3ddc-11dd-a29e-0050c2490048	pentachlorobenzene	kg
+T	fe0acd60-3ddc-11dd-a2a0-0050c2490048	pentachlorobenzene	kg
+T	4d9a8790-3ddd-11dd-8e2a-0050c2490048	aniline	kg
+T	4d9a8790-3ddd-11dd-9af4-0050c2490048	aniline	kg
+T	fe0acd60-3ddc-11dd-aa6e-0050c2490048	carbaryl	kg
+T	08a91e70-3ddc-11dd-9349-0050c2490048	ethanol	kg
+T	08a91e70-3ddc-11dd-934b-0050c2490048	ethanol	kg
+T	fe0acd60-3ddc-11dd-a3f0-0050c2490048	ethanol	kg
+T	fe0acd60-3ddc-11dd-a3f1-0050c2490048	ethanol	kg
+T	08a91e70-3ddc-11dd-9424-0050c2490048	formic acid	kg
+T	08a91e70-3ddc-11dd-9426-0050c2490048	formic acid	kg
+T	08a91e70-3ddc-11dd-9427-0050c2490048	formic acid	kg
+T	d86c88e9-6555-11dd-ad8b-0800200c9a66	formic acid	kg
+T	08a91e70-3ddc-11dd-92c3-0050c2490048	acetic acid	kg
+T	08a91e70-3ddc-11dd-92c5-0050c2490048	acetic acid	kg
+T	08a91e70-3ddc-11dd-92c6-0050c2490048	acetic acid	kg
+T	08a91e70-3ddc-11dd-92c7-0050c2490048	acetic acid	kg
+T	08a91e70-3ddc-11dd-951d-0050c2490048	acetic acid	kg
+T	08a91e70-3ddc-11dd-9dab-0050c2490048	chlorsulfuron	kg
+T	fe0acd60-3ddc-11dd-a31a-0050c2490048	esfenvalerate	kg
+T	6614a56b-f554-45e1-bed2-16fac9da24e0	1-[2-(2,4-dichlorophenyl)pentyl]-1H-1,2,4-triazole	kg
+T	4d9a8790-3ddd-11dd-8e08-0050c2490048	flutolanil	kg
+T	4d9a8790-3ddd-11dd-90f1-0050c2490048	fenoxaprop-ethyl	kg
+T	4d9a8790-3ddd-11dd-9bbe-0050c2490048	tralomethrin	kg
+T	4c97ead3-db45-422d-ab51-66601b9b1ee0	choline chloride	kg
+T	fe0acd60-3ddc-11dd-a935-0050c2490048	methanol	kg
+T	fe0acd60-3ddc-11dd-a937-0050c2490048	methanol	kg
+T	fe0acd60-3ddc-11dd-a938-0050c2490048	methanol	kg
+T	d86c88f5-6555-11dd-ad8b-0800200c9a66	methanol	kg
+T	fe0acd60-3ddc-11dd-a939-0050c2490048	methanol	kg
+T	fe0acd60-3ddc-11dd-a93d-0050c2490048	methanol	kg
+T	fe0acd60-3ddc-11dd-a93b-0050c2490048	methanol	kg
+T	fe0acd60-3ddc-11dd-a843-0050c2490048	isopropanol	kg
+T	fe0acd60-3ddc-11dd-a845-0050c2490048	isopropanol	kg
+T	fe0acd60-3ddc-11dd-a847-0050c2490048	isopropanol	kg
+T	08a91e70-3ddc-11dd-9520-0050c2490048	acetone	kg
+T	08a91e70-3ddc-11dd-9522-0050c2490048	acetone	kg
+T	08a91e70-3ddc-11dd-9523-0050c2490048	acetone	kg
+T	08a91e70-3ddc-11dd-9524-0050c2490048	acetone	kg
+T	08a91e70-3ddc-11dd-919f-0050c2490048	acetone	kg
+T	fe0acd60-3ddc-11dd-af00-0050c2490048	chloroform	kg
+T	fe0acd60-3ddc-11dd-af02-0050c2490048	chloroform	kg
+T	08a91e70-3ddc-11dd-9642-0050c2490048	chloroform	kg
+T	08a91e70-3ddc-11dd-9643-0050c2490048	chloroform	kg
+T	08a91e70-3ddc-11dd-9645-0050c2490048	chloroform	kg
+T	08a91e70-3ddc-11dd-a009-0050c2490048	metazachlor	kg
+T	08a91e70-3ddc-11dd-93b6-0050c2490048	fenpropidin	kg
+T	08a91e70-3ddc-11dd-97d1-0050c2490048	prochloraz	kg
+T	a19c0cee-e251-11e6-bf01-fe55135034f3	PFC-41-12	kg
+T	fe0acd60-3ddc-11dd-acdb-0050c2490048	dimethyl formamide	kg
+T	08a91e70-3ddc-11dd-a03e-0050c2490048	cyfluthrin	kg
+T	fe0acd60-3ddc-11dd-a3b6-0050c2490048	tributyltin	kg
+T	fe0acd60-3ddc-11dd-a3b8-0050c2490048	tributyltin	kg
+T	ca40df09-f9a7-410f-b878-3e549667d1c9	monocrotophos	kg
+T	afc27706-328f-4ff0-8b52-d877d4174361	buprofezin	kg
+T	08a91e70-3ddc-11dd-9409-0050c2490048	fluroxypyr	kg
+T	08a91e70-3ddc-11dd-932a-0050c2490048	mefenoxam	kg
+T	08a91e70-3ddc-11dd-9d16-0050c2490048	propanil	kg
+T	fe0acd60-3ddc-11dd-ab36-0050c2490048	n-propanol	kg
+T	fe0acd60-3ddc-11dd-ab38-0050c2490048	n-propanol	kg
+T	d86cafd6-6555-11dd-ad8b-0800200c9a66	n-propanol	kg
+T	d86b9e88-6555-11dd-ad8b-0800200c9a66	butanol	kg
+T	d86c3aa7-6555-11dd-ad8b-0800200c9a66	butanol	kg
+T	d86becac-6555-11dd-ad8b-0800200c9a66	butanol	kg
+T	08a91e70-3ddc-11dd-90e6-0050c2490048	butanol	kg
+T	9758dad7-53a4-4b38-9404-b6db9cb28c8b	pentan-1-ol	kg
+T	09183939-8fb4-4c8a-835f-85026db3cd78	pentan-1-ol	kg
+T	08a91e70-3ddc-11dd-9206-0050c2490048	benzene	kg
+T	4d9a8790-3ddd-11dd-9ccb-0050c2490048	benzene	kg
+T	4d9a8790-3ddd-11dd-9cc9-0050c2490048	benzene	kg
+T	d86cafdf-6555-11dd-ad8b-0800200c9a66	HCFC-140	kg
+T	4d9a8790-3ddd-11dd-925c-0050c2490048	HCFC-140	kg
+T	4d9a8790-3ddd-11dd-925d-0050c2490048	HCFC-140	kg
+T	4d9a8790-3ddd-11dd-925f-0050c2490048	HCFC-140	kg
+T	08a91e70-3ddc-11dd-93a9-0050c2490048	fenoxaprop-p-ethyl	kg
+T	5b31de49-56f1-4b52-ab9f-3b811e091eb2	5-[2-chloro-4-(trifluoromethyl)phenoxy]-N-(methylsulphonyl)-2-nitrobenzamide	kg
+T	fe0acd60-3ddc-11dd-a0bb-0050c2490048	prometryn	kg
+T	4d9a8790-3ddd-11dd-984a-0050c2490048	phosmet	kg
+T	fe0acd60-3ddc-11dd-a8ef-0050c2490048	Halon-1001	kg
+T	4d9a8790-3ddd-11dd-9219-0050c2490048	ethane	kg
+T	4d9a8790-3ddd-11dd-921b-0050c2490048	ethane	kg
+T	4d9a8790-3ddd-11dd-921c-0050c2490048	ethane	kg
+T	fe0acd60-3ddc-11dd-a47d-0050c2490048	ethylene	kg
+T	fe0acd60-3ddc-11dd-9ee0-0050c2490048	ethylene	kg
+T	08a91e70-3ddc-11dd-9381-0050c2490048	ethylene	kg
+T	08a91e70-3ddc-11dd-9382-0050c2490048	ethylene	kg
+T	08a91e70-3ddc-11dd-9383-0050c2490048	ethylene	kg
+T	08a91e70-3ddc-11dd-9385-0050c2490048	ethylene	kg
+T	4d9a8790-3ddd-11dd-911f-0050c2490048	acetylene	kg
+T	4d9a8790-3ddd-11dd-9121-0050c2490048	acetylene	kg
+T	4d9a8790-3ddd-11dd-9122-0050c2490048	acetylene	kg
+T	4d9a8790-3ddd-11dd-9123-0050c2490048	acetylene	kg
+T	08a91e70-3ddc-11dd-9677-0050c2490048	chloromethane	kg
+T	08a91e70-3ddc-11dd-9679-0050c2490048	chloromethane	kg
+T	08a91e70-3ddc-11dd-967a-0050c2490048	chloromethane	kg
+T	08a91e70-3ddc-11dd-967b-0050c2490048	chloromethane	kg
+T	08a91e70-3ddc-11dd-967d-0050c2490048	chloromethane	kg
+T	fe0acd60-3ddc-11dd-a954-0050c2490048	methylamine	kg
+T	fe0acd60-3ddc-11dd-a956-0050c2490048	methylamine	kg
+T	d86cd6e1-6555-11dd-ad8b-0800200c9a66	methylamine	kg
+T	d86cd6e6-6555-11dd-ad8b-0800200c9a66	methylamine	kg
+T	fe0acd60-3ddc-11dd-a6ba-0050c2490048	hydrocyanic acid	kg
+T	fe0acd60-3ddc-11dd-a6be-0050c2490048	hydrocyanic acid	kg
+T	fe0acd60-3ddc-11dd-9e59-0050c2490048	methyl mercaptan	kg
+T	fe0acd60-3ddc-11dd-aae9-0050c2490048	propane	kg
+T	fe0acd60-3ddc-11dd-aaeb-0050c2490048	propane	kg
+T	08a91e70-3ddc-11dd-9124-0050c2490048	propane	kg
+T	fe0acd60-3ddc-11dd-a4e9-0050c2490048	sethoxydim	kg
+T	fe0acd60-3ddc-11dd-abcc-0050c2490048	aclonifen	kg
+T	fe0acd60-3ddc-11dd-afdf-0050c2490048	metsulfuron-methyl	kg
+T	fe0acd60-3ddc-11dd-a730-0050c2490048	aluminium	kg
+T	fe0acd60-3ddc-11dd-a731-0050c2490048	aluminium	kg
+T	fe0acd60-3ddc-11dd-a72f-0050c2490048	aluminium	kg
+T	fe0acd60-3ddc-11dd-a736-0050c2490048	aluminium	kg
+T	fe0acd60-3ddc-11dd-a734-0050c2490048	aluminium	kg
+T	fe0acd60-3ddc-11dd-a733-0050c2490048	aluminium	kg
+T	fe0acd60-3ddc-11dd-a72c-0050c2490048	aluminium	kg
+T	fe0acd60-3ddc-11dd-a735-0050c2490048	aluminium	kg
+T	fe0acd60-3ddc-11dd-a72d-0050c2490048	aluminium	kg
+T	08a91e70-3ddc-11dd-9593-0050c2490048	iron	kg
+T	08a91e70-3ddc-11dd-9594-0050c2490048	iron	kg
+T	08a91e70-3ddc-11dd-9592-0050c2490048	iron	kg
+T	08a91e70-3ddc-11dd-9599-0050c2490048	iron	kg
+T	08a91e70-3ddc-11dd-9597-0050c2490048	iron	kg
+T	08a91e70-3ddc-11dd-9596-0050c2490048	iron	kg
+T	fe0acd60-3ddc-11dd-a7fc-0050c2490048	iron	kg
+T	08a91e70-3ddc-11dd-9598-0050c2490048	iron	kg
+T	08a91e70-3ddc-11dd-9590-0050c2490048	iron	kg
+T	290550fd-6556-11dd-ad8b-0800200c9a66	lead	kg
+T	4d9a8790-3ddd-11dd-91dd-0050c2490048	lead	kg
+T	4d9a8790-3ddd-11dd-91e4-0050c2490048	lead	kg
+T	4d9a8790-3ddd-11dd-91e2-0050c2490048	lead	kg
+T	4d9a8790-3ddd-11dd-91e1-0050c2490048	lead	kg
+T	4d9a8790-3ddd-11dd-91e3-0050c2490048	lead	kg
+T	fe0acd60-3ddc-11dd-a97e-0050c2490048	lead	kg
+T	fe0acd60-3ddc-11dd-a85c-0050c2490048	lithium	kg
+T	fe0acd60-3ddc-11dd-a85e-0050c2490048	lithium	kg
+T	fe0acd60-3ddc-11dd-a862-0050c2490048	lithium	kg
+T	fe0acd60-3ddc-11dd-a860-0050c2490048	lithium	kg
+T	fe0acd60-3ddc-11dd-a859-0050c2490048	lithium	kg
+T	fe0acd60-3ddc-11dd-aa34-0050c2490048	lithium	kg
+T	29055100-6556-11dd-ad8b-0800200c9a66	magnesium	kg
+T	29055106-6556-11dd-ad8b-0800200c9a66	magnesium	kg
+T	29055104-6556-11dd-ad8b-0800200c9a66	magnesium	kg
+T	29055101-6556-11dd-ad8b-0800200c9a66	magnesium	kg
+T	fe0acd60-3ddc-11dd-aabf-0050c2490048	magnesium	kg
+T	fe0acd60-3ddc-11dd-aac2-0050c2490048	magnesium	kg
+T	fe0acd60-3ddc-11dd-aac1-0050c2490048	magnesium	kg
+T	fe0acd60-3ddc-11dd-aac0-0050c2490048	magnesium	kg
+T	290550ff-6556-11dd-ad8b-0800200c9a66	magnesium	kg
+T	29055103-6556-11dd-ad8b-0800200c9a66	magnesium	kg
+T	fe0acd60-3ddc-11dd-aac3-0050c2490048	magnesium	kg
+T	08a91e70-3ddc-11dd-9bc7-0050c2490048	manganese	kg
+T	08a91e70-3ddc-11dd-9bc9-0050c2490048	manganese	kg
+T	29055108-6556-11dd-ad8b-0800200c9a66	manganese	kg
+T	08a91e70-3ddc-11dd-9bc8-0050c2490048	manganese	kg
+T	08a91e70-3ddc-11dd-9bca-0050c2490048	manganese	kg
+T	fe0acd60-3ddc-11dd-af15-0050c2490048	manganese	kg
+T	08a91e70-3ddc-11dd-9bcc-0050c2490048	manganese	kg
+T	08a91e70-3ddc-11dd-9bcb-0050c2490048	manganese	kg
+T	08a91e70-3ddc-11dd-9bc5-0050c2490048	manganese	kg
+T	08a91e70-3ddc-11dd-9bcd-0050c2490048	manganese	kg
+T	08a91e70-3ddc-11dd-9bc6-0050c2490048	manganese	kg
+T	fe0acd60-3ddc-11dd-9e5c-0050c2490048	manganese	kg
+T	29055109-6556-11dd-ad8b-0800200c9a66	mercury	kg
+T	fe0acd60-3ddc-11dd-a8c5-0050c2490048	mercury	kg
+T	fe0acd60-3ddc-11dd-a8cc-0050c2490048	mercury	kg
+T	fe0acd60-3ddc-11dd-a8ca-0050c2490048	mercury	kg
+T	fe0acd60-3ddc-11dd-a8c9-0050c2490048	mercury	kg
+T	fe0acd60-3ddc-11dd-a8cb-0050c2490048	mercury	kg
+T	08a91e70-3ddc-11dd-95f9-0050c2490048	mercury	kg
+T	fe0acd60-3ddc-11dd-a75d-0050c2490048	molybdenum	kg
+T	fe0acd60-3ddc-11dd-a75f-0050c2490048	molybdenum	kg
+T	fe0acd60-3ddc-11dd-a760-0050c2490048	molybdenum	kg
+T	fe0acd60-3ddc-11dd-a75e-0050c2490048	molybdenum	kg
+T	fe0acd60-3ddc-11dd-a761-0050c2490048	molybdenum	kg
+T	fe0acd60-3ddc-11dd-ac33-0050c2490048	molybdenum	kg
+T	fe0acd60-3ddc-11dd-ac31-0050c2490048	molybdenum	kg
+T	fe0acd60-3ddc-11dd-a762-0050c2490048	molybdenum	kg
+T	fe0acd60-3ddc-11dd-a75b-0050c2490048	molybdenum	kg
+T	fe0acd60-3ddc-11dd-ac32-0050c2490048	molybdenum	kg
+T	fe0acd60-3ddc-11dd-a75c-0050c2490048	molybdenum	kg
+T	fe0acd60-3ddc-11dd-a2be-0050c2490048	molybdenum	kg
+T	2905510b-6556-11dd-ad8b-0800200c9a66	nickel	kg
+T	08a91e70-3ddc-11dd-96c9-0050c2490048	nickel	kg
+T	08a91e70-3ddc-11dd-96d0-0050c2490048	nickel	kg
+T	08a91e70-3ddc-11dd-96ce-0050c2490048	nickel	kg
+T	08a91e70-3ddc-11dd-96cd-0050c2490048	nickel	kg
+T	08a91e70-3ddc-11dd-96cf-0050c2490048	nickel	kg
+T	08a91e70-3ddc-11dd-96c7-0050c2490048	nickel	kg
+T	e2fb2bc2-6555-11dd-ad8b-0800200c9a66	palladium	kg
+T	041fab30-6556-11dd-ad8b-0800200c9a66	platinum	kg
+T	fe0acd60-3ddc-11dd-aa93-0050c2490048	plutonium	kBq
+T	041ff933-6556-11dd-ad8b-0800200c9a66	potassium	kg
+T	1729c87c-6556-11dd-ad8b-0800200c9a66	rhenium	kg
+T	af9bb66c-6341-4df4-8fbb-9820b6988016	Silicon	kg
+T	380a7a76-9788-4246-b256-6940922549b6	Silicon	kg
+T	dd57e0e5-dc8d-4489-a752-4a756d5bb880	Silicon	kg
+T	28369627-b2d2-4e79-a86c-0a0b3b06dfb0	Silicon	kg
+T	8b2a2059-9415-47c3-af53-4b62968240f5	Silicon	kg
+T	960cfc2d-d4b3-4f9b-8e81-b01fd84ad85a	Silicon	kg
+T	33c7b302-b29b-4a19-b8dc-0a8999f15419	Silicon	kg
+T	079ae29a-6951-4332-b6fa-ecb7bcab4b9c	Silicon	kg
+T	a6ac16db-de27-4dae-86f2-26ceeaeb582d	Silicon	kg
+T	af3d89b4-b895-4b9b-a3b6-47093c49c368	Silicon	kg
+T	172a8bf6-6556-11dd-ad8b-0800200c9a66	silicon	kg
+T	fe0acd60-3ddc-11dd-abf6-0050c2490048	silver	kg
+T	fe0acd60-3ddc-11dd-abf8-0050c2490048	silver	kg
+T	fe0acd60-3ddc-11dd-abf9-0050c2490048	silver	kg
+T	fe0acd60-3ddc-11dd-abf7-0050c2490048	silver	kg
+T	fe0acd60-3ddc-11dd-abfa-0050c2490048	silver	kg
+T	fe0acd60-3ddc-11dd-abfe-0050c2490048	silver	kg
+T	fe0acd60-3ddc-11dd-abfc-0050c2490048	silver	kg
+T	fe0acd60-3ddc-11dd-abfb-0050c2490048	silver	kg
+T	fe0acd60-3ddc-11dd-abf5-0050c2490048	silver	kg
+T	172ab2d8-6556-11dd-ad8b-0800200c9a66	silver	kg
+T	fe0acd60-3ddc-11dd-ac0a-0050c2490048	strontium	kg
+T	fe0acd60-3ddc-11dd-ac0c-0050c2490048	strontium	kg
+T	fe0acd60-3ddc-11dd-ac0d-0050c2490048	strontium	kg
+T	fe0acd60-3ddc-11dd-ac0b-0050c2490048	strontium	kg
+T	fe0acd60-3ddc-11dd-ac0e-0050c2490048	strontium	kg
+T	4d9a8790-3ddd-11dd-9267-0050c2490048	strontium	kg
+T	4d9a8790-3ddd-11dd-9265-0050c2490048	strontium	kg
+T	4d9a8790-3ddd-11dd-9264-0050c2490048	strontium	kg
+T	fe0acd60-3ddc-11dd-ac08-0050c2490048	strontium	kg
+T	4d9a8790-3ddd-11dd-9266-0050c2490048	strontium	kg
+T	fe0acd60-3ddc-11dd-ac09-0050c2490048	strontium	kg
+T	1f314b75-6556-11dd-ad8b-0800200c9a66	tantalum	kg
+T	08a91e70-3ddc-11dd-9963-0050c2490048	thallium	kg
+T	08a91e70-3ddc-11dd-9965-0050c2490048	thallium	kg
+T	08a91e70-3ddc-11dd-9966-0050c2490048	thallium	kg
+T	08a91e70-3ddc-11dd-9967-0050c2490048	thallium	kg
+T	08a91e70-3ddc-11dd-9969-0050c2490048	thallium	kg
+T	08a91e70-3ddc-11dd-9968-0050c2490048	thallium	kg
+T	08a91e70-3ddc-11dd-99bb-0050c2490048	tin	kg
+T	08a91e70-3ddc-11dd-998d-0050c2490048	tin	kg
+T	08a91e70-3ddc-11dd-998e-0050c2490048	tin	kg
+T	08a91e70-3ddc-11dd-998c-0050c2490048	tin	kg
+T	08a91e70-3ddc-11dd-998f-0050c2490048	tin	kg
+T	08a91e70-3ddc-11dd-9993-0050c2490048	tin	kg
+T	08a91e70-3ddc-11dd-9991-0050c2490048	tin	kg
+T	08a91e70-3ddc-11dd-9990-0050c2490048	tin	kg
+T	08a91e70-3ddc-11dd-99b9-0050c2490048	tin	kg
+T	08a91e70-3ddc-11dd-99ba-0050c2490048	tin	kg
+T	29068976-6556-11dd-ad8b-0800200c9a66	tin	kg
+T	08a91e70-3ddc-11dd-9996-0050c2490048	titanium	kg
+T	08a91e70-3ddc-11dd-9998-0050c2490048	titanium	kg
+T	08a91e70-3ddc-11dd-9999-0050c2490048	titanium	kg
+T	08a91e70-3ddc-11dd-9997-0050c2490048	titanium	kg
+T	08a91e70-3ddc-11dd-999a-0050c2490048	titanium	kg
+T	08a91e70-3ddc-11dd-999e-0050c2490048	titanium	kg
+T	08a91e70-3ddc-11dd-999c-0050c2490048	titanium	kg
+T	08a91e70-3ddc-11dd-999b-0050c2490048	titanium	kg
+T	08a91e70-3ddc-11dd-9994-0050c2490048	titanium	kg
+T	08a91e70-3ddc-11dd-9995-0050c2490048	titanium	kg
+T	2906898f-6556-11dd-ad8b-0800200c9a66	titanium	kg
+T	29057833-6556-11dd-ad8b-0800200c9a66	tungsten	kg
+T	29057830-6556-11dd-ad8b-0800200c9a66	tungsten	kg
+T	4d9a8790-3ddd-11dd-969d-0050c2490048	tungsten	kg
+T	4d9a8790-3ddd-11dd-969e-0050c2490048	tungsten	kg
+T	08a91e70-3ddc-11dd-9689-0050c2490048	antimony	kg
+T	08a91e70-3ddc-11dd-968b-0050c2490048	antimony	kg
+T	08a91e70-3ddc-11dd-968c-0050c2490048	antimony	kg
+T	08a91e70-3ddc-11dd-968a-0050c2490048	antimony	kg
+T	08a91e70-3ddc-11dd-968d-0050c2490048	antimony	kg
+T	08a91e70-3ddc-11dd-91d2-0050c2490048	antimony	kg
+T	08a91e70-3ddc-11dd-968e-0050c2490048	antimony	kg
+T	08a91e70-3ddc-11dd-9687-0050c2490048	antimony	kg
+T	08a91e70-3ddc-11dd-91d3-0050c2490048	antimony	kg
+T	08a91e70-3ddc-11dd-9688-0050c2490048	antimony	kg
+T	08a91e70-3ddc-11dd-91d5-0050c2490048	antimony	kg
+T	08a91e70-3ddc-11dd-91d7-0050c2490048	arsenic	kg
+T	08a91e70-3ddc-11dd-91d8-0050c2490048	arsenic	kg
+T	08a91e70-3ddc-11dd-91e3-0050c2490048	arsenic	kg
+T	08a91e70-3ddc-11dd-91e1-0050c2490048	arsenic	kg
+T	08a91e70-3ddc-11dd-91e0-0050c2490048	arsenic	kg
+T	08a91e70-3ddc-11dd-91e2-0050c2490048	arsenic	kg
+T	08a91e70-3ddc-11dd-91d6-0050c2490048	arsenic	kg
+T	fe0acd60-3ddc-11dd-a800-0050c2490048	barium	kg
+T	fe0acd60-3ddc-11dd-a802-0050c2490048	barium	kg
+T	fe0acd60-3ddc-11dd-a803-0050c2490048	barium	kg
+T	fe0acd60-3ddc-11dd-a801-0050c2490048	barium	kg
+T	fe0acd60-3ddc-11dd-a804-0050c2490048	barium	kg
+T	4d9a8790-3ddd-11dd-96ca-0050c2490048	barium	kg
+T	fe0acd60-3ddc-11dd-a806-0050c2490048	barium	kg
+T	fe0acd60-3ddc-11dd-a805-0050c2490048	barium	kg
+T	fe0acd60-3ddc-11dd-a7fe-0050c2490048	barium	kg
+T	fe0acd60-3ddc-11dd-a807-0050c2490048	barium	kg
+T	fe0acd60-3ddc-11dd-a7ff-0050c2490048	barium	kg
+T	4d9a8790-3ddd-11dd-9d8b-0050c2490048	beryllium	kg
+T	4d9a8790-3ddd-11dd-9d8d-0050c2490048	beryllium	kg
+T	4d9a8790-3ddd-11dd-9d8e-0050c2490048	beryllium	kg
+T	4d9a8790-3ddd-11dd-9d8c-0050c2490048	beryllium	kg
+T	fe0acd60-3ddc-11dd-a78f-0050c2490048	beryllium	kg
+T	fe0acd60-3ddc-11dd-a793-0050c2490048	beryllium	kg
+T	fe0acd60-3ddc-11dd-a791-0050c2490048	beryllium	kg
+T	fe0acd60-3ddc-11dd-a790-0050c2490048	beryllium	kg
+T	fe0acd60-3ddc-11dd-a792-0050c2490048	beryllium	kg
+T	08a91e70-3ddc-11dd-a0f7-0050c2490048	boron	kg
+T	08a91e70-3ddc-11dd-a0f9-0050c2490048	boron	kg
+T	08a91e70-3ddc-11dd-a0fa-0050c2490048	boron	kg
+T	08a91e70-3ddc-11dd-a0f8-0050c2490048	boron	kg
+T	08a91e70-3ddc-11dd-a0fb-0050c2490048	boron	kg
+T	08a91e70-3ddc-11dd-a0fe-0050c2490048	boron	kg
+T	08a91e70-3ddc-11dd-a0fd-0050c2490048	boron	kg
+T	08a91e70-3ddc-11dd-a0fc-0050c2490048	boron	kg
+T	29059f1d-6556-11dd-ad8b-0800200c9a66	boron	kg
+T	29059f1f-6556-11dd-ad8b-0800200c9a66	boron	kg
+T	29059f20-6556-11dd-ad8b-0800200c9a66	boron	kg
+T	fe0acd60-3ddc-11dd-ae95-0050c2490048	boron	kg
+T	29059f21-6556-11dd-ad8b-0800200c9a66	cadmium	kg
+T	fe0acd60-3ddc-11dd-a28d-0050c2490048	cadmium	kg
+T	fe0acd60-3ddc-11dd-a294-0050c2490048	cadmium	kg
+T	fe0acd60-3ddc-11dd-a292-0050c2490048	cadmium	kg
+T	fe0acd60-3ddc-11dd-a291-0050c2490048	cadmium	kg
+T	fe0acd60-3ddc-11dd-a293-0050c2490048	cadmium	kg
+T	08a91e70-3ddc-11dd-9673-0050c2490048	cadmium	kg
+T	4d9a8790-3ddd-11dd-9b27-0050c2490048	cesium	kg
+T	4d9a8790-3ddd-11dd-9b2a-0050c2490048	cesium	kg
+T	29059f2a-6556-11dd-ad8b-0800200c9a66	chromium	kg
+T	08a91e70-3ddc-11dd-9f77-0050c2490048	chromium	kg
+T	08a91e70-3ddc-11dd-9f75-0050c2490048	chromium	kg
+T	08a91e70-3ddc-11dd-9f76-0050c2490048	chromium	kg
+T	08a91e70-3ddc-11dd-9acb-0050c2490048	chromium	kg
+T	08a91e70-3ddc-11dd-9283-0050c2490048	cobalt	kg
+T	08a91e70-3ddc-11dd-9285-0050c2490048	cobalt	kg
+T	fe0acd60-3ddc-11dd-a4ed-0050c2490048	cobalt	kg
+T	08a91e70-3ddc-11dd-9284-0050c2490048	cobalt	kg
+T	fe0acd60-3ddc-11dd-a4ee-0050c2490048	cobalt	kg
+T	fe0acd60-3ddc-11dd-a4f2-0050c2490048	cobalt	kg
+T	fe0acd60-3ddc-11dd-a4f0-0050c2490048	cobalt	kg
+T	fe0acd60-3ddc-11dd-a4ef-0050c2490048	cobalt	kg
+T	08a91e70-3ddc-11dd-a28e-0050c2490048	cobalt	kg
+T	fe0acd60-3ddc-11dd-a4f1-0050c2490048	cobalt	kg
+T	08a91e70-3ddc-11dd-9282-0050c2490048	cobalt	kg
+T	fe0acd60-3ddc-11dd-a4f3-0050c2490048	cobalt	kg
+T	29059f2c-6556-11dd-ad8b-0800200c9a66	copper	kg
+T	fe0acd60-3ddc-11dd-a7a1-0050c2490048	copper	kg
+T	4d9a8790-3ddd-11dd-96d1-0050c2490048	copper	kg
+T	4d9a8790-3ddd-11dd-96cf-0050c2490048	copper	kg
+T	4d9a8790-3ddd-11dd-96ce-0050c2490048	copper	kg
+T	4d9a8790-3ddd-11dd-96d0-0050c2490048	copper	kg
+T	fe0acd60-3ddc-11dd-a79f-0050c2490048	copper	kg
+T	08a91e70-3ddc-11dd-9438-0050c2490048	gallium	kg
+T	fe0acd60-3ddc-11dd-a2bf-0050c2490048	gold	kg
+T	4d9a8790-3ddd-11dd-8dba-0050c2490048	vanadium	kg
+T	4d9a8790-3ddd-11dd-8dbc-0050c2490048	vanadium	kg
+T	4d9a8790-3ddd-11dd-8dbd-0050c2490048	vanadium	kg
+T	4d9a8790-3ddd-11dd-8dbb-0050c2490048	vanadium	kg
+T	4d9a8790-3ddd-11dd-8dbe-0050c2490048	vanadium	kg
+T	4d9a8790-3ddd-11dd-8dc2-0050c2490048	vanadium	kg
+T	4d9a8790-3ddd-11dd-8dc0-0050c2490048	vanadium	kg
+T	4d9a8790-3ddd-11dd-8dbf-0050c2490048	vanadium	kg
+T	4d9a8790-3ddd-11dd-8db8-0050c2490048	vanadium	kg
+T	4d9a8790-3ddd-11dd-8dc1-0050c2490048	vanadium	kg
+T	4d9a8790-3ddd-11dd-8db9-0050c2490048	vanadium	kg
+T	3e4d5086-6556-11dd-ad8b-0800200c9a66	vanadium	kg
+T	2905c623-6556-11dd-ad8b-0800200c9a66	zinc	kg
+T	08a91e70-3ddc-11dd-94e4-0050c2490048	zinc	kg
+T	08a91e70-3ddc-11dd-94eb-0050c2490048	zinc	kg
+T	08a91e70-3ddc-11dd-94e9-0050c2490048	zinc	kg
+T	08a91e70-3ddc-11dd-94e8-0050c2490048	zinc	kg
+T	08a91e70-3ddc-11dd-94ea-0050c2490048	zinc	kg
+T	08a91e70-3ddc-11dd-94f7-0050c2490048	zirconium	kg
+T	64b1f56c-6556-11dd-ad8b-0800200c9a66	zirconium	kg
+T	2905c62d-6556-11dd-ad8b-0800200c9a66	calcium	kg
+T	2905c632-6556-11dd-ad8b-0800200c9a66	calcium	kg
+T	2905c630-6556-11dd-ad8b-0800200c9a66	calcium	kg
+T	2905c62e-6556-11dd-ad8b-0800200c9a66	calcium	kg
+T	fe0acd60-3ddc-11dd-a296-0050c2490048	calcium	kg
+T	08a91e70-3ddc-11dd-9234-0050c2490048	calcium	kg
+T	08a91e70-3ddc-11dd-9233-0050c2490048	calcium	kg
+T	fe0acd60-3ddc-11dd-a297-0050c2490048	calcium	kg
+T	2905c62c-6556-11dd-ad8b-0800200c9a66	calcium	kg
+T	08a91e70-3ddc-11dd-a307-0050c2490048	calcium	kg
+T	2905c631-6556-11dd-ad8b-0800200c9a66	calcium	kg
+T	08a91e70-3ddc-11dd-94d5-0050c2490048	indium	kg
+T	4d9a8790-3ddd-11dd-96ec-0050c2490048	sulfur trioxide	kg
+T	fe0acd60-3ddc-11dd-ac53-0050c2490048	sulfur trioxide	kg
+T	fe0acd60-3ddc-11dd-ac55-0050c2490048	sulfur trioxide	kg
+T	08a91e70-3ddc-11dd-93b4-0050c2490048	fenpiclonil	kg
+T	fe0acd60-3ddc-11dd-a3a4-0050c2490048	chloroethane	kg
+T	fe0acd60-3ddc-11dd-a3a6-0050c2490048	chloroethane	kg
+T	4d9a8790-3ddd-11dd-8fcb-0050c2490048	chloroethane	kg
+T	08a91e70-3ddc-11dd-9f55-0050c2490048	chloroethane	kg
+T	fe0acd60-3ddc-11dd-a492-0050c2490048	vinyl chloride	kg
+T	fe0acd60-3ddc-11dd-a494-0050c2490048	vinyl chloride	kg
+T	fe0acd60-3ddc-11dd-a496-0050c2490048	vinyl chloride	kg
+T	fe0acd60-3ddc-11dd-a498-0050c2490048	vinyl chloride	kg
+T	fe0acd60-3ddc-11dd-a497-0050c2490048	vinyl chloride	kg
+T	08a91e70-3ddc-11dd-936e-0050c2490048	ethyl amine	kg
+T	e2fa6871-6555-11dd-ad8b-0800200c9a66	ethyl amine	kg
+T	fe0acd60-3ddc-11dd-ad7e-0050c2490048	acetonitrile	kg
+T	fe0acd60-3ddc-11dd-ad81-0050c2490048	acetonitrile	kg
+T	fe0acd60-3ddc-11dd-ad82-0050c2490048	acetonitrile	kg
+T	fe0acd60-3ddc-11dd-a7a5-0050c2490048	acetaldehyde	kg
+T	fe0acd60-3ddc-11dd-a7a7-0050c2490048	acetaldehyde	kg
+T	fe0acd60-3ddc-11dd-a7a8-0050c2490048	acetaldehyde	kg
+T	e2fa6879-6555-11dd-ad8b-0800200c9a66	acetaldehyde	kg
+T	fe0acd60-3ddc-11dd-a7a9-0050c2490048	acetaldehyde	kg
+T	fe0acd60-3ddc-11dd-a7ab-0050c2490048	acetaldehyde	kg
+T	08a91e70-3ddc-11dd-9618-0050c2490048	dichloromethane	kg
+T	08a91e70-3ddc-11dd-961a-0050c2490048	dichloromethane	kg
+T	08a91e70-3ddc-11dd-961b-0050c2490048	dichloromethane	kg
+T	08a91e70-3ddc-11dd-9619-0050c2490048	dichloromethane	kg
+T	08a91e70-3ddc-11dd-961c-0050c2490048	dichloromethane	kg
+T	fe0acd60-3ddc-11dd-9efb-0050c2490048	dichloromethane	kg
+T	4d9a8790-3ddd-11dd-9ca4-0050c2490048	HFC-32	kg
+T	4d9a8790-3ddd-11dd-9ca6-0050c2490048	HFC-32	kg
+T	e8a1d6f2-af35-4a52-8912-cc5961ecdb83	formamide	kg
+T	1997e873-51d5-40cf-a997-06620ca1cbf7	formamide	kg
+T	fe0acd60-3ddc-11dd-a488-0050c2490048	ethylene oxide	kg
+T	08a91e70-3ddc-11dd-938c-0050c2490048	ethylene oxide	kg
+T	08a91e70-3ddc-11dd-938d-0050c2490048	ethylene oxide	kg
+T	e2fa688e-6555-11dd-ad8b-0800200c9a66	ethylene oxide	kg
+T	08a91e70-3ddc-11dd-938e-0050c2490048	ethylene oxide	kg
+T	08a91e70-3ddc-11dd-9390-0050c2490048	ethylene oxide	kg
+T	4d9a8790-3ddd-11dd-9355-0050c2490048	isobutane	kg
+T	341f67d4-0eda-42d8-9aca-ca6b9af04233	isopropylamine	kg
+T	478f031d-d257-4036-ad59-9b5eaefc244a	isopropylamine	kg
+T	db0ffca1-d7ef-43c8-b0c6-621ef4154f6b	1,1-dichloroethane	kg
+T	6de33424-d082-4ef2-8cd8-b17078b12eb8	1,1-dichloroethane	kg
+T	08a91e70-3ddc-11dd-9395-0050c2490048	1,1-dichloroethylene	kg
+T	343c6bab-3b25-4d43-ba73-e2b3cd413fc4	acetyl chloride	kg
+T	08a91e70-3ddc-11dd-9309-0050c2490048	HFC-152a	kg
+T	08a91e70-3ddc-11dd-930b-0050c2490048	HFC-152a	kg
+T	08a91e70-3ddc-11dd-930c-0050c2490048	HFC-152a	kg
+T	08a91e70-3ddc-11dd-965c-0050c2490048	HCFC-21	kg
+T	fe0acd60-3ddc-11dd-a919-0050c2490048	HCFC-21	kg
+T	fe0acd60-3ddc-11dd-a90d-0050c2490048	HCFC-22	kg
+T	fe0acd60-3ddc-11dd-a90f-0050c2490048	HCFC-22	kg
+T	fe0acd60-3ddc-11dd-a910-0050c2490048	HCFC-22	kg
+T	fe0acd60-3ddc-11dd-9e55-0050c2490048	HFC-23	kg
+T	fe0acd60-3ddc-11dd-9e57-0050c2490048	HFC-23	kg
+T	fe0acd60-3ddc-11dd-9e58-0050c2490048	HFC-23	kg
+T	fe0acd60-3ddc-11dd-9e56-0050c2490048	HFC-23	kg
+T	08a91e70-3ddc-11dd-9b45-0050c2490048	trimethylamine	kg
+T	e2fa8f80-6555-11dd-ad8b-0800200c9a66	trimethylamine	kg
+T	08a91e70-3ddc-11dd-989f-0050c2490048	propylene oxide	kg
+T	08a91e70-3ddc-11dd-98a1-0050c2490048	propylene oxide	kg
+T	08a91e70-3ddc-11dd-98a3-0050c2490048	propylene oxide	kg
+T	fe0acd60-3ddc-11dd-ab6b-0050c2490048	propylene oxide	kg
+T	5a30a797-1a37-4fc3-9fd3-304949516f80	Tetramethyl ammonium hydroxide	kg
+T	fe0acd60-3ddc-11dd-a909-0050c2490048	Halon-1301	kg
+T	fe0acd60-3ddc-11dd-a90b-0050c2490048	Halon-1301	kg
+T	fe0acd60-3ddc-11dd-a90c-0050c2490048	Halon-1301	kg
+T	4a035aac-c6e9-43b6-96a6-9f45c93ce28a	tert-butylamine	kg
+T	cff12f64-4450-4c71-a35c-1fb1ba3e2d87	tert-butylamine	kg
+T	fe0acd60-3ddc-11dd-9e51-0050c2490048	CFC-11	kg
+T	fe0acd60-3ddc-11dd-9e53-0050c2490048	CFC-11	kg
+T	fe0acd60-3ddc-11dd-9efe-0050c2490048	CFC-12	kg
+T	08a91e70-3ddc-11dd-9656-0050c2490048	CFC-12	kg
+T	08a91e70-3ddc-11dd-9657-0050c2490048	CFC-12	kg
+T	08a91e70-3ddc-11dd-9612-0050c2490048	CFC-13	kg
+T	08a91e70-3ddc-11dd-9680-0050c2490048	FC-14	kg
+T	08a91e70-3ddc-11dd-9682-0050c2490048	FC-14	kg
+T	3d792c3e-d67c-4539-83a5-0f7b6b238b1c	Methanesulfonic acid	kg
+T	d569e915-a72b-4ddb-93a7-7843324ed4d4	chlorosilane, trimethyl-	kg
+T	61da7b3d-f0a1-4600-8079-83551b71e423	Chlorosilane, trimethyl-	kg
+T	7ba77124-a0e2-4c8d-9f77-cc8d83c5916e	Chlorosilane, trimethyl-	kg
+T	fe0acd60-3ddc-11dd-a7bd-0050c2490048	iodine	kg
+T	fe0acd60-3ddc-11dd-a7bf-0050c2490048	iodine	kg
+T	fe0acd60-3ddc-11dd-a7c0-0050c2490048	iodine	kg
+T	08a91e70-3ddc-11dd-9a79-0050c2490048	dichloroacetylene	kg
+T	08a91e70-3ddc-11dd-9a7b-0050c2490048	dichloroacetylene	kg
+T	4d9a8790-3ddd-11dd-972a-0050c2490048	s-ethyl dipropylthiocarbamate	kg
+T	a3fe3630-a497-45c3-a1ed-7b20f9d6e51a	1,1,2-trichlorotrifluoroethane	kg
+T	ad6ce603-d4a9-4064-80e7-5a6acc818057	1,1,2-trichlorotrifluoroethane	kg
+T	08a91e70-3ddc-11dd-98b3-0050c2490048	CFC-114	kg
+T	fe0acd60-3ddc-11dd-ab9b-0050c2490048	CFC-114	kg
+T	08a91e70-3ddc-11dd-933e-0050c2490048	HFC-116	kg
+T	08a91e70-3ddc-11dd-9340-0050c2490048	HFC-116	kg
+T	08a91e70-3ddc-11dd-93df-0050c2490048	fentin hydroxide	kg
+T	2905c64b-6556-11dd-ad8b-0800200c9a66	hydrogen chloride	kg
+T	08a91e70-3ddc-11dd-97fd-0050c2490048	hydrogen chloride	kg
+T	6ac6aa34-734e-4128-b6a0-ed90dfa233f7	sodium chloride	kg
+T	4c2fea71-c33e-4819-b549-8f577cfb0481	sodium chloride	kg
+T	4d9a8790-3ddd-11dd-9a87-0050c2490048	quizalofop-ethyl	kg
+T	09b39ba3-2ed7-451f-aa90-527d87fe1b67	phosphoric acid	kg
+T	fe0acd60-3ddc-11dd-aab3-0050c2490048	hydrogen fluoride	kg
+T	08a91e70-3ddc-11dd-954b-0050c2490048	ammonia	kg
+T	1f75e701-83a5-40fd-bc72-e65c3c3458a8	sulphuric acid	kg
+T	d73b7194-595b-4ff5-9080-21f5a979059b	sulphuric acid	kg
+T	5648a1a0-ac6b-42f2-a2ef-d10aec10ed19	sulphuric acid	kg
+T	36d9a388-bbf2-487f-8194-6daaa8d0d2be	4-hydroxybenzonitrile	kg
+T	fe89e0fa-8754-4699-bd86-9e0a727e952b	nitric acid	kg
+T	b0f52c57-88d8-4f30-b121-50a8aa1d3cc9	nitric acid	kg
+T	2905c658-6556-11dd-ad8b-0800200c9a66	sulfur	kg
+T	08a91e70-3ddc-11dd-9926-0050c2490048	sulfur	kg
+T	fe0acd60-3ddc-11dd-9e69-0050c2490048	sulfur	kg
+T	fe0acd60-3ddc-11dd-9e67-0050c2490048	sulfur	kg
+T	08a91e70-3ddc-11dd-9924-0050c2490048	sulfur	kg
+T	fe0acd60-3ddc-11dd-9e68-0050c2490048	sulfur	kg
+T	08a91e70-3ddc-11dd-9925-0050c2490048	sulfur	kg
+T	1f30fd77-6556-11dd-ad8b-0800200c9a66	sulfur	kg
+T	9719ddd9-861d-43e6-8ff3-b38ff03541f9	Phosphorus trichloride	kg
+T	4d9a8790-3ddd-11dd-9239-0050c2490048	hydrogen peroxide	kg
+T	08a91e70-3ddc-11dd-94a4-0050c2490048	hydrogen peroxide	kg
+T	c322c9e3-e37c-416a-9bf1-216a18506386	Phosphorus	kg
+T	e95d5dcf-1b81-4e2c-b4c9-76bb77acd56b	Phosphorus	kg
+T	3cdb5ab0-ab62-44d8-9d3a-52e6e228a581	Phosphorus	kg
+T	e35c0ce1-25df-4436-b462-e8c68197719d	Phosphorus	kg
+T	63bdc31c-8ddf-4b10-bbe1-e27b57b9858b	Phosphorus	kg
+T	4d9a8790-3ddd-11dd-8de0-0050c2490048	bromine	kg
+T	4d9a8790-3ddd-11dd-8de2-0050c2490048	bromine	kg
+T	4d9a8790-3ddd-11dd-8de3-0050c2490048	bromine	kg
+T	4d9a8790-3ddd-11dd-8de4-0050c2490048	bromine	kg
+T	4d9a8790-3ddd-11dd-8de7-0050c2490048	bromine	kg
+T	4d9a8790-3ddd-11dd-8de6-0050c2490048	bromine	kg
+T	4d9a8790-3ddd-11dd-8de5-0050c2490048	bromine	kg
+T	2905ed34-6556-11dd-ad8b-0800200c9a66	bromine	kg
+T	2905ed37-6556-11dd-ad8b-0800200c9a66	bromine	kg
+T	2265c073-5b72-4cee-9d1d-6ec71aa59d61	barium sulphate	kg
+T	4d9a8790-3ddd-11dd-95d6-0050c2490048	lactofen	kg
+T	460a32ad-85d2-4717-847e-6a8a5d213d5d	Sodium chlorate	kg
+T	08a91e70-3ddc-11dd-9400-0050c2490048	fluorine	kg
+T	08a91e70-3ddc-11dd-9402-0050c2490048	fluorine	kg
+T	08a91e70-3ddc-11dd-9403-0050c2490048	fluorine	kg
+T	08a91e70-3ddc-11dd-9401-0050c2490048	fluorine	kg
+T	08a91e70-3ddc-11dd-9404-0050c2490048	fluorine	kg
+T	fe0acd60-3ddc-11dd-abf3-0050c2490048	selenium	kg
+T	08a91e70-3ddc-11dd-98d3-0050c2490048	selenium	kg
+T	08a91e70-3ddc-11dd-98d4-0050c2490048	selenium	kg
+T	2905ed4f-6556-11dd-ad8b-0800200c9a66	selenium	kg
+T	fe0acd60-3ddc-11dd-abf4-0050c2490048	selenium	kg
+T	08a91e70-3ddc-11dd-98d5-0050c2490048	selenium	kg
+T	08a91e70-3ddc-11dd-98d9-0050c2490048	selenium	kg
+T	08a91e70-3ddc-11dd-98d7-0050c2490048	selenium	kg
+T	08a91e70-3ddc-11dd-98d6-0050c2490048	selenium	kg
+T	fe0acd60-3ddc-11dd-abf1-0050c2490048	selenium	kg
+T	08a91e70-3ddc-11dd-98d8-0050c2490048	selenium	kg
+T	fe0acd60-3ddc-11dd-abf2-0050c2490048	selenium	kg
+T	4d9a8790-3ddd-11dd-9b45-0050c2490048	chlorine	kg
+T	4d9a8790-3ddd-11dd-9b47-0050c2490048	chlorine	kg
+T	4d9a8790-3ddd-11dd-9b48-0050c2490048	chlorine	kg
+T	4d9a8790-3ddd-11dd-9b46-0050c2490048	chlorine	kg
+T	4d9a8790-3ddd-11dd-9b49-0050c2490048	chlorine	kg
+T	4d9a8790-3ddd-11dd-9b4b-0050c2490048	chlorine	kg
+T	fe0acd60-3ddc-11dd-b143-0050c2490048	chlorine	kg
+T	4d9a8790-3ddd-11dd-9b44-0050c2490048	chlorine	kg
+T	08a91e70-3ddc-11dd-94ad-0050c2490048	hydrogen sulfide	kg
+T	08a91e70-3ddc-11dd-94af-0050c2490048	hydrogen sulfide	kg
+T	08a91e70-3ddc-11dd-94ae-0050c2490048	hydrogen sulfide	kg
+T	23bfd19e-9751-4b06-81f4-93b069a3fd56	nitrogen trifluoride	kg
+T	db7982d3-297b-453d-a310-99f2f1ee5cf1	nitrogen trifluoride	kg
+T	457356e4-1d42-4bbc-ac66-cf9274711920	chlorosulphuric acid	kg
+T	091d05f6-f902-425a-a56f-cbc6392418d5	chlorosulphuric acid	kg
+T	fe0acd60-3ddc-11dd-a066-0050c2490048	tributylphosphorotrithioate	kg
+T	08a91e70-3ddc-11dd-95b9-0050c2490048	isoprene	kg
+T	fe0acd60-3ddc-11dd-a840-0050c2490048	isoprene	kg
+T	08a91e70-3ddc-11dd-95a4-0050c2490048	isobutanol	kg
+T	fe0acd60-3ddc-11dd-a432-0050c2490048	isobutanol	kg
+T	08a91e70-3ddc-11dd-95a5-0050c2490048	isobutanol	kg
+T	fe0acd60-3ddc-11dd-a434-0050c2490048	isobutanol	kg
+T	fe0acd60-3ddc-11dd-ab1f-0050c2490048	1,2-dichloropropane	kg
+T	fe0acd60-3ddc-11dd-afc7-0050c2490048	methyl ethyl ketone	kg
+T	fe0acd60-3ddc-11dd-afc9-0050c2490048	methyl ethyl ketone	kg
+T	fe0acd60-3ddc-11dd-afca-0050c2490048	methyl ethyl ketone	kg
+T	08a91e70-3ddc-11dd-978b-0050c2490048	phosphine	kg
+T	08a91e70-3ddc-11dd-978d-0050c2490048	phosphine	kg
+T	fe0acd60-3ddc-11dd-a412-0050c2490048	trichloroethene	kg
+T	fe0acd60-3ddc-11dd-a418-0050c2490048	trichloroethene	kg
+T	d7836a50-0ae6-4443-8350-52cfb935e3ea	chloroacetyl chloride	kg
+T	fe0acd60-3ddc-11dd-ab4f-0050c2490048	propionic acid	kg
+T	fe0acd60-3ddc-11dd-ab51-0050c2490048	propionic acid	kg
+T	08a91e70-3ddc-11dd-987d-0050c2490048	propionic acid	kg
+T	e2fb04c7-6555-11dd-ad8b-0800200c9a66	propionic acid	kg
+T	fe0acd60-3ddc-11dd-a26f-0050c2490048	acrylic acid	kg
+T	fe0acd60-3ddc-11dd-a271-0050c2490048	acrylic acid	kg
+T	c5891744-aa6b-448f-8cfc-661e757a4f60	chloroacetic acid	kg
+T	d00f228e-f157-4c8d-87fe-f785723f6128	chloroacetic acid	kg
+T	08a91e70-3ddc-11dd-9690-0050c2490048	methyl acetate	kg
+T	08a91e70-3ddc-11dd-9692-0050c2490048	methyl acetate	kg
+T	e2fb04d0-6555-11dd-ad8b-0800200c9a66	methyl acetate	kg
+T	fe0acd60-3ddc-11dd-a311-0050c2490048	1,1,2,2-tetrachloroethane	kg
+T	fe0acd60-3ddc-11dd-a315-0050c2490048	1,1,2,2-tetrachloroethane	kg
+T	fe0acd60-3ddc-11dd-a317-0050c2490048	1,1,2,2-tetrachloroethane	kg
+T	fe0acd60-3ddc-11dd-a5da-0050c2490048	fluazifop-p-butyl	kg
+T	08a91e70-3ddc-11dd-996d-0050c2490048	thifensulfuron-methyl	kg
+T	08a91e70-3ddc-11dd-9105-0050c2490048	tefluthrin	kg
+T	fe0acd60-3ddc-11dd-a9a5-0050c2490048	methyl methacrylate	kg
+T	96cf4087-68f9-431f-9ef0-3185cc1449e1	Paraffins	kg
+T	fe0acd60-3ddc-11dd-9f59-0050c2490048	mancozeb	kg
+T	08a91e70-3ddc-11dd-95ed-0050c2490048	mancozeb	kg
+T	08a91e70-3ddc-11dd-95eb-0050c2490048	mancozeb	kg
+T	fe0acd60-3ddc-11dd-a6d2-0050c2490048	HFC-134a	kg
+T	fe0acd60-3ddc-11dd-a6d4-0050c2490048	HFC-134a	kg
+T	fe0acd60-3ddc-11dd-a6d5-0050c2490048	HFC-134a	kg
+T	fe0acd60-3ddc-11dd-a513-0050c2490048	imazapyr	kg
+T	fe0acd60-3ddc-11dd-a197-0050c2490048	pursuit	kg
+T	08a91e70-3ddc-11dd-9277-0050c2490048	clomazone	kg
+T	fe0acd60-3ddc-11dd-a2cf-0050c2490048	pentachloronitrobenzene	kg
+T	08a91e70-3ddc-11dd-9211-0050c2490048	triasulfuron	kg
+T	08a91e70-3ddc-11dd-9232-0050c2490048	bifenthrin	kg
+T	08a91e70-3ddc-11dd-9a04-0050c2490048	acenaphthene	kg
+T	08a91e70-3ddc-11dd-9a06-0050c2490048	acenaphthene	kg
+T	08a91e70-3ddc-11dd-9a07-0050c2490048	acenaphthene	kg
+T	08a91e70-3ddc-11dd-9195-0050c2490048	acenaphthene	kg
+T	08a91e70-3ddc-11dd-9198-0050c2490048	acenaphthene	kg
+T	4d9a8790-3ddd-11dd-91aa-0050c2490048	londax	kg
+T	08a91e70-3ddc-11dd-9948-0050c2490048	teflubenzuron	kg
+T	4d9a8790-3ddd-11dd-902f-0050c2490048	diflufenican	kg
+T	9b7dada3-42a7-4493-9f82-f618f52452fa	anthraquinone	kg
+T	1a291e1b-5570-4124-bc49-09266548ba10	quinclorac	kg
+T	fe0acd60-3ddc-11dd-9fdc-0050c2490048	phenanthrene	kg
+T	08a91e70-3ddc-11dd-a101-0050c2490048	flusilazole	kg
+T	08a91e70-3ddc-11dd-a2dd-0050c2490048	azinphos-methyl	kg
+T	fe0acd60-3ddc-11dd-a5e4-0050c2490048	fluorene	kg
+T	cb8212a3-62e9-446a-b8b1-62f4a59b5897	gasoline	kg
+T	fe0acd60-3ddc-11dd-acd4-0050c2490048	americium-241	kBq
+T	fe0acd60-3ddc-11dd-acd6-0050c2490048	americium-241	kBq
+T	4d9a8790-3ddd-11dd-9b11-0050c2490048	hexachlorobutadiene	kg
+T	4d9a8790-3ddd-11dd-9b13-0050c2490048	hexachlorobutadiene	kg
+T	08a91e70-3ddc-11dd-9127-0050c2490048	pentachlorophenol	kg
+T	08a91e70-3ddc-11dd-9129-0050c2490048	pentachlorophenol	kg
+T	08a91e70-3ddc-11dd-a099-0050c2490048	pentachlorophenol	kg
+T	fe0acd60-3ddc-11dd-aa59-0050c2490048	pentachlorophenol	kg
+T	fe0acd60-3ddc-11dd-a784-0050c2490048	1-methyl-2-pyrrolidone	kg
+T	4d9a8790-3ddd-11dd-8efe-0050c2490048	dimethenamid	kg
+T	4d9a8790-3ddd-11dd-8f02-0050c2490048	dimethenamid	kg
+T	4d9a8790-3ddd-11dd-8efc-0050c2490048	dimethenamid	kg
+T	d55334c1-b547-4fe6-8302-7f9ce6f33044	Tralkoxydim	kg
+T	032e4a55-0321-4eb6-8639-898465746de4	2-nitrotoluene	kg
+T	fe0acd60-3ddc-11dd-a216-0050c2490048	systhane	kg
+T	d9870081-955d-4395-90b3-105da0195477	metiram	kg
+T	fe0acd60-3ddc-11dd-a682-0050c2490048	naphthalene	kg
+T	fe0acd60-3ddc-11dd-a684-0050c2490048	naphthalene	kg
+T	fe0acd60-3ddc-11dd-a686-0050c2490048	naphthalene	kg
+T	fe0acd60-3ddc-11dd-a9e5-0050c2490048	naphthalene	kg
+T	08a91e70-3ddc-11dd-9de7-0050c2490048	lambda-cyhalothrin	kg
+T	4d9a8790-3ddd-11dd-9bd1-0050c2490048	biphenyl	kg
+T	961cccb8-863f-4952-b048-30fbbfdd0f75	biphenyl-4,4'-diol	kg
+T	fe0acd60-3ddc-11dd-9e65-0050c2490048	2-methyl-4-chlorophenoxyacetic acid	kg
+T	08a91e70-3ddc-11dd-918a-0050c2490048	(2,4-dichlorophenoxy)acetic acid	kg
+T	4d9a8790-3ddd-11dd-93da-0050c2490048	MCPB	kg
+T	4d9a8790-3ddd-11dd-9a17-0050c2490048	prosulfuron	kg
+T	08a91e70-3ddc-11dd-940e-0050c2490048	cyproconazole	kg
+T	08a91e70-3ddc-11dd-974c-0050c2490048	o-xylene	kg
+T	08a91e70-3ddc-11dd-974e-0050c2490048	o-xylene	kg
+T	08a91e70-3ddc-11dd-974f-0050c2490048	o-xylene	kg
+T	08a91e70-3ddc-11dd-9751-0050c2490048	o-xylene	kg
+T	08a91e70-3ddc-11dd-9753-0050c2490048	o-xylene	kg
+T	fe0acd60-3ddc-11dd-ac8f-0050c2490048	o-chlorotoluene	kg
+T	fe0acd60-3ddc-11dd-ac91-0050c2490048	o-chlorotoluene	kg
+T	4d9a8790-3ddd-11dd-9bc9-0050c2490048	1,2-dichlorobenzene	kg
+T	4d9a8790-3ddd-11dd-9bcb-0050c2490048	1,2-dichlorobenzene	kg
+T	4d9a8790-3ddd-11dd-9bcd-0050c2490048	1,2-dichlorobenzene	kg
+T	08a91e70-3ddc-11dd-9778-0050c2490048	2-chlorophenol	kg
+T	08a91e70-3ddc-11dd-90e3-0050c2490048	2-chlorophenol	kg
+T	4d9a8790-3ddd-11dd-9cdb-0050c2490048	1,2,4-trimethylbenzene	kg
+T	08a91e70-3ddc-11dd-9b47-0050c2490048	trinexapac-ethyl	kg
+T	fe0acd60-3ddc-11dd-a1ae-0050c2490048	pyriproxyfen	kg
+T	fe0acd60-3ddc-11dd-a8d7-0050c2490048	methyl acrylate	kg
+T	fe0acd60-3ddc-11dd-a8d9-0050c2490048	methyl acrylate	kg
+T	fe0acd60-3ddc-11dd-a8d8-0050c2490048	methyl acrylate	kg
+T	e2fb79ef-6555-11dd-ad8b-0800200c9a66	methyl acrylate	kg
+T	68835ece-e71a-45cf-94c4-4cce0c3c97fb	γ-butyrolactone	kg
+T	8e6b16e4-12df-438c-815e-764e8c119df1	γ-butyrolactone	kg
+T	a59c2637-c8f6-421e-9e18-caaafce31960	γ-butyrolactone	kg
+T	685f0af6-4a95-4d7a-8a95-1e378e451c56	tebupirimfos	kg
+T	326b517d-5b5b-45dc-80f4-86f4bd9cdf73	Flurtamone	kg
+T	08a91e70-3ddc-11dd-a2a2-0050c2490048	cumene	kg
+T	08a91e70-3ddc-11dd-928b-0050c2490048	cumene	kg
+T	08a91e70-3ddc-11dd-928c-0050c2490048	cumene	kg
+T	08a91e70-3ddc-11dd-928e-0050c2490048	cumene	kg
+T	fe0acd60-3ddc-11dd-aa10-0050c2490048	nitrobenzene	kg
+T	fe0acd60-3ddc-11dd-aa12-0050c2490048	nitrobenzene	kg
+T	fe0acd60-3ddc-11dd-aa14-0050c2490048	nitrobenzene	kg
+T	fe0acd60-3ddc-11dd-aa16-0050c2490048	nitrobenzene	kg
+T	08a91e70-3ddc-11dd-a0c8-0050c2490048	flumetsulam	kg
+T	a80a2e62-3aa3-4efd-8071-5ee9a75d6ccf	clethodim	kg
+T	567b0d1b-8922-4b35-b0cc-4d229082c1f6	cloquintocet-mexyl	kg
+T	c272c3fb-b732-48fb-8eaf-b89f8c67e8ce	Aldehydes, unspecified	kg
+T	0062c37d-093f-4bec-81fe-e1467c9dbd0e	Aldehydes, unspecified	kg
+T	289ce09d-2aca-4d43-890d-c50ae0a6d8e1	Aldehydes, unspecified	kg
+T	67f600f6-a63d-4138-ba9f-3d931140e062	Fungicides, unspecified	kg
+T	eaa753fd-5e72-4c93-9117-290cd6b11fbb	Hydrocarbons, aromatic	kg
+T	156894e0-6fe8-4ce8-98d9-49adcaf64718	Hydrocarbons, aromatic	kg
+T	a03df797-82bf-4e49-86ca-d15f0a0885af	Hydrocarbons, aromatic	kg
+T	295ad714-fefa-4420-85f2-07d8cd4ab556	Hydrocarbons, aromatic	kg
+T	82beec95-fd5e-4fb3-a27d-8614e4a11403	Hydrocarbons, aromatic	kg
+T	09a3ee53-7daf-441d-aa1b-3f1934b80471	Hydrocarbons, aromatic	kg
+T	e1d56d4e-afe3-4b92-bd51-0a21f75e50a8	agriculture	m2*a
+T	1d443c61-ff6f-419a-99a8-9ff3055f4922	agriculture, mosaic	m2*a
+T	2de36d9f-313b-4fb1-8060-676eecbfec29	construction site	m2*a
+T	616ab5c3-116f-4fbb-bc6b-196318afe5be	dump site	m2*a
+T	eb01bbdf-8977-4dd2-9c20-9d59d6f8a71f	forest, intensive	m2*a
+T	eb84226d-129f-49d8-8d69-cc484b7a6cbf	industrial area	m2*a
+T	b0744c5e-9859-470f-99dc-b117be5a32c5	mineral extraction site	m2*a
+T	e1f89e32-e86c-452d-91bc-57d93ded3d0d	traffic area, rail network	m2*a
+T	1dea9abe-eef4-4e7e-9439-fa041242ceb5	traffic area, rail/road embankment	m2*a
+T	92f1554f-121d-4f07-a1bb-b07cd2f7c2f5	traffic area, road network	m2*a
+T	3b93ab27-c0b5-4376-be16-7946c7dd6d87	unspecified, used	m2*a
+T	6d34cf70-c64e-4a5b-8738-fd6e3237888f	urban, continuously built	m2*a
+T	0860f823-69da-48ae-b3ea-4ede3b661b7d	urban, discontinuously built	m2*a
+T	76dffe8f-8e29-4301-bb1c-e1a9b2bbb7bc	Oils, unspecified	kg
+T	01fb7ed6-2137-4226-ad46-438965f1bb78	Oils, unspecified	kg
+T	f0eb7560-7e0c-4205-ac9b-7a572dde4a42	Oils, unspecified	kg
+T	6d73b7ac-f6f3-4eb7-9607-992bbfb18d44	Oils, unspecified	kg
+T	f3a46e24-de9e-4796-be40-eb4221021334	Oils, unspecified	kg
+T	d69e658d-4380-4652-ba6d-4de8bde32fdb	Oils, unspecified	kg
+T	c0143eba-3daf-44ad-8d34-6e1d34128ace	from agriculture	m2
+T	aeea42cc-4215-465f-981f-ae2ab387fbb9	from agriculture, mosaic	m2
+T	d30e2c86-78a3-4693-99c9-e69b95548e99	from forest, extensive	m2
+T	ac0aba5c-66ce-42c9-9f46-1e47ab7bc4b9	from forest, natural	m2
+T	2abdec35-e00d-4760-842c-e63403507b1d	from industrial area	m2
+T	b129498b-6ff1-4025-95f4-a7f821b341c1	from mineral extraction site	m2
+T	1102e599-8b30-4c4e-bc98-6c34ac2c1748	from traffic area, rail/road embankment	m2
+T	1058891f-9dbe-419c-ae48-9d03289eeb39	from traffic area, road network	m2
+T	52a7fc6d-de3b-4348-9ef2-11b119da6c98	from unspecified	m2
+T	157addff-967a-49a8-b3ee-8393e0ffce5a	from urban, continuously built	m2
+T	e13b293a-b22b-46aa-a689-b2e22d31f358	from urban, discontinuously built	m2
+T	08a91e70-3ddc-11dd-9c44-0050c2490048	uranium-238	kBq
+T	fe0acd60-3ddc-11dd-af96-0050c2490048	uranium-238	kBq
+T	4d9a8790-3ddd-11dd-8db3-0050c2490048	uranium-238	kBq
+T	4d9a8790-3ddd-11dd-8db4-0050c2490048	uranium-238	kBq
+T	4d9a8790-3ddd-11dd-8db7-0050c2490048	uranium-238	kBq
+T	4d9a8790-3ddd-11dd-8db6-0050c2490048	uranium-238	kBq
+B	arsenic ion
+B	arsenic, ion
+B	azadirachtin a+b
+B	cerium
+B	copper ion
+B	copper, ion
+B	iron ion
+B	iron, ion
+B	metam-sodium dihydrate
+B	rhenium (2+)
+B	rhenium 2+
+B	rhenium(2+)
+B	uranium alpha
+M	2,4-d	2702-72-9,94-75-7
+M	cfc 113	26523-64-8,76-13-1
+M	cfc-113	26523-64-8,76-13-1
+M	cfc113	26523-64-8,76-13-1
+M	ethene, 1,2-dichloro-	156-59-2,156-60-5,540-59-0
+M	hbfc 22b1	1511-62-2,1868-53-7
+M	hbfc-22b1	1511-62-2,1868-53-7
+M	hbfc22b1	1511-62-2,1868-53-7
+M	hcc 1130t	156-59-2,156-60-5,540-59-0
+M	hcc-1130t	156-59-2,156-60-5,540-59-0
+M	hcc1130t	156-59-2,156-60-5,540-59-0
+M	hcfc 224	422-52-6,422-54-8
+M	hcfc-224	422-52-6,422-54-8
+M	hcfc224	422-52-6,422-54-8
+M	hfe 7200	163702-05-4,163702-06-5
+M	hfe-7200	163702-05-4,163702-06-5
+M	hfe7200	163702-05-4,163702-06-5
+M	mecoprop-p	16484-77-8,7085-19-0
+M	paraquat	1910-42-5,4685-14-7
+M	phenol, 2,4-dichloro-	120-83-2,3757-76-4
+M	r 1130t	156-59-2,156-60-5,540-59-0
+M	r 54	10318-26-0,488-41-5
+M	r 680	1317-80-2,13463-67-7
+M	r 830 (mineral)	1317-80-2,13463-67-7
+M	r-1130t	156-59-2,156-60-5,540-59-0
+M	r1130t	156-59-2,156-60-5,540-59-0
+M	r22	27176-87-0,75-45-6
+M	r3w	3926-62-3,79-11-8
+R	100-41-4
+R	100-42-5
+R	100-51-6
+R	100-52-7
+R	10025-73-7
+R	10034-85-2
+R	10035-10-6
+R	10043-35-3
+R	10043-66-0
+R	10045-97-3
+R	10049-04-4
+R	100784-20-1
+R	10098-97-2
+R	101200-48-0
+R	101205-02-1
+R	10124-43-3
+R	10141-05-6
+R	10198-40-0
+R	102-54-5
+R	10265-92-6
+R	10318-26-0
+R	103361-09-7
+R	10377-66-9
+R	104206-82-8
+R	10421-48-4
+R	105-46-4
+R	105-60-2
+R	105-75-9
+R	105512-06-9
+R	10599-90-3
+R	106-48-9
+R	106-93-4
+R	106-97-8
+R	106-99-0
+R	10605-21-7
+R	106325-08-0
+R	1066-30-4
+R	107-02-8
+R	107-06-2
+R	107-10-8
+R	107-13-1
+R	107-15-3
+R	107-21-1
+R	107-31-3
+R	107-83-5
+R	1071-83-6
+R	108-05-4
+R	108-10-1
+R	108-11-2
+R	108-38-3
+R	108-39-4
+R	108-46-3
+R	108-59-8
+R	108-62-3
+R	108-83-8
+R	108-88-3
+R	108-90-7
+R	108-95-2
+R	109-66-0
+R	109-67-1
+R	109-89-7
+R	109293-98-3
+R	110-00-9
+R	110-17-8
+R	110-54-3
+R	110-63-4
+R	110-80-5
+R	110-82-7
+R	110488-70-5
+R	111-30-8
+R	111-46-6
+R	111-65-9
+R	1114-71-2
+R	11141-17-6
+R	111479-05-1
+R	111991-09-4
+R	112-18-5
+R	112-27-6
+R	112410-23-8
+R	113136-77-9
+R	1134-23-2
+R	114311-32-9
+R	114369-43-6
+R	115-07-1
+R	115-10-6
+R	115-11-7
+R	115-25-3
+R	115-29-7
+R	115-32-2
+R	115895-09-5
+R	116-06-3
+R	116-14-3
+R	116-15-4
+R	116255-48-2
+R	117-81-7
+R	117428-22-5
+R	118-74-1
+R	118-92-3
+R	118134-30-8
+R	1187-93-5
+R	119446-68-3
+R	120-12-7
+R	120-83-2
+R	120068-37-3
+R	12021-95-3
+R	12054-48-7
+R	12069-69-1
+R	120923-37-7
+R	121-43-7
+R	121-75-5
+R	121552-61-2
+R	122-34-9
+R	122836-35-5
+R	122931-48-0
+R	123-33-1
+R	123-38-6
+R	123-51-3
+R	123-86-4
+R	123312-89-0
+R	123343-16-8
+R	124-09-4
+R	124-18-5
+R	124-40-3
+R	124-72-1
+R	124-73-2
+R	12427-38-2
+R	125116-23-6
+R	126833-17-8
+R	127-18-4
+R	127277-53-6
+R	128639-02-1
+R	13071-79-9
+R	1308-14-1
+R	1308-38-9
+R	1309-37-1
+R	1309-60-0
+R	1310-73-2
+R	1313-99-1
+R	131341-86-1
+R	13138-45-9
+R	1314-13-2
+R	1317-37-9
+R	1317-38-0
+R	1317-39-1
+R	1317-40-4
+R	1317-42-6
+R	1317-80-2
+R	13171-18-1
+R	1318-23-6
+R	131860-33-8
+R	1319-77-3
+R	13194-48-4
+R	1327-43-1
+R	1327-53-3
+R	1330-20-7
+R	1332-29-2
+R	1336-36-3
+R	134-62-3
+R	134190-50-4
+R	13463-67-7
+R	134769-21-4
+R	13494-80-9
+R	135590-91-9
+R	136-52-7
+R	136426-54-5
+R	13684-63-4
+R	137-26-8
+R	137-42-8
+R	13749-61-6
+R	13770-89-3
+R	138261-41-3
+R	13827-02-6
+R	138495-42-8
+R	139528-85-1
+R	13966-29-5
+R	13966-31-9
+R	13967-48-1
+R	13967-70-9
+R	13981-16-3
+R	13981-38-9
+R	13981-52-7
+R	13982-63-3
+R	14024-48-7
+R	14088-71-2
+R	141-43-5
+R	141-53-7
+R	141-66-2
+R	141-78-6
+R	141112-29-0
+R	141776-32-1
+R	142-28-9
+R	142-71-2
+R	142-82-5
+R	142-84-7
+R	14234-35-6
+R	142459-58-3
+R	14255-04-0
+R	14265-44-2
+R	14269-63-7
+R	14280-50-3
+R	14302-87-5
+R	143390-89-0
+R	14391-76-5
+R	144550-36-7
+R	144740-54-5
+R	145-73-3
+R	145701-23-1
+R	14683-10-4
+R	14701-21-4
+R	14701-22-5
+R	14762-75-5
+R	14797-55-8
+R	14797-65-0
+R	14797-73-0
+R	14834-67-4
+R	14866-68-3
+R	14932-42-4
+R	15046-84-1
+R	151-67-7
+R	1511-62-2
+R	15117-96-1
+R	15121-26-3
+R	15158-11-9
+R	15165-67-0
+R	15217-42-2
+R	15299-99-7
+R	153719-23-4
+R	15438-31-0
+R	15541-45-4
+R	15545-48-9
+R	156-59-2
+R	156-60-5
+R	1560-69-6
+R	156053-88-2
+R	1563-66-2
+R	158062-67-0
+R	1582-09-8
+R	15972-60-8
+R	160620-20-2
+R	16065-83-1
+R	16065-87-5
+R	16118-49-3
+R	1634-04-4
+R	163702-05-4
+R	163702-06-5
+R	16397-91-4
+R	16484-77-8
+R	1649-08-7
+R	16672-87-0
+R	16752-77-5
+R	16887-00-6
+R	1689-83-4
+R	1689-84-5
+R	1691-17-4
+R	1698-60-8
+R	16984-48-8
+R	1702-17-6
+R	171182-95-9
+R	1717-00-6
+R	173159-57-4
+R	17341-24-1
+R	17341-25-2
+R	173584-44-6
+R	17428-41-0
+R	17439-11-1
+R	1746-01-6
+R	175013-18-0
+R	175217-20-6
+R	17804-35-2
+R	178928-70-6
+R	181274-15-7
+R	1814-88-6
+R	1842-05-3
+R	18459-37-5
+R	18540-29-9
+R	1868-53-7
+R	1885-48-9
+R	188690-77-9
+R	1897-45-6
+R	1910-42-5
+R	1912-24-9
+R	1918-00-9
+R	1918-02-1
+R	1929-77-7
+R	193-39-5
+R	20074-52-6
+R	2008-41-5
+R	20193-67-3
+R	202483-62-3
+R	20427-59-2
+R	20461-54-5
+R	206-44-0
+R	20667-12-3
+R	207-08-9
+R	208-96-8
+R	208465-21-8
+R	21041-93-0
+R	21087-64-9
+R	2163-80-6
+R	2164-17-2
+R	21645-51-2
+R	21725-46-2
+R	218-01-9
+R	22052-84-2
+R	2212-67-1
+R	22205-45-4
+R	22410-44-2
+R	2252-84-8
+R	22537-20-8
+R	22537-23-1
+R	22537-39-9
+R	22537-48-0
+R	22537-50-4
+R	22537-51-5
+R	22537-56-0
+R	22541-12-4
+R	22541-53-3
+R	22541-54-4
+R	22541-55-5
+R	22541-75-9
+R	22541-77-1
+R	22541-90-8
+R	22967-92-6
+R	2303-17-5
+R	23103-98-2
+R	2312-35-8
+R	23135-22-0
+R	2314-97-8
+R	23505-41-1
+R	2354-06-5
+R	2356-62-9
+R	23713-48-6
+R	23713-49-7
+R	23950-58-5
+R	24203-36-9
+R	24270-66-4
+R	24307-26-4
+R	24959-67-9
+R	25057-89-0
+R	25167-67-3
+R	25321-22-6
+R	25323-89-1
+R	25497-29-4
+R	25606-41-1
+R	2593-15-9
+R	26103-08-2
+R	26225-79-6
+R	2642-71-9
+R	26523-64-8
+R	26675-46-7
+R	2702-72-9
+R	27176-87-0
+R	27314-13-2
+R	28249-77-6
+R	2837-89-0
+R	28654-73-1
+R	2921-88-2
+R	29232-93-7
+R	29255-31-0
+R	2950-43-8
+R	297-78-9
+R	297730-93-9
+R	298-02-2
+R	298-04-4
+R	300-76-5
+R	301-12-2
+R	302-79-4
+R	30560-19-1
+R	306-83-2
+R	306-94-5
+R	307-34-6
+R	309-00-2
+R	31431-39-7
+R	3182-26-1
+R	3251-23-8
+R	32809-16-8
+R	330-54-1
+R	330-55-2
+R	33125-97-2
+R	333-36-8
+R	333-41-5
+R	3337-71-1
+R	3347-22-6
+R	335-57-9
+R	34123-59-6
+R	34256-82-1
+R	34622-58-7
+R	35042-99-0
+R	353-36-6
+R	353-59-3
+R	35367-38-5
+R	354-04-1
+R	354-14-3
+R	354-15-4
+R	354-21-2
+R	354-23-4
+R	354-33-6
+R	354-56-3
+R	3547-33-9
+R	355-25-9
+R	355-42-0
+R	35554-44-0
+R	359-28-4
+R	359-35-3
+R	36734-19-7
+R	372-09-8
+R	373-02-4
+R	374-27-6
+R	375-03-1
+R	375-17-7
+R	3757-76-4
+R	378-16-5
+R	382-34-3
+R	3822-68-2
+R	39148-24-8
+R	3926-62-3
+R	39515-41-8
+R	40487-42-1
+R	406-58-6
+R	406-78-0
+R	41198-08-7
+R	41394-05-2
+R	41483-43-6
+R	420-45-1
+R	420-46-2
+R	420-97-3
+R	421-02-3
+R	421-06-7
+R	421-07-8
+R	421-14-7
+R	421-41-0
+R	421-94-3
+R	422-26-4
+R	422-49-1
+R	422-52-6
+R	422-54-8
+R	422-56-0
+R	422-78-6
+R	422-86-6
+R	425-88-7
+R	425-94-5
+R	42576-02-3
+R	4259-43-2
+R	42835-25-6
+R	42874-03-3
+R	430-55-7
+R	430-66-0
+R	431-31-2
+R	431-63-0
+R	431-87-8
+R	431-89-0
+R	4454-16-4
+R	44992-01-0
+R	460-35-5
+R	460-43-5
+R	460-63-9
+R	460-69-5
+R	460-89-9
+R	460-92-4
+R	4685-14-7
+R	488-41-5
+R	50-00-0
+R	50-21-5
+R	50-29-3
+R	50-32-8
+R	50-33-9
+R	50-55-5
+R	502-39-6
+R	50471-44-8
+R	50563-36-5
+R	506-87-6
+R	507-55-1
+R	50807-77-7
+R	51-03-6
+R	512-51-6
+R	51218-45-2
+R	513-35-9
+R	513-79-1
+R	51338-27-3
+R	51707-55-2
+R	52-68-6
+R	52315-07-8
+R	5234-68-4
+R	52645-53-1
+R	52888-80-9
+R	52918-63-5
+R	53-70-3
+R	5377-20-8
+R	540-59-0
+R	546-67-8
+R	547-64-8
+R	547-67-1
+R	55179-31-2
+R	55219-65-3
+R	55283-68-6
+R	55290-64-7
+R	55335-06-3
+R	5598-13-0
+R	56-23-5
+R	56-35-9
+R	56-38-2
+R	56-55-3
+R	57-12-5
+R	57-13-6
+R	57041-67-5
+R	57808-65-8
+R	57837-19-1
+R	57966-95-7
+R	593-53-3
+R	593-70-4
+R	594-20-7
+R	598-62-9
+R	60-29-7
+R	60-35-5
+R	60-51-5
+R	60207-31-0
+R	60207-90-1
+R	608-93-5
+R	61213-25-0
+R	61789-51-3
+R	62-53-3
+R	624-72-6
+R	63-25-2
+R	638-38-0
+R	64-17-5
+R	64-18-6
+R	64-19-7
+R	640-67-5
+R	64902-72-3
+R	661-97-2
+R	66230-04-4
+R	66246-88-6
+R	66332-96-5
+R	66441-23-4
+R	666-27-3
+R	66841-25-6
+R	67-48-1
+R	67-56-1
+R	67-63-0
+R	67-64-1
+R	67-66-3
+R	67129-08-2
+R	67306-00-7
+R	677-21-4
+R	677-56-5
+R	67747-09-5
+R	678-26-2
+R	679-86-7
+R	68-12-2
+R	68359-37-5
+R	688-73-3
+R	690-22-2
+R	690-39-1
+R	6923-22-4
+R	69327-76-0
+R	69377-81-7
+R	70630-17-0
+R	7085-19-0
+R	709-98-8
+R	71-23-8
+R	71-36-3
+R	71-41-0
+R	71-43-2
+R	71-48-7
+R	71-55-6
+R	71048-69-6
+R	7125-84-0
+R	71283-80-2
+R	72178-02-0
+R	7287-19-6
+R	732-11-6
+R	74-83-9
+R	74-84-0
+R	74-85-1
+R	74-86-2
+R	74-87-3
+R	74-89-5
+R	74-90-8
+R	74-93-1
+R	74-96-4
+R	74-97-5
+R	74-98-6
+R	74051-80-2
+R	74070-46-5
+R	741-58-2
+R	74223-64-6
+R	7429-90-5
+R	7439-89-6
+R	7439-92-1
+R	7439-93-2
+R	7439-95-4
+R	7439-96-5
+R	7439-97-6
+R	7439-98-7
+R	7440-02-0
+R	7440-05-3
+R	7440-06-4
+R	7440-07-5
+R	7440-09-7
+R	7440-15-5
+R	7440-16-6
+R	7440-18-8
+R	7440-21-3
+R	7440-22-4
+R	7440-23-5
+R	7440-24-6
+R	7440-25-7
+R	7440-28-0
+R	7440-31-5
+R	7440-32-6
+R	7440-33-7
+R	7440-36-0
+R	7440-38-2
+R	7440-39-3
+R	7440-41-7
+R	7440-42-8
+R	7440-43-9
+R	7440-45-1
+R	7440-46-2
+R	7440-47-3
+R	7440-48-4
+R	7440-50-8
+R	7440-55-3
+R	7440-57-5
+R	7440-61-1
+R	7440-62-2
+R	7440-66-6
+R	7440-67-7
+R	7440-70-2
+R	7440-74-6
+R	7446-11-9
+R	7447-39-4
+R	74738-17-3
+R	75-00-3
+R	75-01-4
+R	75-02-5
+R	75-04-7
+R	75-05-8
+R	75-07-0
+R	75-09-2
+R	75-10-5
+R	75-12-7
+R	75-19-4
+R	75-21-8
+R	75-28-5
+R	75-31-0
+R	75-34-3
+R	75-35-4
+R	75-36-5
+R	75-37-6
+R	75-38-7
+R	75-43-4
+R	75-45-6
+R	75-46-7
+R	75-50-3
+R	75-56-9
+R	75-59-2
+R	75-61-6
+R	75-63-8
+R	75-64-9
+R	75-68-3
+R	75-69-4
+R	75-71-8
+R	75-72-9
+R	75-73-0
+R	75-75-2
+R	75-77-4
+R	75-82-1
+R	75-88-7
+R	754-12-1
+R	7542-37-2
+R	7553-56-2
+R	7572-29-4
+R	759-94-4
+R	76-12-0
+R	76-13-1
+R	76-14-2
+R	76-15-3
+R	76-16-4
+R	76-19-7
+R	76-87-9
+R	762-49-2
+R	7646-79-9
+R	7647-01-0
+R	7647-14-5
+R	76578-14-8
+R	7664-38-2
+R	7664-39-3
+R	7664-41-7
+R	7664-93-9
+R	767-00-0
+R	7681-65-4
+R	7697-37-2
+R	7704-34-9
+R	7705-08-0
+R	7718-54-9
+R	7719-12-2
+R	7720-78-7
+R	7722-84-1
+R	7723-14-0
+R	7726-95-6
+R	7727-43-7
+R	77501-63-4
+R	7758-88-5
+R	7758-89-6
+R	7758-94-3
+R	7758-98-7
+R	7772-99-8
+R	7773-01-5
+R	7775-09-9
+R	7778-18-9
+R	7782-41-4
+R	7782-49-2
+R	7782-50-5
+R	7783-06-4
+R	7783-54-2
+R	7783-90-6
+R	7783-96-2
+R	7785-23-1
+R	7786-81-4
+R	7790-86-5
+R	7790-94-5
+R	78-48-8
+R	78-79-5
+R	78-83-1
+R	78-87-5
+R	78-93-3
+R	78-99-9
+R	7803-51-2
+R	78522-47-1
+R	786-19-6
+R	79-01-6
+R	79-04-9
+R	79-09-4
+R	79-10-7
+R	79-11-8
+R	79-20-9
+R	79-34-5
+R	79241-46-6
+R	79277-27-3
+R	79538-32-2
+R	80-00-2
+R	80-15-9
+R	80-62-6
+R	8002-74-2
+R	8008-20-6
+R	8018-01-7
+R	81-88-9
+R	811-97-2
+R	81334-34-1
+R	81335-77-5
+R	814-89-1
+R	814-94-8
+R	81591-81-3
+R	81777-89-1
+R	819-00-1
+R	82-68-8
+R	82097-50-5
+R	82657-04-3
+R	83-32-9
+R	83-79-4
+R	83055-99-6
+R	83121-18-0
+R	83164-33-4
+R	84-65-1
+R	84-74-2
+R	84011-15-4
+R	84087-01-4
+R	85-01-8
+R	85509-19-9
+R	86-50-0
+R	86-73-7
+R	86290-81-5
+R	86954-36-1
+R	87-68-3
+R	87-86-5
+R	872-50-4
+R	87674-68-8
+R	87820-88-0
+R	88-72-2
+R	88671-89-0
+R	9006-42-2
+R	91-20-3
+R	91465-08-6
+R	92-52-4
+R	92-88-6
+R	94-74-6
+R	94-75-7
+R	94-81-5
+R	94125-34-5
+R	94361-06-5
+R	95-47-6
+R	95-49-8
+R	95-50-1
+R	95-57-8
+R	95-63-6
+R	95266-40-3
+R	953-17-3
+R	95737-68-1
+R	96-33-3
+R	96-48-0
+R	96182-53-5
+R	96525-23-4
+R	98-82-8
+R	98-95-3
+R	98967-40-9
+R	99129-21-2
+R	99607-70-2
+F	(2,4-dichlorophenoxy)acetic acid	94-75-7
+F	(r)-2-(4-chloro-2-methylphenoxy)propionic acid	16484-77-8
+F	1,1'-dimethyl-4,4'-bipyridinium	4685-14-7
+F	1,1,2,2-tetrachloroethane	79-34-5
+F	1,1,2-trichlorotrifluoroethane	76-13-1
+F	1,1-dichloroethane	75-34-3
+F	1,1-dichloroethylene	75-35-4
+F	1,2,4-trimethylbenzene	95-63-6
+F	1,2-dibromoethane	106-93-4
+F	1,2-dichlorobenzene	95-50-1
+F	1,2-dichloroethane	107-06-2
+F	1,2-dichloroethylene	540-59-0
+F	1,2-dichloropropane	78-87-5
+F	1-[2-(2,4-dichlorophenyl)pentyl]-1h-1,2,4-triazole	66246-88-6
+F	1-methyl-2-pyrrolidone	872-50-4
+F	2,3,7,8-tetrachlorodibenzo-p-dioxin	1746-01-6
+F	2,4,6,8-tetramethyl-1,3,5,7-tetraoxacyclooctane	108-62-3
+F	2,4-dichlorophenol	120-83-2
+F	2,6-dimethylheptan-4-one	108-83-8
+F	2-(2-butoxyethoxy)ethyl 6-propylpiperonyl ether	51-03-6
+F	2-chloro-n-(2,6-dimethylphenyl)-n-(2-methoxyethyl)acetamide	50563-36-5
+F	2-chlorophenol	95-57-8
+F	2-ethoxyethanol	110-80-5
+F	2-methyl-1-propene	115-11-7
+F	2-methyl-2-butene	513-35-9
+F	2-methylpentane	107-83-5
+F	2-nitrotoluene	88-72-2
+F	3-(3,5-dichlorophenyl)-1,5-dimethyl-3-azabicyclo[3.1.0]hexane-2,4-dione	32809-16-8
+F	3-methylbutan-1-ol	123-51-3
+F	4-amino-3,5,6-trichloropyridine-2-carboxylic acid	1918-02-1
+F	4-chlorophenol	106-48-9
+F	4-hydroxybenzonitrile	767-00-0
+F	4-methylpentan-2-ol	108-11-2
+F	5-[2-chloro-4-(trifluoromethyl)phenoxy]-n-(methylsulphonyl)-2-nitrobenzamide	72178-02-0
+F	5-butyl-2-ethylamino-6-methylpyrimidin-4-yldimethylsulphamate	41483-43-6
+F	[(3,5,6-trichloropyridin-2-yl)oxy]acetic acid	55335-06-3
+F	acetylene	74-86-2
+F	acrylate ion	79-10-7
+F	acrylate, ion	79-10-7
+F	acryolonitrile	107-13-1
+F	agriculture	
+F	agriculture, mosaic	
+F	algofrene 22	75-45-6
+F	algofrene 6	75-45-6
+F	algofrene type 1	75-69-4
+F	algofrene type 2	75-71-8
+F	algofrene type 5	75-43-4
+F	algofrene type 6	75-45-6
+F	algofrene type 67	75-37-6
+F	algofrene(r)22	75-45-6
+F	algofrene12	75-71-8
+F	aluminium (iii)	22537-23-1
+F	aluminium iii	22537-23-1
+F	aluminum (iii)	22537-23-1
+F	aluminum iii	22537-23-1
+F	antimony (iii)	23713-48-6
+F	antimony (v)	22537-51-5
+F	antimony iii	23713-48-6
+F	antimony v	22537-51-5
+F	arcton 0	75-73-0
+F	arcton 1	75-46-7
+F	arcton 11	75-69-4
+F	arcton 114	76-14-2
+F	arcton 12	75-71-8
+F	arcton 134a	811-97-2
+F	arcton 22	75-45-6
+F	arcton 3	75-72-9
+F	arcton 33	76-14-2
+F	arcton 4	75-45-6
+F	arcton 6	75-71-8
+F	arcton 63	76-13-1
+F	arcton 7	75-43-4
+F	arcton 9	75-69-4
+F	arcton134a	811-97-2
+F	arcton22	75-45-6
+F	arsenic (iii)	22541-54-4
+F	arsenic (v)	17428-41-0
+F	arsenic iii	22541-54-4
+F	arsenic ion	7440-38-2
+F	arsenic v	17428-41-0
+F	arsenic, ion	7440-38-2
+F	azadirachtin	11141-17-6
+F	azadirachtin a+b	11141-17-6
+F	barium (ii)	22541-12-4
+F	barium ii	22541-12-4
+F	barium sulphate	7727-43-7
+F	bas 480f	106325-08-0
+F	benzo[a]anthracene	56-55-3
+F	benzo[a]pyrene	50-32-8
+F	benzo[k]fluoranthene	207-08-9
+F	beryllium (ii)	22537-20-8
+F	beryllium ii	22537-20-8
+F	bidrin	141-66-2
+F	biphenyl-4,4'-diol	92-88-6
+F	butanol	71-36-3
+F	butylene glycol	110-63-4
+F	cadmium (ii)	22537-48-0
+F	cadmium ii	22537-48-0
+F	cerium	7440-45-1
+F	cerium 3+	7440-45-1
+F	cerium(3+)	7440-45-1
+F	cesium (i)	18459-37-5
+F	cesium i	18459-37-5
+F	cfc 10	56-23-5
+F	cfc 11	75-69-4
+F	cfc 111	354-56-3
+F	cfc 112	76-12-0
+F	cfc 114	76-14-2
+F	cfc 115	76-15-3
+F	cfc 116	76-16-4
+F	cfc 12	75-71-8
+F	cfc 123	306-83-2
+F	cfc 13	75-72-9
+F	cfc 133a	75-88-7
+F	cfc 13b1	75-63-8
+F	cfc 14	75-73-0
+F	cfc 141	1717-00-6
+F	cfc 141b	1717-00-6
+F	cfc 142b	75-68-3
+F	cfc 21	75-43-4
+F	cfc 211	422-78-6
+F	cfc 212	3182-26-1
+F	cfc 212ca	3182-26-1
+F	cfc 213	2354-06-5
+F	cfc 213ca	2354-06-5
+F	cfc 214	29255-31-0
+F	cfc 215	4259-43-2
+F	cfc 215cb	4259-43-2
+F	cfc 216	661-97-2
+F	cfc 216ba	661-97-2
+F	cfc 217	422-86-6
+F	cfc 217aa	422-78-6
+F	cfc 217ca	422-86-6
+F	cfc 22	75-45-6
+F	cfc 31	593-70-4
+F	cfc-10	56-23-5
+F	cfc-11	75-69-4
+F	cfc-111	354-56-3
+F	cfc-112	76-12-0
+F	cfc-114	76-14-2
+F	cfc-115	76-15-3
+F	cfc-116	76-16-4
+F	cfc-12	75-71-8
+F	cfc-123	306-83-2
+F	cfc-13	75-72-9
+F	cfc-133a	75-88-7
+F	cfc-13b1	75-63-8
+F	cfc-14	75-73-0
+F	cfc-141	1717-00-6
+F	cfc-141b	1717-00-6
+F	cfc-142b	75-68-3
+F	cfc-21	75-43-4
+F	cfc-211	422-78-6
+F	cfc-212	3182-26-1
+F	cfc-212ca	3182-26-1
+F	cfc-213	2354-06-5
+F	cfc-213ca	2354-06-5
+F	cfc-214	29255-31-0
+F	cfc-215	4259-43-2
+F	cfc-215cb	4259-43-2
+F	cfc-216	661-97-2
+F	cfc-216ba	661-97-2
+F	cfc-217	422-86-6
+F	cfc-217aa	422-78-6
+F	cfc-217ca	422-86-6
+F	cfc-22	75-45-6
+F	cfc-31	593-70-4
+F	cfc10	56-23-5
+F	cfc11	75-69-4
+F	cfc111	354-56-3
+F	cfc112	76-12-0
+F	cfc114	76-14-2
+F	cfc115	76-15-3
+F	cfc116	76-16-4
+F	cfc12	75-71-8
+F	cfc123	306-83-2
+F	cfc13	75-72-9
+F	cfc133a	75-88-7
+F	cfc13b1	75-63-8
+F	cfc14	75-73-0
+F	cfc141	1717-00-6
+F	cfc141b	1717-00-6
+F	cfc142b	75-68-3
+F	cfc21	75-43-4
+F	cfc211	422-78-6
+F	cfc212	3182-26-1
+F	cfc212ca	3182-26-1
+F	cfc213	2354-06-5
+F	cfc213ca	2354-06-5
+F	cfc214	29255-31-0
+F	cfc215	4259-43-2
+F	cfc215cb	4259-43-2
+F	cfc216	661-97-2
+F	cfc216ba	661-97-2
+F	cfc217	422-86-6
+F	cfc217aa	422-78-6
+F	cfc217ca	422-86-6
+F	cfc22	75-45-6
+F	cfc31	593-70-4
+F	cfcl3	75-69-4
+F	chladone 11	75-69-4
+F	chloramide	10599-90-3
+F	chlorobenzene	108-90-7
+F	chloroethane	75-00-3
+F	chloromethane	74-87-3
+F	chlorosulphuric acid	7790-94-5
+F	chlorpyrifos-methyl	5598-13-0
+F	chromium (iii)	16065-83-1
+F	chromium (vi)	18540-29-9
+F	cobalt (ii)	22541-53-3
+F	cobalt ii	22541-53-3
+F	construction site	
+F	copper (ii)	15158-11-9
+F	copper ii	15158-11-9
+F	copper ion	7440-50-8
+F	copper, ion	7440-50-8
+F	daiflon 11	75-69-4
+F	daiflon 112	76-12-0
+F	daiflon 113	76-13-1
+F	daiflon 12b1	353-59-3
+F	daiflon 13b1	75-63-8
+F	daiflon 22	75-45-6
+F	daiflon s 1	75-69-4
+F	daiflon s 3	76-13-1
+F	daiflon s2	76-12-0
+F	daiflon22	75-45-6
+F	demeton-s-methyl sulfoxide	301-12-2
+F	dibenz[a,h]anthracene	53-70-3
+F	dichloroacetylene	7572-29-4
+F	dichlorobenzene	25321-22-6
+F	dichloromethane	75-09-2
+F	dithianon	3347-22-6
+F	dump site	
+F	ethoprophos	13194-48-4
+F	ethyl amine	75-04-7
+F	ethyl benzene	100-41-4
+F	ethylene	74-85-1
+F	ethylenediamine	107-15-3
+F	fc 11	75-69-4
+F	fc 11 (halocarbon)	75-69-4
+F	fc 112	76-12-0
+F	fc 113	76-13-1
+F	fc 114	76-14-2
+F	fc 114b2	124-73-2
+F	fc 115	76-15-3
+F	fc 12	75-71-8
+F	fc 122	354-21-2
+F	fc 123	306-83-2
+F	fc 123b2	354-04-1
+F	fc 125	354-33-6
+F	fc 13	75-72-9
+F	fc 134a	811-97-2
+F	fc 13b1	75-63-8
+F	fc 14	75-73-0
+F	fc 142b	75-68-3
+F	fc 143	430-66-0
+F	fc 143a	420-46-2
+F	fc 151b1	762-49-2
+F	fc 152a	75-37-6
+F	fc 16	115895-09-5
+F	fc 21	75-43-4
+F	fc 218	76-19-7
+F	fc 218 (refrigerant)	76-19-7
+F	fc 22	75-45-6
+F	fc 23 (fluorocarbon)	75-46-7
+F	fc 31	593-70-4
+F	fc 3110	355-25-9
+F	fc 318	115-25-3
+F	fc 33 (acid)	110-17-8
+F	fc 4648	75-01-4
+F	fc 83	202483-62-3
+F	fc-11	75-69-4
+F	fc-112	76-12-0
+F	fc-113	76-13-1
+F	fc-114	76-14-2
+F	fc-114b2	124-73-2
+F	fc-115	76-15-3
+F	fc-12	75-71-8
+F	fc-122	354-21-2
+F	fc-123	306-83-2
+F	fc-123b2	354-04-1
+F	fc-125	354-33-6
+F	fc-13	75-72-9
+F	fc-134a	811-97-2
+F	fc-13b1	75-63-8
+F	fc-14	75-73-0
+F	fc-142b	75-68-3
+F	fc-143	430-66-0
+F	fc-143a	420-46-2
+F	fc-151b1	762-49-2
+F	fc-152a	75-37-6
+F	fc-16	115895-09-5
+F	fc-21	75-43-4
+F	fc-218	76-19-7
+F	fc-22	75-45-6
+F	fc-31	593-70-4
+F	fc-3110	355-25-9
+F	fc-318	115-25-3
+F	fc-4648	75-01-4
+F	fc-83	202483-62-3
+F	fc-c 318	115-25-3
+F	fc11	75-69-4
+F	fc112	76-12-0
+F	fc113	76-13-1
+F	fc114	76-14-2
+F	fc114b2	124-73-2
+F	fc115	76-15-3
+F	fc12	75-71-8
+F	fc122	354-21-2
+F	fc123	306-83-2
+F	fc123b2	354-04-1
+F	fc125	354-33-6
+F	fc13	75-72-9
+F	fc134a	811-97-2
+F	fc13b1	75-63-8
+F	fc14	75-73-0
+F	fc142b	75-68-3
+F	fc143	430-66-0
+F	fc143a	420-46-2
+F	fc151b1	762-49-2
+F	fc152a	75-37-6
+F	fc16	115895-09-5
+F	fc21	75-43-4
+F	fc218	76-19-7
+F	fc22	75-45-6
+F	fc31	593-70-4
+F	fc3110	355-25-9
+F	fc318	115-25-3
+F	fc4648	75-01-4
+F	fc83	202483-62-3
+F	fenoxaprop-ethyl	66441-23-4
+F	fenoxaprop-p-ethyl	71283-80-2
+F	flugene 113	76-13-1
+F	flugene 22	75-45-6
+F	flugene22	75-45-6
+F	fluorocarbon 1011	74-97-5
+F	fluorocarbon 11	75-69-4
+F	fluorocarbon 112	76-12-0
+F	fluorocarbon 114	76-14-2
+F	fluorocarbon 12	75-71-8
+F	fluorocarbon 12-b2	75-61-6
+F	fluorocarbon 1211	353-59-3
+F	fluorocarbon 13	75-72-9
+F	fluorocarbon 1301	75-63-8
+F	fluorocarbon 133a	75-88-7
+F	fluorocarbon 14	75-73-0
+F	fluorocarbon 142b	75-68-3
+F	fluorocarbon 152a	75-37-6
+F	fluorocarbon 21	75-43-4
+F	fluorocarbon 22	75-45-6
+F	fluorocarbon 31	593-70-4
+F	fluorocarbon fc142b	75-68-3
+F	fluorocarbon fc143a	420-46-2
+F	fluorocarbon no. 11	75-69-4
+F	fluorocarbon no.11	75-69-4
+F	fluorocarbon-115	76-15-3
+F	fluorocarbon-12	75-71-8
+F	fluorocarbon-22	75-45-6
+F	forane	26675-46-7
+F	forane (tn)	26675-46-7
+F	forane 113	76-13-1
+F	forane 12	75-71-8
+F	forane 133a	75-88-7
+F	forane 22	75-45-6
+F	forane 22 b	75-45-6
+F	forane32	75-10-5
+F	foraneâ®125	354-33-6
+F	foraneâ®134a	811-97-2
+F	foraneâ®142b	75-68-3
+F	foraneâ®32	75-10-5
+F	forest, intensive	
+F	fosetyl-aluminum	39148-24-8
+F	freon 10	56-23-5
+F	freon 11	75-69-4
+F	freon 11 (tn)	75-69-4
+F	freon 112	76-12-0
+F	freon 113	76-13-1
+F	freon 113tr-t	76-13-1
+F	freon 114	76-14-2
+F	freon 114b2	124-73-2
+F	freon 115	76-15-3
+F	freon 116	76-16-4
+F	freon 11a	75-69-4
+F	freon 11b	75-69-4
+F	freon 12	75-71-8
+F	freon 12-b2	75-61-6
+F	freon 121	354-14-3
+F	freon 122	354-21-2
+F	freon 123	306-83-2
+F	freon 123b1	151-67-7
+F	freon 125	354-33-6
+F	freon 12b1	353-59-3
+F	freon 13	75-72-9
+F	freon 133a	75-88-7
+F	freon 134	359-35-3
+F	freon 134a	811-97-2
+F	freon 13b1	75-63-8
+F	freon 13t1	2314-97-8
+F	freon 14	75-73-0
+F	freon 141	1717-00-6
+F	freon 142	75-68-3
+F	freon 142b	75-68-3
+F	freon 150	107-06-2
+F	freon 152	624-72-6
+F	freon 152a	75-37-6
+F	freon 20	67-66-3
+F	freon 21	75-43-4
+F	freon 215	4259-43-2
+F	freon 216	661-97-2
+F	freon 218	76-19-7
+F	freon 22	75-45-6
+F	freon 23	75-46-7
+F	freon 253	460-35-5
+F	freon 30	75-09-2
+F	freon 31	593-70-4
+F	freon 318	115-25-3
+F	freon 32	75-10-5
+F	freon 41	593-53-3
+F	freon c 318	115-25-3
+F	freon c-318	115-25-3
+F	freon f 21	75-43-4
+F	freon f-12	75-71-8
+F	freon f-23	75-46-7
+F	freon f113	76-13-1
+F	freon he	75-69-4
+F	freon mf	75-69-4
+F	freon r 112	76-12-0
+F	freon r 113	76-13-1
+F	freon r 23	75-46-7
+F	freon r-22	75-45-6
+F	freon tf	76-13-1
+F	freon(r) 11	75-69-4
+F	freon(r) 21	75-43-4
+F	freon-10	56-23-5
+F	freon-11	75-69-4
+F	freon-112	76-12-0
+F	freon-113	76-13-1
+F	freon-114	76-14-2
+F	freon-114b2	124-73-2
+F	freon-115	76-15-3
+F	freon-116	76-16-4
+F	freon-11a	75-69-4
+F	freon-11b	75-69-4
+F	freon-12	75-71-8
+F	freon-121	354-14-3
+F	freon-122	354-21-2
+F	freon-123	306-83-2
+F	freon-123b1	151-67-7
+F	freon-125	354-33-6
+F	freon-12b1	353-59-3
+F	freon-13	75-72-9
+F	freon-133a	75-88-7
+F	freon-134	359-35-3
+F	freon-134a	811-97-2
+F	freon-13b1	75-63-8
+F	freon-13t1	2314-97-8
+F	freon-14	75-73-0
+F	freon-141	1717-00-6
+F	freon-142	75-68-3
+F	freon-142b	75-68-3
+F	freon-150	107-06-2
+F	freon-152	624-72-6
+F	freon-152a	75-37-6
+F	freon-20	67-66-3
+F	freon-21	75-43-4
+F	freon-215	4259-43-2
+F	freon-216	661-97-2
+F	freon-218	76-19-7
+F	freon-22	75-45-6
+F	freon-23	75-46-7
+F	freon-253	460-35-5
+F	freon-30	75-09-2
+F	freon-31	593-70-4
+F	freon-318	115-25-3
+F	freon-32	75-10-5
+F	freon-41	593-53-3
+F	freon10	56-23-5
+F	freon11	75-69-4
+F	freon112	76-12-0
+F	freon113	76-13-1
+F	freon114	76-14-2
+F	freon114b2	124-73-2
+F	freon115	76-15-3
+F	freon116	76-16-4
+F	freon11a	75-69-4
+F	freon11b	75-69-4
+F	freon12	75-71-8
+F	freon121	354-14-3
+F	freon122	354-21-2
+F	freon123	306-83-2
+F	freon123b1	151-67-7
+F	freon125	354-33-6
+F	freon12b1	353-59-3
+F	freon13	75-72-9
+F	freon133a	75-88-7
+F	freon134	359-35-3
+F	freon134a	811-97-2
+F	freon13b1	75-63-8
+F	freon13t1	2314-97-8
+F	freon14	75-73-0
+F	freon141	1717-00-6
+F	freon142	75-68-3
+F	freon142b	75-68-3
+F	freon150	107-06-2
+F	freon152	624-72-6
+F	freon152a	75-37-6
+F	freon20	67-66-3
+F	freon21	75-43-4
+F	freon215	4259-43-2
+F	freon216	661-97-2
+F	freon218	76-19-7
+F	freon22	75-45-6
+F	freon23	75-46-7
+F	freon253	460-35-5
+F	freon30	75-09-2
+F	freon31	593-70-4
+F	freon318	115-25-3
+F	freon32	75-10-5
+F	freon41	593-53-3
+F	frigen	75-45-6
+F	frigen 11	75-69-4
+F	frigen 113	76-13-1
+F	frigen 113 tr	76-13-1
+F	frigen 113 tr-t	76-13-1
+F	frigen 113a	76-13-1
+F	frigen 113tr	76-13-1
+F	frigen 113tr-n	76-13-1
+F	frigen 113tr-t	76-13-1
+F	frigen 114	76-14-2
+F	frigen 11a	75-69-4
+F	frigen 12	75-71-8
+F	frigen 122	354-21-2
+F	frigen 13	75-72-9
+F	frigen 22	75-45-6
+F	frigen s 11	75-69-4
+F	from agriculture	
+F	from agriculture, mosaic	
+F	from forest, extensive	
+F	from forest, natural	
+F	from industrial area	
+F	from mineral extraction site	
+F	from traffic area, rail/road embankment	
+F	from traffic area, road network	
+F	from unspecified	
+F	from urban, continuously built	
+F	from urban, discontinuously built	
+F	gasoline	86290-81-5
+F	genetron 100	75-37-6
+F	genetron 101	75-68-3
+F	genetron 11	75-69-4
+F	genetron 112	76-12-0
+F	genetron 113	76-13-1
+F	genetron 114	76-14-2
+F	genetron 115	76-15-3
+F	genetron 11sba	75-69-4
+F	genetron 12	75-71-8
+F	genetron 13	75-72-9
+F	genetron 132b-b2	75-82-1
+F	genetron 133a	75-88-7
+F	genetron 142b	75-68-3
+F	genetron 152a	75-37-6
+F	genetron 21	75-43-4
+F	genetron 218	76-19-7
+F	genetron 22	75-45-6
+F	genetron 31	593-70-4
+F	genetron 316	76-14-2
+F	genetron 32	75-10-5
+F	genetron(r) 113	76-13-1
+F	genetron-23	75-46-7
+F	genetron125	354-33-6
+F	genetron134a	811-97-2
+F	genetron22	75-45-6
+F	genetron32	75-10-5
+F	halon	75-71-8
+F	halon 1001	74-83-9
+F	halon 1011	74-97-5
+F	halon 104	56-23-5
+F	halon 1040	56-23-5
+F	halon 11	75-69-4
+F	halon 112	75-43-4
+F	halon 1201	1511-62-2
+F	halon 1202	75-61-6
+F	halon 1211	353-59-3
+F	halon 122	75-71-8
+F	halon 1301	75-63-8
+F	halon 14	75-73-0
+F	halon 2001	74-96-4
+F	halon 2202	75-82-1
+F	halon 2301	421-06-7
+F	halon 2311	151-67-7
+F	halon 2401	124-72-1
+F	halon 2402	124-73-2
+F	halon 2404	
+F	halon-1001	74-83-9
+F	halon-1011	74-97-5
+F	halon-104	56-23-5
+F	halon-1040	56-23-5
+F	halon-11	75-69-4
+F	halon-112	75-43-4
+F	halon-1201	1511-62-2
+F	halon-1202	75-61-6
+F	halon-1211	353-59-3
+F	halon-122	75-71-8
+F	halon-1301	75-63-8
+F	halon-14	75-73-0
+F	halon-2001	74-96-4
+F	halon-2202	75-82-1
+F	halon-2301	421-06-7
+F	halon-2311	151-67-7
+F	halon-2401	124-72-1
+F	halon-2402	124-73-2
+F	halon-2404	
+F	halon1001	74-83-9
+F	halon1011	74-97-5
+F	halon104	56-23-5
+F	halon1040	56-23-5
+F	halon11	75-69-4
+F	halon112	75-43-4
+F	halon1201	1511-62-2
+F	halon1202	75-61-6
+F	halon1211	353-59-3
+F	halon122	75-71-8
+F	halon1301	75-63-8
+F	halon14	75-73-0
+F	halon2001	74-96-4
+F	halon2202	75-82-1
+F	halon2301	421-06-7
+F	halon2311	151-67-7
+F	halon2401	124-72-1
+F	halon2402	124-73-2
+F	halon2404	
+F	hcc 140a	71-55-6
+F	hcc 150	107-06-2
+F	hcc 30	75-09-2
+F	hcc-140a	71-55-6
+F	hcc-150	107-06-2
+F	hcc-30	75-09-2
+F	hcc140a	71-55-6
+F	hcc150	107-06-2
+F	hcc30	75-09-2
+F	hcfc 121	354-14-3
+F	hcfc 122	354-21-2
+F	hcfc 122a	354-15-4
+F	hcfc 123	306-83-2
+F	hcfc 123a	354-23-4
+F	hcfc 124	2837-89-0
+F	hcfc 125	354-33-6
+F	hcfc 131	359-28-4
+F	hcfc 132b	1649-08-7
+F	hcfc 132c	1842-05-3
+F	hcfc 133a	75-88-7
+F	hcfc 134a	811-97-2
+F	hcfc 140	71-55-6
+F	hcfc 141b	1717-00-6
+F	hcfc 142	25497-29-4
+F	hcfc 142b	75-68-3
+F	hcfc 21	75-43-4
+F	hcfc 22	75-45-6
+F	hcfc 221	422-26-4
+F	hcfc 222	422-49-1
+F	hcfc 223	422-52-6
+F	hcfc 223ca	422-52-6
+F	hcfc 224ca	422-54-8
+F	hcfc 225bc	507-55-1
+F	hcfc 225ca	422-56-0
+F	hcfc 225cb	507-55-1
+F	hcfc 226	431-87-8
+F	hcfc 226da	431-87-8
+F	hcfc 231	421-94-3
+F	hcfc 232	460-89-9
+F	hcfc 233	7125-84-0
+F	hcfc 234	425-94-5
+F	hcfc 235	460-92-4
+F	hcfc 241	666-27-3
+F	hcfc 242	460-63-9
+F	hcfc 243	460-69-5
+F	hcfc 244	134190-50-4
+F	hcfc 251	421-41-0
+F	hcfc 252	819-00-1
+F	hcfc 253	460-35-5
+F	hcfc 253fb	460-35-5
+F	hcfc 261	420-97-3
+F	hcfc 262	421-02-3
+F	hcfc 271	430-55-7
+F	hcfc 271fb	430-55-7
+F	hcfc 31	593-70-4
+F	hcfc-121	354-14-3
+F	hcfc-122	354-21-2
+F	hcfc-122a	354-15-4
+F	hcfc-123	306-83-2
+F	hcfc-123a	354-23-4
+F	hcfc-124	2837-89-0
+F	hcfc-125	354-33-6
+F	hcfc-131	359-28-4
+F	hcfc-132b	1649-08-7
+F	hcfc-132c	1842-05-3
+F	hcfc-133a	75-88-7
+F	hcfc-134a	811-97-2
+F	hcfc-140	71-55-6
+F	hcfc-141b	1717-00-6
+F	hcfc-142	25497-29-4
+F	hcfc-142b	75-68-3
+F	hcfc-21	75-43-4
+F	hcfc-22	75-45-6
+F	hcfc-221	422-26-4
+F	hcfc-222	422-49-1
+F	hcfc-223	422-52-6
+F	hcfc-223ca	422-52-6
+F	hcfc-224ca	422-54-8
+F	hcfc-225bc	507-55-1
+F	hcfc-225ca	422-56-0
+F	hcfc-225cb	507-55-1
+F	hcfc-226	431-87-8
+F	hcfc-226da	431-87-8
+F	hcfc-231	421-94-3
+F	hcfc-232	460-89-9
+F	hcfc-233	7125-84-0
+F	hcfc-234	425-94-5
+F	hcfc-235	460-92-4
+F	hcfc-241	666-27-3
+F	hcfc-242	460-63-9
+F	hcfc-243	460-69-5
+F	hcfc-244	134190-50-4
+F	hcfc-251	421-41-0
+F	hcfc-252	819-00-1
+F	hcfc-253	460-35-5
+F	hcfc-253fb	460-35-5
+F	hcfc-261	420-97-3
+F	hcfc-262	421-02-3
+F	hcfc-271	430-55-7
+F	hcfc-271fb	430-55-7
+F	hcfc-31	593-70-4
+F	hcfc121	354-14-3
+F	hcfc122	354-21-2
+F	hcfc122a	354-15-4
+F	hcfc123	306-83-2
+F	hcfc123a	354-23-4
+F	hcfc124	2837-89-0
+F	hcfc125	354-33-6
+F	hcfc131	359-28-4
+F	hcfc132b	1649-08-7
+F	hcfc132c	1842-05-3
+F	hcfc133a	75-88-7
+F	hcfc134a	811-97-2
+F	hcfc140	71-55-6
+F	hcfc141b	1717-00-6
+F	hcfc142	25497-29-4
+F	hcfc142b	75-68-3
+F	hcfc21	75-43-4
+F	hcfc22	75-45-6
+F	hcfc221	422-26-4
+F	hcfc222	422-49-1
+F	hcfc223	422-52-6
+F	hcfc223ca	422-52-6
+F	hcfc224ca	422-54-8
+F	hcfc225bc	507-55-1
+F	hcfc225ca	422-56-0
+F	hcfc225cb	507-55-1
+F	hcfc226	431-87-8
+F	hcfc226da	431-87-8
+F	hcfc231	421-94-3
+F	hcfc232	460-89-9
+F	hcfc233	7125-84-0
+F	hcfc234	425-94-5
+F	hcfc235	460-92-4
+F	hcfc241	666-27-3
+F	hcfc242	460-63-9
+F	hcfc243	460-69-5
+F	hcfc244	134190-50-4
+F	hcfc251	421-41-0
+F	hcfc252	819-00-1
+F	hcfc253	460-35-5
+F	hcfc253fb	460-35-5
+F	hcfc261	420-97-3
+F	hcfc262	421-02-3
+F	hcfc271	430-55-7
+F	hcfc271fb	430-55-7
+F	hcfc31	593-70-4
+F	hexachlorobenzene	118-74-1
+F	hexachlorobutadiene	87-68-3
+F	hexafluorotitanate 2-	17439-11-1
+F	hexafluorotitanate(2-)	17439-11-1
+F	hexafluorozirconate 2-	12021-95-3
+F	hexafluorozirconate(2-)	12021-95-3
+F	hfa 123	306-83-2
+F	hfa 134a	811-97-2
+F	hfa 227	431-89-0
+F	hfa-22	75-45-6
+F	hfa-227	431-89-0
+F	hfc 1132a	75-38-7
+F	hfc 1141	75-02-5
+F	hfc 116	76-16-4
+F	hfc 1234yf	754-12-1
+F	hfc 1243zf	677-21-4
+F	hfc 125	354-33-6
+F	hfc 134	359-35-3
+F	hfc 1345zfc	374-27-6
+F	hfc 134a	811-97-2
+F	hfc 143	430-66-0
+F	hfc 143a	420-46-2
+F	hfc 152	624-72-6
+F	hfc 152a	75-37-6
+F	hfc 161	353-36-6
+F	hfc 218	76-19-7
+F	hfc 227	431-89-0
+F	hfc 227ca	2252-84-8
+F	hfc 227ea	431-89-0
+F	hfc 23	75-46-7
+F	hfc 236cb	677-56-5
+F	hfc 236ea	431-63-0
+F	hfc 236fa	690-39-1
+F	hfc 245ca	679-86-7
+F	hfc 245cb	1814-88-6
+F	hfc 245ea	24270-66-4
+F	hfc 245eb	431-31-2
+F	hfc 263fb	421-07-8
+F	hfc 272ca	420-45-1
+F	hfc 32	75-10-5
+F	hfc 329p	375-17-7
+F	hfc 365mfc	406-58-6
+F	hfc 41	593-53-3
+F	hfc 43 10mee	138495-42-8
+F	hfc 43-10mee	138495-42-8
+F	hfc 4310mee	138495-42-8
+F	hfc-1132a	75-38-7
+F	hfc-1141	75-02-5
+F	hfc-116	76-16-4
+F	hfc-116, hexafluoroethane, c2f6	76-16-4
+F	hfc-1234yf	754-12-1
+F	hfc-1243zf	677-21-4
+F	hfc-125	354-33-6
+F	hfc-134	359-35-3
+F	hfc-1345zfc	374-27-6
+F	hfc-134a	811-97-2
+F	hfc-134a(norflurane)	811-97-2
+F	hfc-143	430-66-0
+F	hfc-143a	420-46-2
+F	hfc-152	624-72-6
+F	hfc-152a	75-37-6
+F	hfc-161	353-36-6
+F	hfc-218	76-19-7
+F	hfc-227	431-89-0
+F	hfc-227ca	2252-84-8
+F	hfc-227ea	431-89-0
+F	hfc-227ea (cf3chfcf3)	431-89-0
+F	hfc-227ea (heptafluoropropane)	431-89-0
+F	hfc-23	75-46-7
+F	hfc-236cb	677-56-5
+F	hfc-236ea	431-63-0
+F	hfc-236fa	690-39-1
+F	hfc-245ca	679-86-7
+F	hfc-245cb	1814-88-6
+F	hfc-245ea	24270-66-4
+F	hfc-245eb	431-31-2
+F	hfc-263fb	421-07-8
+F	hfc-272ca	420-45-1
+F	hfc-32	75-10-5
+F	hfc-329p	375-17-7
+F	hfc-365mfc	406-58-6
+F	hfc-41	593-53-3
+F	hfc-43 10mee	138495-42-8
+F	hfc-43-10mee	138495-42-8
+F	hfc-4310mee	138495-42-8
+F	hfc1132a	75-38-7
+F	hfc1141	75-02-5
+F	hfc116	76-16-4
+F	hfc1234yf	754-12-1
+F	hfc1243zf	677-21-4
+F	hfc125	354-33-6
+F	hfc134	359-35-3
+F	hfc1345zfc	374-27-6
+F	hfc134a	811-97-2
+F	hfc143	430-66-0
+F	hfc143a	420-46-2
+F	hfc152	624-72-6
+F	hfc152a	75-37-6
+F	hfc161	353-36-6
+F	hfc218	76-19-7
+F	hfc227	431-89-0
+F	hfc227ca	2252-84-8
+F	hfc227ea	431-89-0
+F	hfc23	75-46-7
+F	hfc236cb	677-56-5
+F	hfc236ea	431-63-0
+F	hfc236fa	690-39-1
+F	hfc245ca	679-86-7
+F	hfc245cb	1814-88-6
+F	hfc245ea	24270-66-4
+F	hfc245eb	431-31-2
+F	hfc263fb	421-07-8
+F	hfc272ca	420-45-1
+F	hfc32	75-10-5
+F	hfc329p	375-17-7
+F	hfc365mfc	406-58-6
+F	hfc41	593-53-3
+F	hfc43-10mee	138495-42-8
+F	hfc4310mee	138495-42-8
+F	hfckw22	75-45-6
+F	hfe 125	3822-68-2
+F	hfe 134	1691-17-4
+F	hfe 143a	421-14-7
+F	hfe 216	1187-93-5
+F	hfe 227ea	2356-62-9
+F	hfe 236ca	
+F	hfe 236ea2	57041-67-5
+F	hfe 236fa	20193-67-3
+F	hfe 245cb2	22410-44-2
+F	hfe 245fa1	84011-15-4
+F	hfe 245fa2	1885-48-9
+F	hfe 254cb2	425-88-7
+F	hfe 263fb2	460-43-5
+F	hfe 263m1	690-22-2
+F	hfe 329mcc2	134769-21-4
+F	hfe 338mcf2	156053-88-2
+F	hfe 338mmz1	26103-08-2
+F	hfe 347mcc3	375-03-1
+F	hfe 347mcf2	171182-95-9
+F	hfe 347mmy1	22052-84-2
+F	hfe 347pcf2	406-78-0
+F	hfe 356mec3	382-34-3
+F	hfe 356mff2	333-36-8
+F	hfe 356mmz1	13171-18-1
+F	hfe 356pcc3	160620-20-2
+F	hfe 356pcf2	50807-77-7
+F	hfe 356pcf3	35042-99-0
+F	hfe 365mcf2	
+F	hfe 365mcf3	378-16-5
+F	hfe 374pc2	512-51-6
+F	hfe 569sf2	163702-05-4
+F	hfe 7000	375-03-1
+F	hfe 7100	
+F	hfe 7500engineeredfluid	297730-93-9
+F	hfe-125	3822-68-2
+F	hfe-134	1691-17-4
+F	hfe-143a	421-14-7
+F	hfe-216	1187-93-5
+F	hfe-227ea	2356-62-9
+F	hfe-236ca	
+F	hfe-236ca12 (hg-10)	78522-47-1
+F	hfe-236ea2	57041-67-5
+F	hfe-236fa	20193-67-3
+F	hfe-245cb2	22410-44-2
+F	hfe-245fa1	84011-15-4
+F	hfe-245fa2	1885-48-9
+F	hfe-254cb2	425-88-7
+F	hfe-263fb2	460-43-5
+F	hfe-263m1	690-22-2
+F	hfe-329mcc2	134769-21-4
+F	hfe-338mcf2	156053-88-2
+F	hfe-338mmz1	26103-08-2
+F	hfe-347mcc3	375-03-1
+F	hfe-347mcf2	171182-95-9
+F	hfe-347mmy1	22052-84-2
+F	hfe-347pcf2	406-78-0
+F	hfe-356mec3	382-34-3
+F	hfe-356mff2	333-36-8
+F	hfe-356mmz1	13171-18-1
+F	hfe-356pcc3	160620-20-2
+F	hfe-356pcf2	50807-77-7
+F	hfe-356pcf3	35042-99-0
+F	hfe-365mcf2	
+F	hfe-365mcf3	378-16-5
+F	hfe-374pc2	512-51-6
+F	hfe-43-10pccc124 (h-galden1040x)	188690-77-9
+F	hfe-569sf2	163702-05-4
+F	hfe-7000	375-03-1
+F	hfe-7100	
+F	hfe-7500engineeredfluid	297730-93-9
+F	hfe125	3822-68-2
+F	hfe134	1691-17-4
+F	hfe143a	421-14-7
+F	hfe216	1187-93-5
+F	hfe227ea	2356-62-9
+F	hfe236ca	
+F	hfe236ea2	57041-67-5
+F	hfe236fa	20193-67-3
+F	hfe245cb2	22410-44-2
+F	hfe245fa1	84011-15-4
+F	hfe245fa2	1885-48-9
+F	hfe254cb2	425-88-7
+F	hfe263fb2	460-43-5
+F	hfe263m1	690-22-2
+F	hfe329mcc2	134769-21-4
+F	hfe338mcf2	156053-88-2
+F	hfe338mmz1	26103-08-2
+F	hfe347mcc3	375-03-1
+F	hfe347mcf2	171182-95-9
+F	hfe347mmy1	22052-84-2
+F	hfe347pcf2	406-78-0
+F	hfe356mec3	382-34-3
+F	hfe356mff2	333-36-8
+F	hfe356mmz1	13171-18-1
+F	hfe356pcc3	160620-20-2
+F	hfe356pcf2	50807-77-7
+F	hfe356pcf3	35042-99-0
+F	hfe365mcf2	
+F	hfe365mcf3	378-16-5
+F	hfe374pc2	512-51-6
+F	hfe569sf2	163702-05-4
+F	hfe7000	375-03-1
+F	hfe7100	
+F	hfe7500engineeredfluid	297730-93-9
+F	hfo 1234yf	754-12-1
+F	hfo-1234yf	754-12-1
+F	hfo1234yf	754-12-1
+F	hydrocyanic acid	74-90-8
+F	industrial area	
+F	iron (ii)	15438-31-0
+F	iron (iii)	20074-52-6
+F	iron ii	15438-31-0
+F	iron iii	20074-52-6
+F	iron ion	7439-89-6
+F	iron, ion	7439-89-6
+F	isobutanol	78-83-1
+F	isopropanol	67-63-0
+F	kaltron 11	75-69-4
+F	kaltron 113mdr	76-13-1
+F	khladon 11	75-69-4
+F	khladon 113	76-13-1
+F	khladon 114b2	124-73-2
+F	khladon 12	75-71-8
+F	khladon 125	354-33-6
+F	khladon 134a	811-97-2
+F	khladon 13b1	75-63-8
+F	khladon 22	75-45-6
+F	khladon 227	431-89-0
+F	khladon 30	75-09-2
+F	khladon 31	593-70-4
+F	khladon 32	75-10-5
+F	khladon 744	124-38-9
+F	khladon125	354-33-6
+F	khladon134a	811-97-2
+F	khladon32	75-10-5
+F	kresoxim methyl	143390-89-0
+F	lasso	15972-60-8
+F	lead (ii)	14280-50-3
+F	lead ii	14280-50-3
+F	lithium ion	17341-24-1
+F	lithium, ion	17341-24-1
+F	londax	83055-99-6
+F	maleic hydrazide acid	123-33-1
+F	manganese (ii)	16397-91-4
+F	manganese ii	16397-91-4
+F	mefenoxam	70630-17-0
+F	mercury (ii)	14302-87-5
+F	mercury ii	14302-87-5
+F	mesotrione (iso); 2-[4-(methylsulfonyl)-2-nitrobenzoyl]-1,3-cyclohexanedione	104206-82-8
+F	metam-sodium	137-42-8
+F	metam-sodium dihydrate	137-42-8
+F	methyl ether	115-10-6
+F	methyl isobutyl ketone	108-10-1
+F	methyl mercury ion	22967-92-6
+F	methyl mercury, ion	22967-92-6
+F	mineral extraction site	
+F	molybdenum (vi)	16065-87-5
+F	molybdenum vi	16065-87-5
+F	n-(2,3-dichloro-4-hydroxyphenyl)-1-methylcyclohexanecarboxamide	126833-17-8
+F	n-(cyanomethyl)-4-(trifluoromethyl)pyridine-3-carboxamide	158062-67-0
+F	n-butane	106-97-8
+F	n-butyl-acetate	123-86-4
+F	n-propanol	71-23-8
+F	nickel (ii)	14701-22-5
+F	nickel ii	14701-22-5
+F	nitrogen trifluoride	7783-54-2
+F	o-(4-bromo-2-chlorophenyl) o-ethyl s-propyl phosphorothioate	41198-08-7
+F	o-chlorotoluene	95-49-8
+F	octane	111-65-9
+F	oxyfluorofen	42874-03-3
+F	palladium	7440-05-3
+F	pentachlorobenzene	608-93-5
+F	pentachloronitrobenzene	82-68-8
+F	pentachlorophenol	87-86-5
+F	pentan-1-ol	71-41-0
+F	perchlorate ion	14797-73-0
+F	perchlorate, ion	14797-73-0
+F	pfc 1114	116-14-3
+F	pfc 116	76-16-4
+F	pfc 1216	116-15-4
+F	pfc 14	75-73-0
+F	pfc 218	76-19-7
+F	pfc 31 10	355-25-9
+F	pfc 31-10	355-25-9
+F	pfc 318	115-25-3
+F	pfc 41 12	678-26-2
+F	pfc 41-12	678-26-2
+F	pfc 51 14	355-42-0
+F	pfc 51-14	355-42-0
+F	pfc 61 16	335-57-9
+F	pfc 61-16	335-57-9
+F	pfc 71 18	307-34-6
+F	pfc 71-18	307-34-6
+F	pfc-1114	116-14-3
+F	pfc-116	76-16-4
+F	pfc-1216	116-15-4
+F	pfc-14	75-73-0
+F	pfc-218	76-19-7
+F	pfc-31 10	355-25-9
+F	pfc-31-10	355-25-9
+F	pfc-318	115-25-3
+F	pfc-41 12	678-26-2
+F	pfc-41-12	678-26-2
+F	pfc-51 14	355-42-0
+F	pfc-51-14	355-42-0
+F	pfc-61 16	335-57-9
+F	pfc-61-16	335-57-9
+F	pfc-71 18	307-34-6
+F	pfc-71-18	307-34-6
+F	pfc-9-1-18	306-94-5
+F	pfc-c216	
+F	pfc1114	116-14-3
+F	pfc116	76-16-4
+F	pfc1216	116-15-4
+F	pfc14	75-73-0
+F	pfc218	76-19-7
+F	pfc31-10	355-25-9
+F	pfc318	115-25-3
+F	pfc41-12	678-26-2
+F	pfc51-14	355-42-0
+F	pfc61-16	335-57-9
+F	pfc71-18	307-34-6
+F	platinum	7440-06-4
+F	plutonium	7440-07-5
+F	potassium ion	24203-36-9
+F	potassium trifluorozincate 1-	13827-02-6
+F	potassium trifluorozincate(1-)	13827-02-6
+F	potassium, ion	24203-36-9
+F	propellant 11	75-69-4
+F	propellant 113	76-13-1
+F	propellant 114	76-14-2
+F	propellant 115	76-15-3
+F	propellant 12	75-71-8
+F	propellant 142b	75-68-3
+F	propellant 152a	75-37-6
+F	propellant 22	75-45-6
+F	propellant 23	75-46-7
+F	propellant c318	115-25-3
+F	propellant22	75-45-6
+F	propyl [3-(dimethylamino)propyl]carbamate monohydrochloride	25606-41-1
+F	pursuit	81335-77-5
+F	pyrithiobac-sodium	123343-16-8
+F	quizalofop-ethyl	76578-14-8
+F	r 0875	50-55-5
+F	r 10	56-23-5
+F	r 10 (refrigerant)	56-23-5
+F	r 10688	105-46-4
+F	r 11	75-69-4
+F	r 11 (refrigerant)	75-69-4
+F	r 112	76-12-0
+F	r 1120	79-01-6
+F	r 113	76-13-1
+F	r 113 (halocarbon)	76-13-1
+F	r 114	76-14-2
+F	r 114 (halocarbon)	76-14-2
+F	r 114b2	124-73-2
+F	r 115	76-15-3
+F	r 1150	74-85-1
+F	r 116	76-16-4
+F	r 12 (refrigerant)	75-71-8
+F	r 122	354-21-2
+F	r 123	306-83-2
+F	r 125	354-33-6
+F	r 1270	115-07-1
+F	r 12b1	353-59-3
+F	r 12b2	75-61-6
+F	r 13	75-72-9
+F	r 1303	786-19-6
+F	r 131	359-28-4
+F	r 131 (refrigerant)	359-28-4
+F	r 133a	75-88-7
+F	r 134a	811-97-2
+F	r 13b1	75-63-8
+F	r 14 (refrigerant)	75-73-0
+F	r 141b	1717-00-6
+F	r 142b	75-68-3
+F	r 143	430-66-0
+F	r 143a	420-46-2
+F	r 1504	732-11-6
+F	r 1513	2642-71-9
+F	r 152a	75-37-6
+F	r 15574	52888-80-9
+F	r 1582	86-50-0
+F	r 160	75-00-3
+F	r 1608	759-94-4
+F	r 161	353-36-6
+F	r 16659	33125-97-2
+F	r 17,635	31431-39-7
+F	r 17635	31431-39-7
+F	r 1910	2008-41-5
+F	r 20	67-66-3
+F	r 20 (refrigerant)	67-66-3
+F	r 2063	1134-23-2
+F	r 209	134-62-3
+F	r 21 (refrigerant)	75-43-4
+F	r 215cb	4259-43-2
+F	r 2170	301-12-2
+F	r 218	76-19-7
+F	r 22	75-45-6
+F	r 22 (refrigerant)	75-45-6
+F	r 222c	422-49-1
+F	r 223ca	422-52-6
+F	r 225a	507-55-1
+F	r 225b	422-56-0
+F	r 225ca	422-56-0
+F	r 225cb	507-55-1
+F	r 22hcfc 22	75-45-6
+F	r 22hcfc-22	75-45-6
+F	r 23	75-46-7
+F	r 23 (halocarbon)	75-46-7
+F	r 236ea	431-63-0
+F	r 236fa	690-39-1
+F	r 23979	35554-44-0
+F	r 239a	80-15-9
+F	r 242	80-00-2
+F	r 242-b	80-00-2
+F	r 2625	302-79-4
+F	r 26490	33125-97-2
+F	r 270aa	594-20-7
+F	r 270fa	142-28-9
+F	r 270fb	78-99-9
+F	r 28644	60207-31-0
+F	r 290	74-98-6
+F	r 30	75-09-2
+F	r 31	593-70-4
+F	r 31 (refrigerant)	593-70-4
+F	r 31,520	57808-65-8
+F	r 31520	57808-65-8
+F	r 32	75-10-5
+F	r 32 (refrigerant)	75-10-5
+F	r 33986	29232-93-7
+F	r 40	74-87-3
+F	r 400	7542-37-2
+F	r 40244	61213-25-0
+F	r 40b1	74-83-9
+F	r 41(12)	678-26-2
+F	r 42211	23505-41-1
+F	r 4310	138495-42-8
+F	r 4461	741-58-2
+F	r 4572	2212-67-1
+F	r 50 (refrigerant)	74-82-8
+F	r 50224	81591-81-3
+F	r 600	106-97-8
+F	r 600 (alkane)	106-97-8
+F	r 600a	75-28-5
+F	r 611	107-31-3
+F	r 6700	297-78-9
+F	r 7146	2551-62-4
+F	r 717	7664-41-7
+F	r 7315	5377-20-8
+F	r 744	124-38-9
+F	r 7465	15299-99-7
+F	r 7475	15299-99-7
+F	r 8	502-39-6
+F	r 8 (fungicide)	502-39-6
+F	r 802	42835-25-6
+F	r 802 (bactericide)	42835-25-6
+F	r 8284	14088-71-2
+F	r 8875	83-79-4
+F	r-10	56-23-5
+F	r-11	75-69-4
+F	r-112	76-12-0
+F	r-1120	79-01-6
+F	r-113	76-13-1
+F	r-114	76-14-2
+F	r-114b2	124-73-2
+F	r-115	76-15-3
+F	r-1150	74-85-1
+F	r-116	76-16-4
+F	r-11p	21645-51-2
+F	r-122	354-21-2
+F	r-123	306-83-2
+F	r-125	354-33-6
+F	r-1270	115-07-1
+F	r-12b1	353-59-3
+F	r-12b2	75-61-6
+F	r-13	75-72-9
+F	r-1303	786-19-6
+F	r-131	359-28-4
+F	r-133a	75-88-7
+F	r-134a	811-97-2
+F	r-13b1	75-63-8
+F	r-141b	1717-00-6
+F	r-142b	75-68-3
+F	r-143	430-66-0
+F	r-143a	420-46-2
+F	r-1492	953-17-3
+F	r-1504	732-11-6
+F	r-152a	75-37-6
+F	r-1582	86-50-0
+F	r-160	75-00-3
+F	r-1607	1929-77-7
+F	r-1608	759-94-4
+F	r-161	353-36-6
+F	r-17635	31431-39-7
+F	r-1910	2008-41-5
+F	r-20	67-66-3
+F	r-2061	1114-71-2
+F	r-2063	1134-23-2
+F	r-209	134-62-3
+F	r-215cb	4259-43-2
+F	r-2170	301-12-2
+F	r-218	76-19-7
+F	r-22	75-45-6
+F	r-222c	422-49-1
+F	r-223ca	422-52-6
+F	r-225a	507-55-1
+F	r-225b	422-56-0
+F	r-225ca	422-56-0
+F	r-225cb	507-55-1
+F	r-22hcfc 22	75-45-6
+F	r-22hcfc-22	75-45-6
+F	r-23	75-46-7
+F	r-236ea	431-63-0
+F	r-236fa	690-39-1
+F	r-23979	35554-44-0
+F	r-242	80-00-2
+F	r-242-b	80-00-2
+F	r-26490	33125-97-2
+F	r-270aa	594-20-7
+F	r-270fa	142-28-9
+F	r-270fb	78-99-9
+F	r-2859	8008-20-6
+F	r-290	74-98-6
+F	r-3-zon	50-33-9
+F	r-30	75-09-2
+F	r-31	593-70-4
+F	r-32	75-10-5
+F	r-40	74-87-3
+F	r-40b1	74-83-9
+F	r-4221	44992-01-0
+F	r-4310	138495-42-8
+F	r-4324	15217-42-2
+F	r-4399	44992-01-0
+F	r-4461	741-58-2
+F	r-4572	2212-67-1
+F	r-50621	13749-61-6
+F	r-600	106-97-8
+F	r-600a	75-28-5
+F	r-611	107-31-3
+F	r-7146	2551-62-4
+F	r-717	7664-41-7
+F	r-744	124-38-9
+F	r-7465	15299-99-7
+F	r-7475	15299-99-7
+F	r-802	42835-25-6
+F	r-874	3547-33-9
+F	r-874philips	3547-33-9
+F	r-874phillips	3547-33-9
+F	r-c 318	115-25-3
+F	r0008	108-46-3
+F	r0040	81-88-9
+F	r0064	302-79-4
+F	r0075	7440-16-6
+F	r0076	7440-18-8
+F	r10	56-23-5
+F	r11	75-69-4
+F	r112	76-12-0
+F	r1120	79-01-6
+F	r113	76-13-1
+F	r114	76-14-2
+F	r114b2	124-73-2
+F	r115	76-15-3
+F	r1150	74-85-1
+F	r116	76-16-4
+F	r122	354-21-2
+F	r123	306-83-2
+F	r125	354-33-6
+F	r125pentafluoroethane	354-33-6
+F	r1270	115-07-1
+F	r12b1	353-59-3
+F	r12b2	75-61-6
+F	r13	75-72-9
+F	r131	359-28-4
+F	r133a	75-88-7
+F	r134a	811-97-2
+F	r13b1	75-63-8
+F	r141b	1717-00-6
+F	r142b	75-68-3
+F	r143	430-66-0
+F	r143a	420-46-2
+F	r1504	732-11-6
+F	r152a	75-37-6
+F	r1582	86-50-0
+F	r160	75-00-3
+F	r1608	759-94-4
+F	r161	353-36-6
+F	r17635	31431-39-7
+F	r1910	2008-41-5
+F	r20	67-66-3
+F	r209	134-62-3
+F	r215cb	4259-43-2
+F	r2170	301-12-2
+F	r218	76-19-7
+F	r222c	422-49-1
+F	r223ca	422-52-6
+F	r225a	507-55-1
+F	r225b	422-56-0
+F	r225ca	422-56-0
+F	r225cb	507-55-1
+F	r22hcfc-22	75-45-6
+F	r23	75-46-7
+F	r236ea	431-63-0
+F	r236fa	690-39-1
+F	r25	7778-18-9
+F	r26490	33125-97-2
+F	r270aa	594-20-7
+F	r270fa	142-28-9
+F	r270fb	78-99-9
+F	r290	74-98-6
+F	r2nh	7664-41-7
+F	r30	75-09-2
+F	r30 (refrigerant)	75-09-2
+F	r31	593-70-4
+F	r32	75-10-5
+F	r32(refrigerent)	75-10-5
+F	r32difluoromethane	75-10-5
+F	r34,n	27176-87-0
+F	r3n	7664-41-7
+F	r40	74-87-3
+F	r40b1	74-83-9
+F	r41	7778-18-9
+F	r4310	138495-42-8
+F	r4572	2212-67-1
+F	r50	50-29-3
+F	r51/53,xn	27176-87-0
+F	r6 triplo	39148-24-8
+F	r600	106-97-8
+F	r600a	75-28-5
+F	r611	107-31-3
+F	r7146	2551-62-4
+F	r717	7664-41-7
+F	r744	124-38-9
+F	r7465	15299-99-7
+F	r7475	15299-99-7
+F	r874	3547-33-9
+F	rc 270	75-19-4
+F	rc 5629	112-18-5
+F	rc comonomer dbf	105-75-9
+F	rc plasticizer dbp	84-74-2
+F	rc plasticizer dop	117-81-7
+F	rc-schwefel extra	7704-34-9
+F	rc-schwefelextra	7704-34-9
+F	refrigerant 11	75-69-4
+F	refrigerant 112	76-12-0
+F	refrigerant 113	76-13-1
+F	refrigerant 114	76-14-2
+F	refrigerant 115	76-15-3
+F	refrigerant 12	75-71-8
+F	refrigerant 13b1	75-63-8
+F	refrigerant 14	75-73-0
+F	refrigerant 141b	1717-00-6
+F	refrigerant 152a	75-37-6
+F	refrigerant 21	75-43-4
+F	refrigerant 23	75-46-7
+F	refrigerant 30	75-09-2
+F	refrigerant hcfc-123	306-83-2
+F	refrigerant r 11	75-69-4
+F	refrigerant r 113	76-13-1
+F	refrigerant r 12	75-71-8
+F	refrigerant r 123	306-83-2
+F	refrigerant r 14	75-73-0
+F	refrigerant r 22	75-45-6
+F	refrigerant r10	56-23-5
+F	refrigerant r12	75-71-8
+F	refrigerant r134a	811-97-2
+F	refrigerant r20	67-66-3
+F	refrigerant r22	75-45-6
+F	refrigerant r40	74-87-3
+F	refrigerant22	75-45-6
+F	refrigerantgasr1150	74-85-1
+F	refrigerantr134a	811-97-2
+F	refrigerantr22	75-45-6
+F	rhenium (2+)	7440-15-5
+F	rhenium 2+	7440-15-5
+F	rhenium(2+)	7440-15-5
+F	s-ethyl dipropylthiocarbamate	759-94-4
+F	selenium (iv)	22541-55-5
+F	selenium iv	22541-55-5
+F	silver (i)	14701-21-4
+F	silver i	14701-21-4
+F	sodium	7440-23-5
+F	sodium ion	17341-25-2
+F	sodium methylarsonate	2163-80-6
+F	sodium, ion	17341-25-2
+F	solkane 123	306-83-2
+F	solkane 141b	1717-00-6
+F	solkane 227	431-89-0
+F	solkane22	75-45-6
+F	solkaneâ®123	306-83-2
+F	solkaneâ®125	354-33-6
+F	solkaneâ®134a	811-97-2
+F	solkaneâ®141b	1717-00-6
+F	solkaneâ®142b	75-68-3
+F	solkaneâ®227	431-89-0
+F	solkaneâ®32	75-10-5
+F	strontium (ii)	22537-39-9
+F	strontium ii	22537-39-9
+F	sulphuric acid	7664-93-9
+F	suvaâ®236fa	690-39-1
+F	systhane	88671-89-0
+F	tebupirimfos	96182-53-5
+F	tert-butyl methyl ether	1634-04-4
+F	tert-butylamine	75-64-9
+F	tetrachloroethene	127-18-4
+F	thallium (i)	22537-56-0
+F	thallium i	22537-56-0
+F	thiocyanate ion	71048-69-6
+F	thiocyanate, ion	71048-69-6
+F	tin ii	22541-90-8
+F	tin ion	22537-50-4
+F	tin, ion	22537-50-4
+F	titanium ion	22541-75-9
+F	titanium, ion	22541-75-9
+F	traffic area, rail network	
+F	traffic area, rail/road embankment	
+F	traffic area, road network	
+F	tributylphosphorotrithioate	78-48-8
+F	tributyltin	688-73-3
+F	trichloroethene	79-01-6
+F	trichlorofon	52-68-6
+F	unspecified, used	
+F	uranium alpha	7440-61-1
+F	urban, continuously built	
+F	urban, discontinuously built	
+F	vanadium (v)	15121-26-3
+F	vanadium ion	22541-77-1
+F	vanadium v	15121-26-3
+F	vanadium, ion	22541-77-1
+F	vinyl chloride	75-01-4
+F	xylene (all isomers)	1330-20-7
+F	zinc (ii)	23713-49-7
+F	zinc ii	23713-49-7
+F	β-([1,1'-biphenyl]-4-yloxy)-α-tert-butyl-1h-1,2,4-triazol-1-ethanol	55179-31-2
+F	γ-butyrolactone	96-48-0
+C	100-41-4	AU	0
+C	100-41-4	AUR	1
+C	100-41-4	ANU	2
+C	100-41-4	WF	3
+C	100-41-4	WS	4
+C	100-41-4	WU	5
+C	100-42-5	AU	6
+C	100-42-5	AUR	7
+C	100-42-5	ANU	8
+C	100-42-5	WF	9
+C	100-51-6	WF	10
+C	100-52-7	AU	11
+C	100-52-7	AUR	12
+C	100-52-7	ANU	13
+C	10034-85-2	AU	14
+C	10035-10-6	AU	15
+C	10043-35-3	AUR	16
+C	10043-66-0	AU	17
+C	10043-66-0	ANU	18
+C	10043-66-0	WF	19
+C	10043-66-0	WS	20
+C	10043-66-0	WU	21
+C	10045-97-3	ANU	22
+C	10045-97-3	WU	23
+C	10049-04-4	AU	24
+C	100784-20-1	SA	25
+C	10098-97-2	WF	26
+C	10098-97-2	WS	27
+C	101200-48-0	SA	28
+C	101205-02-1	SA	29
+C	10198-40-0	AU	30
+C	10198-40-0	ANU	31
+C	10198-40-0	WF	32
+C	10198-40-0	WS	33
+C	10198-40-0	WU	34
+C	10265-92-6	SA	35
+C	103361-09-7	SA	36
+C	104206-82-8	SA	37
+C	105-60-2	AU	38
+C	105512-06-9	SA	39
+C	10599-90-3	AUR	40
+C	10599-90-3	WF	41
+C	106-48-9	AU	42
+C	106-93-4	WF	43
+C	106-97-8	AU	44
+C	106-97-8	AUR	45
+C	106-97-8	ANU	46
+C	106-99-0	AU	47
+C	106-99-0	AUR	48
+C	106-99-0	ANU	49
+C	106-99-0	AS	50
+C	10605-21-7	SA	51
+C	106325-08-0	SA	52
+C	107-02-8	AU	53
+C	107-02-8	AUR	54
+C	107-02-8	ANU	55
+C	107-02-8	AS	56
+C	107-06-2	AU	57
+C	107-06-2	AUR	58
+C	107-06-2	ANU	59
+C	107-06-2	WF	60
+C	107-06-2	WU	61
+C	107-10-8	AUR	62
+C	107-10-8	WF	63
+C	107-13-1	AU	64
+C	107-13-1	WF	65
+C	107-15-3	AU	66
+C	107-15-3	AUR	67
+C	107-15-3	WF	68
+C	107-15-3	WU	69
+C	107-21-1	AU	70
+C	107-31-3	AU	71
+C	107-31-3	AUR	72
+C	107-31-3	WF	73
+C	107-83-5	AUR	74
+C	1071-83-6	AU	75
+C	1071-83-6	WF	76
+C	1071-83-6	SA	77
+C	1071-83-6	SNA	78
+C	108-05-4	AU	79
+C	108-05-4	WU	80
+C	108-10-1	AUR	81
+C	108-10-1	WF	82
+C	108-10-1	WU	83
+C	108-11-2	WF	84
+C	108-38-3	AU	85
+C	108-38-3	AUR	86
+C	108-38-3	ANU	87
+C	108-38-3	WF	88
+C	108-38-3	WU	89
+C	108-39-4	AU	90
+C	108-59-8	AUR	91
+C	108-62-3	SA	92
+C	108-83-8	WF	93
+C	108-88-3	AU	94
+C	108-88-3	AUR	95
+C	108-88-3	ANU	96
+C	108-88-3	WF	97
+C	108-88-3	WS	98
+C	108-88-3	WU	99
+C	108-90-7	AU	100
+C	108-90-7	WF	101
+C	108-90-7	WU	102
+C	108-90-7	WL	103
+C	108-95-2	AU	104
+C	108-95-2	AUR	105
+C	108-95-2	ANU	106
+C	108-95-2	WF	107
+C	108-95-2	WS	108
+C	108-95-2	WU	109
+C	109-66-0	AU	110
+C	109-66-0	AUR	111
+C	109-66-0	ANU	112
+C	109-67-1	AU	113
+C	109-67-1	AUR	114
+C	109-67-1	ANU	115
+C	109-67-1	WF	116
+C	109-89-7	AU	117
+C	109-89-7	AUR	118
+C	109-89-7	WF	119
+C	109293-98-3	SA	120
+C	110-00-9	AU	121
+C	110-00-9	ANU	122
+C	110-54-3	AU	123
+C	110-54-3	AUR	124
+C	110-54-3	ANU	125
+C	110-54-3	WF	126
+C	110-54-3	WS	127
+C	110-63-4	AU	128
+C	110-63-4	AUR	129
+C	110-63-4	WF	130
+C	110-80-5	AUR	131
+C	110-80-5	WF	132
+C	110-82-7	AU	133
+C	110-82-7	AUR	134
+C	110-82-7	ANU	135
+C	110-82-7	WF	136
+C	110488-70-5	SA	137
+C	111-30-8	WS	138
+C	111-46-6	AUR	139
+C	111-46-6	WF	140
+C	111-65-9	AU	141
+C	11141-17-6	SA	142
+C	111479-05-1	SA	143
+C	111991-09-4	SA	144
+C	112-27-6	WF	145
+C	112-27-6	WS	146
+C	112410-23-8	SA	147
+C	113136-77-9	SA	148
+C	114311-32-9	SA	149
+C	114369-43-6	SA	150
+C	115-07-1	AU	151
+C	115-07-1	AUR	152
+C	115-07-1	ANU	153
+C	115-07-1	AS	154
+C	115-07-1	WF	155
+C	115-10-6	WF	156
+C	115-11-7	AU	157
+C	115-25-3	AUR	158
+C	115-29-7	SA	159
+C	115-32-2	SA	160
+C	116-06-3	SA	161
+C	116255-48-2	SA	162
+C	117428-22-5	SA	163
+C	118-74-1	AU	164
+C	118-74-1	AUR	165
+C	118-74-1	ANU	166
+C	118-74-1	WF	167
+C	118-74-1	WU	168
+C	118-92-3	AUR	169
+C	118134-30-8	SA	170
+C	119446-68-3	SA	171
+C	120-12-7	AU	172
+C	120-12-7	AUR	173
+C	120-12-7	WF	174
+C	120-12-7	WS	175
+C	120-83-2	AUR	176
+C	120068-37-3	AU	177
+C	120068-37-3	WF	178
+C	120068-37-3	SA	179
+C	120923-37-7	SA	180
+C	121-43-7	AU	181
+C	121-43-7	AUR	182
+C	121-75-5	SA	183
+C	121552-61-2	SA	184
+C	122-34-9	SA	185
+C	122836-35-5	SA	186
+C	122931-48-0	SA	187
+C	123-33-1	SA	188
+C	123-38-6	AU	189
+C	123-38-6	AUR	190
+C	123-38-6	ANU	191
+C	123-38-6	WF	192
+C	123-51-3	AUR	193
+C	123-51-3	WF	194
+C	123-86-4	AU	195
+C	123-86-4	WF	196
+C	123312-89-0	SA	197
+C	123343-16-8	SA	198
+C	124-09-4	AU	199
+C	124-18-5	WF	200
+C	124-18-5	WS	201
+C	124-18-5	SNA	202
+C	124-40-3	AU	203
+C	124-40-3	AUR	204
+C	124-40-3	WF	205
+C	124-40-3	WU	206
+C	12427-38-2	SA	207
+C	125116-23-6	SA	208
+C	126833-17-8	SA	209
+C	127-18-4	AU	210
+C	127-18-4	AUR	211
+C	127-18-4	ANU	212
+C	127-18-4	WF	213
+C	127-18-4	WS	214
+C	127-18-4	WU	215
+C	127277-53-6	SA	216
+C	128639-02-1	SA	217
+C	13071-79-9	AU	218
+C	13071-79-9	WF	219
+C	13071-79-9	SA	220
+C	1309-60-0	AU	221
+C	1310-73-2	AU	222
+C	1310-73-2	AUR	223
+C	131341-86-1	SA	224
+C	1314-13-2	AU	225
+C	131860-33-8	SA	226
+C	1319-77-3	WF	227
+C	1319-77-3	WS	228
+C	13194-48-4	SA	229
+C	1327-53-3	AU	230
+C	1330-20-7	AU	231
+C	1330-20-7	AUR	232
+C	1330-20-7	ANU	233
+C	1330-20-7	WF	234
+C	1330-20-7	WS	235
+C	1330-20-7	WU	236
+C	1332-29-2	AU	237
+C	1336-36-3	AU	238
+C	1336-36-3	AUR	239
+C	1336-36-3	ANU	240
+C	1336-36-3	WU	241
+C	13494-80-9	AU	242
+C	13494-80-9	RG	243
+C	135590-91-9	SA	244
+C	136426-54-5	SA	245
+C	13684-63-4	SA	246
+C	137-26-8	SA	247
+C	137-42-8	SA	248
+C	138261-41-3	SA	249
+C	139528-85-1	SA	250
+C	13966-29-5	AU	251
+C	13966-29-5	ANU	252
+C	13966-29-5	WF	253
+C	13966-29-5	WS	254
+C	13966-29-5	WU	255
+C	13966-31-9	WF	256
+C	13966-31-9	WU	257
+C	13967-48-1	WF	258
+C	13967-48-1	WS	259
+C	13967-70-9	AU	260
+C	13967-70-9	ANU	261
+C	13967-70-9	WF	262
+C	13967-70-9	WS	263
+C	13967-70-9	WU	264
+C	13981-16-3	ANU	265
+C	13981-38-9	AU	266
+C	13981-38-9	ANU	267
+C	13981-38-9	WF	268
+C	13981-38-9	WU	269
+C	13981-52-7	AU	270
+C	13981-52-7	AUR	271
+C	13981-52-7	ANU	272
+C	13982-63-3	AU	273
+C	13982-63-3	AUR	274
+C	13982-63-3	ANU	275
+C	13982-63-3	WF	276
+C	13982-63-3	WS	277
+C	13982-63-3	WU	278
+C	141-43-5	AU	279
+C	141-43-5	AUR	280
+C	141-53-7	AUR	281
+C	141-53-7	WF	282
+C	141-66-2	SA	283
+C	141-78-6	AU	284
+C	141-78-6	AUR	285
+C	141-78-6	WF	286
+C	141112-29-0	SA	287
+C	141776-32-1	SA	288
+C	142-82-5	AU	289
+C	142-82-5	AUR	290
+C	142-82-5	ANU	291
+C	142-84-7	AUR	292
+C	142-84-7	WF	293
+C	14234-35-6	WF	294
+C	14234-35-6	WU	295
+C	142459-58-3	SA	296
+C	14255-04-0	AU	297
+C	14255-04-0	AUR	298
+C	14255-04-0	ANU	299
+C	14265-44-2	SNA	300
+C	14269-63-7	AU	301
+C	14269-63-7	ANU	302
+C	14280-50-3	WU	303
+C	14302-87-5	WU	304
+C	143390-89-0	SA	305
+C	14391-76-5	WF	306
+C	144550-36-7	SA	307
+C	144740-54-5	SA	308
+C	145-73-3	SA	309
+C	145701-23-1	SA	310
+C	14683-10-4	WF	311
+C	14683-10-4	WU	312
+C	14701-22-5	WU	313
+C	14762-75-5	WU	314
+C	14797-55-8	AL	315
+C	14797-65-0	WF	316
+C	14797-65-0	WS	317
+C	14797-65-0	WU	318
+C	14797-65-0	WL	319
+C	14834-67-4	ANU	320
+C	14866-68-3	WF	321
+C	14866-68-3	WU	322
+C	14932-42-4	AU	323
+C	14932-42-4	ANU	324
+C	15046-84-1	ANU	325
+C	15046-84-1	WU	326
+C	15117-96-1	AU	327
+C	15117-96-1	ANU	328
+C	15117-96-1	WF	329
+C	15117-96-1	WU	330
+C	15165-67-0	SA	331
+C	15299-99-7	SA	332
+C	153719-23-4	SA	333
+C	15541-45-4	WF	334
+C	15541-45-4	WU	335
+C	15545-48-9	SA	336
+C	1563-66-2	SA	337
+C	158062-67-0	SA	338
+C	1582-09-8	AU	339
+C	1582-09-8	WF	340
+C	1582-09-8	SA	341
+C	15972-60-8	WF	342
+C	15972-60-8	SA	343
+C	16065-83-1	AU	344
+C	16065-83-1	WU	345
+C	16118-49-3	SA	346
+C	1634-04-4	AU	347
+C	1634-04-4	AUR	348
+C	1634-04-4	WF	349
+C	1634-04-4	WS	350
+C	1634-04-4	WU	351
+C	16397-91-4	AU	352
+C	16484-77-8	SA	353
+C	16672-87-0	SA	354
+C	16752-77-5	AU	355
+C	16752-77-5	WF	356
+C	16752-77-5	SA	357
+C	16887-00-6	AU	358
+C	16887-00-6	WF	359
+C	16887-00-6	WS	360
+C	16887-00-6	WU	361
+C	16887-00-6	WL	362
+C	16887-00-6	SA	363
+C	16887-00-6	SNA	364
+C	16887-00-6	SU	365
+C	1689-83-4	SA	366
+C	1689-84-5	SA	367
+C	1698-60-8	SA	368
+C	16984-48-8	AU	369
+C	16984-48-8	AUR	370
+C	16984-48-8	WF	371
+C	16984-48-8	WS	372
+C	16984-48-8	WU	373
+C	16984-48-8	WL	374
+C	16984-48-8	SA	375
+C	16984-48-8	SNA	376
+C	16984-48-8	SU	377
+C	1702-17-6	SA	378
+C	173159-57-4	SA	379
+C	173584-44-6	SA	380
+C	1746-01-6	AU	381
+C	1746-01-6	AUR	382
+C	1746-01-6	ANU	383
+C	1746-01-6	AI	384
+C	175013-18-0	SA	385
+C	175217-20-6	SA	386
+C	17804-35-2	AU	387
+C	17804-35-2	WF	388
+C	17804-35-2	SA	389
+C	178928-70-6	SA	390
+C	181274-15-7	SA	391
+C	18540-29-9	AU	392
+C	18540-29-9	AUR	393
+C	18540-29-9	ANU	394
+C	18540-29-9	AL	395
+C	18540-29-9	WF	396
+C	18540-29-9	WS	397
+C	18540-29-9	WU	398
+C	18540-29-9	WL	399
+C	18540-29-9	SU	400
+C	1897-45-6	SA	401
+C	1912-24-9	AU	402
+C	1912-24-9	WF	403
+C	1912-24-9	SA	404
+C	1918-00-9	AU	405
+C	1918-00-9	WF	406
+C	1918-00-9	SA	407
+C	1918-02-1	SA	408
+C	193-39-5	AU	409
+C	20461-54-5	WF	410
+C	20461-54-5	WS	411
+C	20461-54-5	WU	412
+C	20461-54-5	WL	413
+C	20461-54-5	SA	414
+C	206-44-0	AU	415
+C	206-44-0	WF	416
+C	206-44-0	WS	417
+C	207-08-9	AU	418
+C	207-08-9	WF	419
+C	207-08-9	WS	420
+C	208-96-8	AU	421
+C	208-96-8	WF	422
+C	208-96-8	WS	423
+C	208465-21-8	SA	424
+C	21087-64-9	SA	425
+C	2163-80-6	SA	426
+C	2164-17-2	SA	427
+C	21725-46-2	SA	428
+C	218-01-9	AU	429
+C	218-01-9	WF	430
+C	218-01-9	WS	431
+C	2212-67-1	SA	432
+C	22537-23-1	WU	433
+C	22537-48-0	WU	434
+C	22541-90-8	WU	435
+C	2303-17-5	SA	436
+C	23103-98-2	SA	437
+C	2312-35-8	SA	438
+C	23135-22-0	SA	439
+C	23713-49-7	WU	440
+C	23950-58-5	SA	441
+C	24307-26-4	SA	442
+C	24959-67-9	WF	443
+C	24959-67-9	SNA	444
+C	25057-89-0	SA	445
+C	25167-67-3	AU	446
+C	25167-67-3	AUR	447
+C	25167-67-3	WF	448
+C	25321-22-6	AUR	449
+C	25323-89-1	AU	450
+C	25606-41-1	SA	451
+C	2593-15-9	SA	452
+C	26225-79-6	SA	453
+C	27314-13-2	SA	454
+C	28249-77-6	SA	455
+C	2837-89-0	AU	456
+C	2921-88-2	SA	457
+C	2950-43-8	SNA	458
+C	298-02-2	SA	459
+C	298-04-4	SA	460
+C	300-76-5	SA	461
+C	301-12-2	SA	462
+C	30560-19-1	SA	463
+C	309-00-2	SA	464
+C	32809-16-8	SA	465
+C	330-54-1	SA	466
+C	330-55-2	SA	467
+C	333-41-5	SA	468
+C	3337-71-1	SA	469
+C	3347-22-6	SA	470
+C	34123-59-6	SA	471
+C	34256-82-1	AU	472
+C	34256-82-1	WF	473
+C	34256-82-1	SA	474
+C	34622-58-7	SA	475
+C	353-59-3	AU	476
+C	353-59-3	ANU	477
+C	35367-38-5	SA	478
+C	354-33-6	AU	479
+C	354-33-6	AUR	480
+C	354-33-6	ANU	481
+C	36734-19-7	SA	482
+C	372-09-8	AUR	483
+C	39148-24-8	SA	484
+C	39515-41-8	SA	485
+C	40487-42-1	SA	486
+C	41198-08-7	SA	487
+C	41394-05-2	SA	488
+C	41483-43-6	SA	489
+C	42576-02-3	SA	490
+C	42874-03-3	SA	491
+C	430-66-0	AU	492
+C	4685-14-7	SA	493
+C	50-00-0	AU	494
+C	50-00-0	AUR	495
+C	50-00-0	ANU	496
+C	50-00-0	AS	497
+C	50-00-0	WF	498
+C	50-00-0	WU	499
+C	50-21-5	AUR	500
+C	50-32-8	AU	501
+C	50-32-8	AUR	502
+C	50-32-8	ANU	503
+C	50-32-8	WF	504
+C	50-32-8	WU	505
+C	50471-44-8	SA	506
+C	50563-36-5	SA	507
+C	506-87-6	AUR	508
+C	51-03-6	SA	509
+C	51218-45-2	SA	510
+C	513-35-9	AU	511
+C	513-35-9	AUR	512
+C	513-35-9	WF	513
+C	51338-27-3	SA	514
+C	51707-55-2	SA	515
+C	52-68-6	SA	516
+C	52315-07-8	SA	517
+C	5234-68-4	SA	518
+C	52645-53-1	SA	519
+C	52918-63-5	AU	520
+C	52918-63-5	WF	521
+C	52918-63-5	SA	522
+C	53-70-3	AU	523
+C	540-59-0	AU	524
+C	547-64-8	AUR	525
+C	55179-31-2	SA	526
+C	55219-65-3	SA	527
+C	55283-68-6	SA	528
+C	55290-64-7	SA	529
+C	55335-06-3	SA	530
+C	5598-13-0	SA	531
+C	56-23-5	AU	532
+C	56-23-5	AUR	533
+C	56-23-5	WF	534
+C	56-23-5	WU	535
+C	56-23-5	WL	536
+C	56-35-9	WF	537
+C	56-38-2	SA	538
+C	56-55-3	AU	539
+C	56-55-3	WF	540
+C	56-55-3	WS	541
+C	57-12-5	AU	542
+C	57-12-5	AUR	543
+C	57-12-5	ANU	544
+C	57-12-5	WF	545
+C	57-12-5	WS	546
+C	57-12-5	WU	547
+C	57-13-6	WF	548
+C	57837-19-1	SA	549
+C	57966-95-7	SA	550
+C	60-29-7	AUR	551
+C	60-35-5	SA	552
+C	60-51-5	SA	553
+C	60207-90-1	SA	554
+C	608-93-5	AU	555
+C	608-93-5	AUR	556
+C	608-93-5	WF	557
+C	608-93-5	WU	558
+C	62-53-3	AUR	559
+C	62-53-3	WF	560
+C	63-25-2	SA	561
+C	64-17-5	AU	562
+C	64-17-5	AUR	563
+C	64-17-5	ANU	564
+C	64-17-5	WF	565
+C	64-18-6	AU	566
+C	64-18-6	AUR	567
+C	64-18-6	ANU	568
+C	64-18-6	WF	569
+C	64-19-7	AU	570
+C	64-19-7	AUR	571
+C	64-19-7	ANU	572
+C	64-19-7	WF	573
+C	64-19-7	WS	574
+C	64902-72-3	SA	575
+C	66230-04-4	SA	576
+C	66246-88-6	SA	577
+C	66332-96-5	SA	578
+C	66441-23-4	SA	579
+C	66841-25-6	SA	580
+C	67-48-1	SA	581
+C	67-56-1	AU	582
+C	67-56-1	AUR	583
+C	67-56-1	ANU	584
+C	67-56-1	AS	585
+C	67-56-1	WF	586
+C	67-56-1	WS	587
+C	67-56-1	WU	588
+C	67-63-0	AU	589
+C	67-63-0	AUR	590
+C	67-63-0	WF	591
+C	67-64-1	AU	592
+C	67-64-1	AUR	593
+C	67-64-1	ANU	594
+C	67-64-1	WF	595
+C	67-64-1	WU	596
+C	67-66-3	AU	597
+C	67-66-3	AUR	598
+C	67-66-3	ANU	599
+C	67-66-3	WF	600
+C	67-66-3	WU	601
+C	67129-08-2	SA	602
+C	67306-00-7	SA	603
+C	67747-09-5	SA	604
+C	678-26-2	AU	605
+C	68-12-2	AU	606
+C	68359-37-5	SA	607
+C	688-73-3	WF	608
+C	688-73-3	WU	609
+C	6923-22-4	SA	610
+C	69327-76-0	SA	611
+C	69377-81-7	SA	612
+C	70630-17-0	SA	613
+C	709-98-8	SA	614
+C	71-23-8	AU	615
+C	71-23-8	AUR	616
+C	71-23-8	WF	617
+C	71-36-3	AU	618
+C	71-36-3	AUR	619
+C	71-36-3	ANU	620
+C	71-36-3	WF	621
+C	71-41-0	AUR	622
+C	71-41-0	WF	623
+C	71-43-2	AS	624
+C	71-43-2	WS	625
+C	71-43-2	WU	626
+C	71-55-6	AU	627
+C	71-55-6	ANU	628
+C	71-55-6	WF	629
+C	71-55-6	WU	630
+C	71283-80-2	SA	631
+C	72178-02-0	SA	632
+C	7287-19-6	SA	633
+C	732-11-6	SA	634
+C	74-83-9	AU	635
+C	74-84-0	AU	636
+C	74-84-0	AUR	637
+C	74-84-0	ANU	638
+C	74-85-1	AU	639
+C	74-85-1	AUR	640
+C	74-85-1	ANU	641
+C	74-85-1	AS	642
+C	74-85-1	WF	643
+C	74-85-1	WU	644
+C	74-86-2	AU	645
+C	74-86-2	AUR	646
+C	74-86-2	ANU	647
+C	74-86-2	AS	648
+C	74-87-3	AU	649
+C	74-87-3	AUR	650
+C	74-87-3	ANU	651
+C	74-87-3	WF	652
+C	74-87-3	WU	653
+C	74-89-5	AU	654
+C	74-89-5	AUR	655
+C	74-89-5	WF	656
+C	74-89-5	WU	657
+C	74-90-8	AU	658
+C	74-90-8	WF	659
+C	74-93-1	AU	660
+C	74-98-6	AU	661
+C	74-98-6	AUR	662
+C	74-98-6	ANU	663
+C	74051-80-2	SA	664
+C	74070-46-5	SA	665
+C	74223-64-6	SA	666
+C	7429-90-5	AUR	667
+C	7429-90-5	ANU	668
+C	7429-90-5	AL	669
+C	7429-90-5	WS	670
+C	7429-90-5	WU	671
+C	7429-90-5	WL	672
+C	7429-90-5	SA	673
+C	7429-90-5	SNA	674
+C	7429-90-5	SU	675
+C	7439-89-6	AUR	676
+C	7439-89-6	ANU	677
+C	7439-89-6	AL	678
+C	7439-89-6	WS	679
+C	7439-89-6	WU	680
+C	7439-89-6	WL	681
+C	7439-89-6	SA	682
+C	7439-89-6	SNA	683
+C	7439-89-6	SU	684
+C	7439-92-1	AS	685
+C	7439-92-1	AL	686
+C	7439-92-1	WS	687
+C	7439-92-1	WU	688
+C	7439-92-1	WL	689
+C	7439-92-1	SNA	690
+C	7439-92-1	SU	691
+C	7439-93-2	AUR	692
+C	7439-93-2	WF	693
+C	7439-93-2	WS	694
+C	7439-93-2	WU	695
+C	7439-93-2	SU	696
+C	7439-93-2	RG	697
+C	7439-95-4	AU	698
+C	7439-95-4	AUR	699
+C	7439-95-4	ANU	700
+C	7439-95-4	AL	701
+C	7439-95-4	WF	702
+C	7439-95-4	WS	703
+C	7439-95-4	WU	704
+C	7439-95-4	WL	705
+C	7439-95-4	SA	706
+C	7439-95-4	SNA	707
+C	7439-95-4	RG	708
+C	7439-96-5	AU	709
+C	7439-96-5	AUR	710
+C	7439-96-5	ANU	711
+C	7439-96-5	AL	712
+C	7439-96-5	WF	713
+C	7439-96-5	WS	714
+C	7439-96-5	WU	715
+C	7439-96-5	WL	716
+C	7439-96-5	SA	717
+C	7439-96-5	SNA	718
+C	7439-96-5	SU	719
+C	7439-96-5	RG	720
+C	7439-97-6	AS	721
+C	7439-97-6	AL	722
+C	7439-97-6	WS	723
+C	7439-97-6	WU	724
+C	7439-97-6	WL	725
+C	7439-97-6	SNA	726
+C	7439-97-6	SU	727
+C	7439-98-7	AU	728
+C	7439-98-7	AUR	729
+C	7439-98-7	ANU	730
+C	7439-98-7	AL	731
+C	7439-98-7	WF	732
+C	7439-98-7	WS	733
+C	7439-98-7	WU	734
+C	7439-98-7	WL	735
+C	7439-98-7	SA	736
+C	7439-98-7	SNA	737
+C	7439-98-7	SU	738
+C	7439-98-7	RG	739
+C	7440-02-0	AS	740
+C	7440-02-0	AL	741
+C	7440-02-0	WS	742
+C	7440-02-0	WU	743
+C	7440-02-0	WL	744
+C	7440-02-0	SNA	745
+C	7440-02-0	SU	746
+C	7440-05-3	RG	747
+C	7440-06-4	RG	748
+C	7440-07-5	ANU	749
+C	7440-09-7	RG	750
+C	7440-15-5	RG	751
+C	7440-21-3	AU	752
+C	7440-21-3	AUR	753
+C	7440-21-3	ANU	754
+C	7440-21-3	AL	755
+C	7440-21-3	WS	756
+C	7440-21-3	WU	757
+C	7440-21-3	WL	758
+C	7440-21-3	SA	759
+C	7440-21-3	SNA	760
+C	7440-21-3	SU	761
+C	7440-21-3	RG	762
+C	7440-22-4	AU	763
+C	7440-22-4	AUR	764
+C	7440-22-4	ANU	765
+C	7440-22-4	AL	766
+C	7440-22-4	WF	767
+C	7440-22-4	WS	768
+C	7440-22-4	WU	769
+C	7440-22-4	WL	770
+C	7440-22-4	SU	771
+C	7440-22-4	RG	772
+C	7440-24-6	AU	773
+C	7440-24-6	AUR	774
+C	7440-24-6	ANU	775
+C	7440-24-6	AL	776
+C	7440-24-6	WF	777
+C	7440-24-6	WS	778
+C	7440-24-6	WU	779
+C	7440-24-6	WL	780
+C	7440-24-6	SA	781
+C	7440-24-6	SNA	782
+C	7440-24-6	SU	783
+C	7440-25-7	RG	784
+C	7440-28-0	AU	785
+C	7440-28-0	AUR	786
+C	7440-28-0	ANU	787
+C	7440-28-0	WF	788
+C	7440-28-0	WU	789
+C	7440-28-0	WL	790
+C	7440-31-5	AU	791
+C	7440-31-5	AUR	792
+C	7440-31-5	ANU	793
+C	7440-31-5	AL	794
+C	7440-31-5	WF	795
+C	7440-31-5	WS	796
+C	7440-31-5	WU	797
+C	7440-31-5	WL	798
+C	7440-31-5	SA	799
+C	7440-31-5	SU	800
+C	7440-31-5	RG	801
+C	7440-32-6	AU	802
+C	7440-32-6	AUR	803
+C	7440-32-6	ANU	804
+C	7440-32-6	AL	805
+C	7440-32-6	WF	806
+C	7440-32-6	WS	807
+C	7440-32-6	WU	808
+C	7440-32-6	WL	809
+C	7440-32-6	SA	810
+C	7440-32-6	SU	811
+C	7440-32-6	RG	812
+C	7440-33-7	ANU	813
+C	7440-33-7	AL	814
+C	7440-33-7	WF	815
+C	7440-33-7	WL	816
+C	7440-36-0	AU	817
+C	7440-36-0	AUR	818
+C	7440-36-0	ANU	819
+C	7440-36-0	AL	820
+C	7440-36-0	WF	821
+C	7440-36-0	WU	822
+C	7440-36-0	WL	823
+C	7440-36-0	SA	824
+C	7440-36-0	SNA	825
+C	7440-36-0	SU	826
+C	7440-36-0	RG	827
+C	7440-38-2	AU	828
+C	7440-38-2	AL	829
+C	7440-38-2	WS	830
+C	7440-38-2	WU	831
+C	7440-38-2	WL	832
+C	7440-38-2	SNA	833
+C	7440-38-2	SU	834
+C	7440-39-3	AU	835
+C	7440-39-3	AUR	836
+C	7440-39-3	ANU	837
+C	7440-39-3	AL	838
+C	7440-39-3	WF	839
+C	7440-39-3	WS	840
+C	7440-39-3	WU	841
+C	7440-39-3	WL	842
+C	7440-39-3	SA	843
+C	7440-39-3	SNA	844
+C	7440-39-3	SU	845
+C	7440-41-7	AU	846
+C	7440-41-7	AUR	847
+C	7440-41-7	ANU	848
+C	7440-41-7	AL	849
+C	7440-41-7	WF	850
+C	7440-41-7	WS	851
+C	7440-41-7	WU	852
+C	7440-41-7	WL	853
+C	7440-41-7	SNA	854
+C	7440-42-8	AU	855
+C	7440-42-8	AUR	856
+C	7440-42-8	ANU	857
+C	7440-42-8	AL	858
+C	7440-42-8	WF	859
+C	7440-42-8	WS	860
+C	7440-42-8	WU	861
+C	7440-42-8	WL	862
+C	7440-42-8	SA	863
+C	7440-42-8	SNA	864
+C	7440-42-8	SU	865
+C	7440-42-8	RG	866
+C	7440-43-9	AS	867
+C	7440-43-9	AL	868
+C	7440-43-9	WS	869
+C	7440-43-9	WU	870
+C	7440-43-9	WL	871
+C	7440-43-9	SNA	872
+C	7440-43-9	SU	873
+C	7440-46-2	WF	874
+C	7440-46-2	WS	875
+C	7440-47-3	AS	876
+C	7440-47-3	WS	877
+C	7440-47-3	WU	878
+C	7440-47-3	SNA	879
+C	7440-47-3	SU	880
+C	7440-48-4	AU	881
+C	7440-48-4	AUR	882
+C	7440-48-4	ANU	883
+C	7440-48-4	AL	884
+C	7440-48-4	WF	885
+C	7440-48-4	WS	886
+C	7440-48-4	WU	887
+C	7440-48-4	WL	888
+C	7440-48-4	SA	889
+C	7440-48-4	SNA	890
+C	7440-48-4	SU	891
+C	7440-48-4	RG	892
+C	7440-50-8	AS	893
+C	7440-50-8	AL	894
+C	7440-50-8	WS	895
+C	7440-50-8	WU	896
+C	7440-50-8	WL	897
+C	7440-50-8	SNA	898
+C	7440-50-8	SU	899
+C	7440-55-3	RG	900
+C	7440-57-5	RG	901
+C	7440-62-2	AU	902
+C	7440-62-2	AUR	903
+C	7440-62-2	ANU	904
+C	7440-62-2	AL	905
+C	7440-62-2	WF	906
+C	7440-62-2	WS	907
+C	7440-62-2	WU	908
+C	7440-62-2	WL	909
+C	7440-62-2	SA	910
+C	7440-62-2	SNA	911
+C	7440-62-2	SU	912
+C	7440-62-2	RG	913
+C	7440-66-6	AS	914
+C	7440-66-6	AL	915
+C	7440-66-6	WS	916
+C	7440-66-6	WU	917
+C	7440-66-6	WL	918
+C	7440-66-6	SNA	919
+C	7440-67-7	ANU	920
+C	7440-67-7	RG	921
+C	7440-70-2	AU	922
+C	7440-70-2	AUR	923
+C	7440-70-2	ANU	924
+C	7440-70-2	AL	925
+C	7440-70-2	WF	926
+C	7440-70-2	WS	927
+C	7440-70-2	WU	928
+C	7440-70-2	WL	929
+C	7440-70-2	SA	930
+C	7440-70-2	SNA	931
+C	7440-70-2	SU	932
+C	7440-74-6	RG	933
+C	7446-11-9	AU	934
+C	7446-11-9	AUR	935
+C	7446-11-9	WF	936
+C	74738-17-3	SA	937
+C	75-00-3	AU	938
+C	75-00-3	AUR	939
+C	75-00-3	WF	940
+C	75-00-3	WU	941
+C	75-01-4	AU	942
+C	75-01-4	AUR	943
+C	75-01-4	WF	944
+C	75-01-4	WU	945
+C	75-01-4	WL	946
+C	75-04-7	AUR	947
+C	75-04-7	WF	948
+C	75-05-8	AU	949
+C	75-05-8	ANU	950
+C	75-05-8	WF	951
+C	75-07-0	AU	952
+C	75-07-0	AUR	953
+C	75-07-0	ANU	954
+C	75-07-0	AS	955
+C	75-07-0	WF	956
+C	75-07-0	WU	957
+C	75-09-2	AU	958
+C	75-09-2	AUR	959
+C	75-09-2	ANU	960
+C	75-09-2	AL	961
+C	75-09-2	WF	962
+C	75-09-2	WU	963
+C	75-10-5	AU	964
+C	75-10-5	AUR	965
+C	75-12-7	AUR	966
+C	75-12-7	WF	967
+C	75-21-8	AU	968
+C	75-21-8	AUR	969
+C	75-21-8	ANU	970
+C	75-21-8	AS	971
+C	75-21-8	WF	972
+C	75-21-8	WU	973
+C	75-28-5	AU	974
+C	75-31-0	AUR	975
+C	75-31-0	WF	976
+C	75-34-3	AU	977
+C	75-34-3	WU	978
+C	75-35-4	AU	979
+C	75-36-5	WF	980
+C	75-37-6	AU	981
+C	75-37-6	AUR	982
+C	75-37-6	ANU	983
+C	75-43-4	AU	984
+C	75-43-4	AUR	985
+C	75-45-6	AU	986
+C	75-45-6	AUR	987
+C	75-45-6	ANU	988
+C	75-46-7	AU	989
+C	75-46-7	AUR	990
+C	75-46-7	ANU	991
+C	75-46-7	AL	992
+C	75-50-3	AUR	993
+C	75-50-3	WF	994
+C	75-56-9	AU	995
+C	75-56-9	AUR	996
+C	75-56-9	WF	997
+C	75-56-9	WU	998
+C	75-59-2	AUR	999
+C	75-63-8	AU	1000
+C	75-63-8	AUR	1001
+C	75-63-8	ANU	1002
+C	75-64-9	AUR	1003
+C	75-64-9	WF	1004
+C	75-69-4	AU	1005
+C	75-69-4	AUR	1006
+C	75-71-8	AU	1007
+C	75-71-8	AUR	1008
+C	75-71-8	ANU	1009
+C	75-72-9	AU	1010
+C	75-73-0	AU	1011
+C	75-73-0	AUR	1012
+C	75-75-2	AUR	1013
+C	75-77-4	AU	1014
+C	75-77-4	AUR	1015
+C	75-77-4	AL	1016
+C	7553-56-2	AU	1017
+C	7553-56-2	AUR	1018
+C	7553-56-2	ANU	1019
+C	7572-29-4	AU	1020
+C	7572-29-4	AUR	1021
+C	759-94-4	SA	1022
+C	76-13-1	AU	1023
+C	76-13-1	AUR	1024
+C	76-14-2	AU	1025
+C	76-14-2	ANU	1026
+C	76-16-4	AU	1027
+C	76-16-4	AUR	1028
+C	76-87-9	SA	1029
+C	7647-01-0	AS	1030
+C	7647-01-0	WF	1031
+C	7647-14-5	AU	1032
+C	7647-14-5	WU	1033
+C	76578-14-8	SA	1034
+C	7664-38-2	AUR	1035
+C	7664-39-3	WF	1036
+C	7664-41-7	SNA	1037
+C	7664-93-9	AUR	1038
+C	7664-93-9	ANU	1039
+C	7664-93-9	SA	1040
+C	767-00-0	SNA	1041
+C	7697-37-2	AUR	1042
+C	7697-37-2	WU	1043
+C	7704-34-9	AU	1044
+C	7704-34-9	WF	1045
+C	7704-34-9	WS	1046
+C	7704-34-9	WU	1047
+C	7704-34-9	SA	1048
+C	7704-34-9	SNA	1049
+C	7704-34-9	SU	1050
+C	7704-34-9	RG	1051
+C	7719-12-2	AUR	1052
+C	7722-84-1	AUR	1053
+C	7722-84-1	WF	1054
+C	7723-14-0	AU	1055
+C	7723-14-0	AUR	1056
+C	7723-14-0	ANU	1057
+C	7723-14-0	AL	1058
+C	7723-14-0	SNA	1059
+C	7726-95-6	AU	1060
+C	7726-95-6	AUR	1061
+C	7726-95-6	ANU	1062
+C	7726-95-6	WF	1063
+C	7726-95-6	WS	1064
+C	7726-95-6	WU	1065
+C	7726-95-6	WL	1066
+C	7726-95-6	SA	1067
+C	7726-95-6	SU	1068
+C	7727-43-7	WS	1069
+C	77501-63-4	SA	1070
+C	7775-09-9	AUR	1071
+C	7782-41-4	AU	1072
+C	7782-41-4	AUR	1073
+C	7782-41-4	ANU	1074
+C	7782-41-4	AL	1075
+C	7782-41-4	WF	1076
+C	7782-49-2	AU	1077
+C	7782-49-2	AUR	1078
+C	7782-49-2	ANU	1079
+C	7782-49-2	AS	1080
+C	7782-49-2	AL	1081
+C	7782-49-2	WF	1082
+C	7782-49-2	WS	1083
+C	7782-49-2	WU	1084
+C	7782-49-2	WL	1085
+C	7782-49-2	SA	1086
+C	7782-49-2	SNA	1087
+C	7782-49-2	SU	1088
+C	7782-50-5	AU	1089
+C	7782-50-5	AUR	1090
+C	7782-50-5	ANU	1091
+C	7782-50-5	AL	1092
+C	7782-50-5	WF	1093
+C	7782-50-5	WU	1094
+C	7782-50-5	SNA	1095
+C	7782-50-5	SU	1096
+C	7783-06-4	WF	1097
+C	7783-06-4	WU	1098
+C	7783-06-4	WL	1099
+C	7783-54-2	AU	1100
+C	7783-54-2	AUR	1101
+C	7790-94-5	AUR	1102
+C	7790-94-5	WF	1103
+C	78-48-8	SA	1104
+C	78-79-5	AU	1105
+C	78-79-5	ANU	1106
+C	78-83-1	AU	1107
+C	78-83-1	AUR	1108
+C	78-83-1	AL	1109
+C	78-83-1	WF	1110
+C	78-87-5	WF	1111
+C	78-93-3	AU	1112
+C	78-93-3	AUR	1113
+C	78-93-3	ANU	1114
+C	7803-51-2	AU	1115
+C	7803-51-2	AUR	1116
+C	79-01-6	AU	1117
+C	79-01-6	WU	1118
+C	79-04-9	WF	1119
+C	79-09-4	AU	1120
+C	79-09-4	AUR	1121
+C	79-09-4	ANU	1122
+C	79-09-4	WF	1123
+C	79-10-7	AU	1124
+C	79-10-7	AUR	1125
+C	79-11-8	AUR	1126
+C	79-11-8	WF	1127
+C	79-20-9	AU	1128
+C	79-20-9	AUR	1129
+C	79-20-9	WF	1130
+C	79-34-5	AU	1131
+C	79-34-5	WF	1132
+C	79-34-5	WU	1133
+C	79241-46-6	SA	1134
+C	79277-27-3	SA	1135
+C	79538-32-2	SA	1136
+C	80-62-6	AU	1137
+C	8002-74-2	AUR	1138
+C	8018-01-7	AU	1139
+C	8018-01-7	WF	1140
+C	8018-01-7	SA	1141
+C	811-97-2	AU	1142
+C	811-97-2	AUR	1143
+C	811-97-2	ANU	1144
+C	81334-34-1	SA	1145
+C	81335-77-5	SA	1146
+C	81777-89-1	SA	1147
+C	82-68-8	SA	1148
+C	82097-50-5	SA	1149
+C	82657-04-3	SA	1150
+C	83-32-9	AU	1151
+C	83-32-9	AUR	1152
+C	83-32-9	ANU	1153
+C	83-32-9	WF	1154
+C	83-32-9	WS	1155
+C	83055-99-6	SA	1156
+C	83121-18-0	SA	1157
+C	83164-33-4	SA	1158
+C	84-65-1	SA	1159
+C	84087-01-4	SA	1160
+C	85-01-8	AU	1161
+C	85509-19-9	SA	1162
+C	86-50-0	SA	1163
+C	86-73-7	AU	1164
+C	86290-81-5	WF	1165
+C	86954-36-1	WF	1166
+C	86954-36-1	WU	1167
+C	87-68-3	WF	1168
+C	87-68-3	WU	1169
+C	87-86-5	AU	1170
+C	87-86-5	AUR	1171
+C	87-86-5	ANU	1172
+C	87-86-5	WF	1173
+C	872-50-4	AU	1174
+C	87674-68-8	AU	1175
+C	87674-68-8	WF	1176
+C	87674-68-8	SA	1177
+C	87820-88-0	SA	1178
+C	88-72-2	AUR	1179
+C	88671-89-0	SA	1180
+C	9006-42-2	SA	1181
+C	91-20-3	AU	1182
+C	91-20-3	AUR	1183
+C	91-20-3	WF	1184
+C	91-20-3	WS	1185
+C	91465-08-6	SA	1186
+C	92-52-4	AU	1187
+C	92-88-6	AU	1188
+C	94-74-6	SA	1189
+C	94-75-7	SA	1190
+C	94-81-5	SA	1191
+C	94125-34-5	SA	1192
+C	94361-06-5	SA	1193
+C	95-47-6	AU	1194
+C	95-47-6	AUR	1195
+C	95-47-6	ANU	1196
+C	95-47-6	WF	1197
+C	95-47-6	WU	1198
+C	95-49-8	AUR	1199
+C	95-49-8	WF	1200
+C	95-50-1	AUR	1201
+C	95-50-1	WF	1202
+C	95-50-1	WU	1203
+C	95-57-8	AU	1204
+C	95-57-8	WU	1205
+C	95-63-6	AU	1206
+C	95266-40-3	SA	1207
+C	95737-68-1	SA	1208
+C	96-33-3	AU	1209
+C	96-33-3	AUR	1210
+C	96-33-3	AL	1211
+C	96-33-3	WF	1212
+C	96-48-0	AU	1213
+C	96-48-0	AUR	1214
+C	96-48-0	WF	1215
+C	96182-53-5	SA	1216
+C	96525-23-4	SA	1217
+C	98-82-8	AU	1218
+C	98-82-8	AUR	1219
+C	98-82-8	ANU	1220
+C	98-82-8	WF	1221
+C	98-95-3	AU	1222
+C	98-95-3	AUR	1223
+C	98-95-3	WF	1224
+C	98-95-3	WU	1225
+C	98967-40-9	SA	1226
+C	99129-21-2	SA	1227
+C	99607-70-2	SA	1228
+N	(aminooxy)(hydroxy)sulfane dioxide	SNA	2950-43-8	458
+N	1,4-butanediol	AU	110-63-4	128
+N	1,4-butanediol	AUR	110-63-4	129
+N	1,4-butanediol	WF	110-63-4	130
+N	1-butanol	AU	71-36-3	618
+N	1-butanol	AUR	71-36-3	619
+N	1-butanol	ANU	71-36-3	620
+N	1-butanol	WF	71-36-3	621
+N	1-methyl-2-pyrrolidinone	AU	872-50-4	1174
+N	1-pentanol	AUR	71-41-0	622
+N	1-pentanol	WF	71-41-0	623
+N	1-pentene	AU	109-67-1	113
+N	1-pentene	AUR	109-67-1	114
+N	1-pentene	ANU	109-67-1	115
+N	1-pentene	WF	109-67-1	116
+N	1-propanol	AU	71-23-8	615
+N	1-propanol	AUR	71-23-8	616
+N	1-propanol	WF	71-23-8	617
+N	2-butene, 2-methyl-	AU	513-35-9	511
+N	2-butene, 2-methyl-	AUR	513-35-9	512
+N	2-butene, 2-methyl-	WF	513-35-9	513
+N	2-methyl-1-propanol	AU	78-83-1	1107
+N	2-methyl-1-propanol	AUR	78-83-1	1108
+N	2-methyl-1-propanol	AL	78-83-1	1109
+N	2-methyl-1-propanol	WF	78-83-1	1110
+N	2-methyl-4-chlorophenoxyacetic acid	SA	94-74-6	1189
+N	2-propanol	AU	67-63-0	589
+N	2-propanol	AUR	67-63-0	590
+N	2-propanol	WF	67-63-0	591
+N	3-methyl-1-butanol	AUR	123-51-3	193
+N	3-methyl-1-butanol	WF	123-51-3	194
+N	4,4'-biphenol	AU	92-88-6	1188
+N	4-methyl-2-pentanol	WF	108-11-2	84
+N	4-methyl-2-pentanone	AUR	108-10-1	81
+N	4-methyl-2-pentanone	WF	108-10-1	82
+N	4-methyl-2-pentanone	WU	108-10-1	83
+N	acenaphthene	AU	83-32-9	1151
+N	acenaphthene	AUR	83-32-9	1152
+N	acenaphthene	ANU	83-32-9	1153
+N	acenaphthene	WF	83-32-9	1154
+N	acenaphthene	WS	83-32-9	1155
+N	acenaphthylene	AU	208-96-8	421
+N	acenaphthylene	WF	208-96-8	422
+N	acenaphthylene	WS	208-96-8	423
+N	acephate	SA	30560-19-1	463
+N	acetaldehyde	AU	75-07-0	952
+N	acetaldehyde	AUR	75-07-0	953
+N	acetaldehyde	ANU	75-07-0	954
+N	acetaldehyde	AS	75-07-0	955
+N	acetaldehyde	WF	75-07-0	956
+N	acetaldehyde	WU	75-07-0	957
+N	acetamide	SA	60-35-5	552
+N	acetic acid	AU	64-19-7	570
+N	acetic acid	AUR	64-19-7	571
+N	acetic acid	ANU	64-19-7	572
+N	acetic acid	WF	64-19-7	573
+N	acetic acid	WS	64-19-7	574
+N	acetochlor	AU	34256-82-1	472
+N	acetochlor	WF	34256-82-1	473
+N	acetochlor	SA	34256-82-1	474
+N	acetone	AU	67-64-1	592
+N	acetone	AUR	67-64-1	593
+N	acetone	ANU	67-64-1	594
+N	acetone	WF	67-64-1	595
+N	acetone	WU	67-64-1	596
+N	acetonitrile	AU	75-05-8	949
+N	acetonitrile	ANU	75-05-8	950
+N	acetonitrile	WF	75-05-8	951
+N	acetyl chloride	WF	75-36-5	980
+N	acetylene, dichloro-	AU	7572-29-4	1020
+N	acetylene, dichloro-	AUR	7572-29-4	1021
+N	aclonifen	SA	74070-46-5	665
+N	acrolein	AU	107-02-8	53
+N	acrolein	AUR	107-02-8	54
+N	acrolein	ANU	107-02-8	55
+N	acrolein	AS	107-02-8	56
+N	acrylic acid	AU	79-10-7	1124
+N	acrylic acid	AUR	79-10-7	1125
+N	acrylonitrile	AU	107-13-1	64
+N	acrylonitrile	WF	107-13-1	65
+N	alachlor	WF	15972-60-8	342
+N	alachlor	SA	15972-60-8	343
+N	aldehydes, unspecified	AU		1229
+N	aldehydes, unspecified	AUR		1230
+N	aldehydes, unspecified	ANU		1231
+N	aldicarb	SA	116-06-3	161
+N	aldrin	SA	309-00-2	464
+N	aluminium	AUR	7429-90-5	667
+N	aluminium	ANU	7429-90-5	668
+N	aluminium	AL	7429-90-5	669
+N	aluminium	WS	7429-90-5	670
+N	aluminium	WU	7429-90-5	671
+N	aluminium	WL	7429-90-5	672
+N	aluminium	SA	7429-90-5	673
+N	aluminium	SNA	7429-90-5	674
+N	aluminium	SU	7429-90-5	675
+N	americium-241	WF	86954-36-1	1166
+N	americium-241	WU	86954-36-1	1167
+N	amidosulfuron	SA	120923-37-7	180
+N	ammonia	SNA	7664-41-7	1037
+N	ammonium carbonate	AUR	506-87-6	508
+N	aniline	AUR	62-53-3	559
+N	aniline	WF	62-53-3	560
+N	anthracene	AU	120-12-7	172
+N	anthracene	AUR	120-12-7	173
+N	anthracene	WF	120-12-7	174
+N	anthracene	WS	120-12-7	175
+N	anthranilic acid	AUR	118-92-3	169
+N	anthraquinone	SA	84-65-1	1159
+N	antimony	AU	7440-36-0	817
+N	antimony	AUR	7440-36-0	818
+N	antimony	ANU	7440-36-0	819
+N	antimony	AL	7440-36-0	820
+N	antimony	WF	7440-36-0	821
+N	antimony	WU	7440-36-0	822
+N	antimony	WL	7440-36-0	823
+N	antimony	SA	7440-36-0	824
+N	antimony	SNA	7440-36-0	825
+N	antimony	SU	7440-36-0	826
+N	antimony	RG	7440-36-0	827
+N	antimony-124	WF	14683-10-4	311
+N	antimony-124	WU	14683-10-4	312
+N	antimony-125	WF	14234-35-6	294
+N	antimony-125	WU	14234-35-6	295
+N	arsenic	AL	7440-38-2	829
+N	arsenic	WS	7440-38-2	830
+N	arsenic	WU	7440-38-2	831
+N	arsenic	WL	7440-38-2	832
+N	arsenic	SNA	7440-38-2	833
+N	arsenic	SU	7440-38-2	834
+N	arsenic trioxide	AU	1327-53-3	230
+N	asulam	SA	3337-71-1	469
+N	atrazine	AU	1912-24-9	402
+N	atrazine	WF	1912-24-9	403
+N	atrazine	SA	1912-24-9	404
+N	azinphos-methyl	SA	86-50-0	1163
+N	azoxystrobin	SA	131860-33-8	226
+N	barite	WS	7727-43-7	1069
+N	barium	AU	7440-39-3	835
+N	barium	AUR	7440-39-3	836
+N	barium	ANU	7440-39-3	837
+N	barium	AL	7440-39-3	838
+N	barium	WF	7440-39-3	839
+N	barium	WS	7440-39-3	840
+N	barium	WU	7440-39-3	841
+N	barium	WL	7440-39-3	842
+N	barium	SA	7440-39-3	843
+N	barium	SNA	7440-39-3	844
+N	barium	SU	7440-39-3	845
+N	benomyl	AU	17804-35-2	387
+N	benomyl	WF	17804-35-2	388
+N	benomyl	SA	17804-35-2	389
+N	bensulfuron methyl ester	SA	83055-99-6	1156
+N	bentazone	SA	25057-89-0	445
+N	benzaldehyde	AU	100-52-7	11
+N	benzaldehyde	AUR	100-52-7	12
+N	benzaldehyde	ANU	100-52-7	13
+N	benzene	AS	71-43-2	624
+N	benzene	WS	71-43-2	625
+N	benzene	WU	71-43-2	626
+N	benzene, 1,2,4-trimethyl-	AU	95-63-6	1206
+N	benzene, 1,2-dichloro-	AUR	95-50-1	1201
+N	benzene, 1,2-dichloro-	WF	95-50-1	1202
+N	benzene, 1,2-dichloro-	WU	95-50-1	1203
+N	benzene, 1-methyl-2-nitro-	AUR	88-72-2	1179
+N	benzene, chloro-	AU	108-90-7	100
+N	benzene, chloro-	WF	108-90-7	101
+N	benzene, chloro-	WU	108-90-7	102
+N	benzene, chloro-	WL	108-90-7	103
+N	benzene, dichloro-	AUR	25321-22-6	449
+N	benzene, ethyl-	AU	100-41-4	0
+N	benzene, ethyl-	AUR	100-41-4	1
+N	benzene, ethyl-	ANU	100-41-4	2
+N	benzene, ethyl-	WF	100-41-4	3
+N	benzene, ethyl-	WS	100-41-4	4
+N	benzene, ethyl-	WU	100-41-4	5
+N	benzene, hexachloro-	AU	118-74-1	164
+N	benzene, hexachloro-	AUR	118-74-1	165
+N	benzene, hexachloro-	ANU	118-74-1	166
+N	benzene, hexachloro-	WF	118-74-1	167
+N	benzene, hexachloro-	WU	118-74-1	168
+N	benzene, pentachloro-	AU	608-93-5	555
+N	benzene, pentachloro-	AUR	608-93-5	556
+N	benzene, pentachloro-	WF	608-93-5	557
+N	benzene, pentachloro-	WU	608-93-5	558
+N	benzene, pentachloronitro-	SA	82-68-8	1148
+N	benzo(a)anthracene	AU	56-55-3	539
+N	benzo(a)anthracene	WF	56-55-3	540
+N	benzo(a)anthracene	WS	56-55-3	541
+N	benzo(a)pyrene	AU	50-32-8	501
+N	benzo(a)pyrene	AUR	50-32-8	502
+N	benzo(a)pyrene	ANU	50-32-8	503
+N	benzo(a)pyrene	WF	50-32-8	504
+N	benzo(a)pyrene	WU	50-32-8	505
+N	benzo(k)fluoranthene	AU	207-08-9	418
+N	benzo(k)fluoranthene	WF	207-08-9	419
+N	benzo(k)fluoranthene	WS	207-08-9	420
+N	benzyl alcohol	WF	100-51-6	10
+N	beryllium	AU	7440-41-7	846
+N	beryllium	AUR	7440-41-7	847
+N	beryllium	ANU	7440-41-7	848
+N	beryllium	AL	7440-41-7	849
+N	beryllium	WF	7440-41-7	850
+N	beryllium	WS	7440-41-7	851
+N	beryllium	WU	7440-41-7	852
+N	beryllium	WL	7440-41-7	853
+N	beryllium	SNA	7440-41-7	854
+N	bifenox	SA	42576-02-3	490
+N	bifenthrin	SA	82657-04-3	1150
+N	biphenyl	AU	92-52-4	1187
+N	bitertanol	SA	55179-31-2	526
+N	boric acid	AUR	10043-35-3	16
+N	boron	AU	7440-42-8	855
+N	boron	AUR	7440-42-8	856
+N	boron	ANU	7440-42-8	857
+N	boron	AL	7440-42-8	858
+N	boron	WF	7440-42-8	859
+N	boron	WS	7440-42-8	860
+N	boron	WU	7440-42-8	861
+N	boron	WL	7440-42-8	862
+N	boron	SA	7440-42-8	863
+N	boron	SNA	7440-42-8	864
+N	boron	SU	7440-42-8	865
+N	boron	RG	7440-42-8	866
+N	bromate	WF	15541-45-4	334
+N	bromate	WU	15541-45-4	335
+N	bromide	WF	24959-67-9	443
+N	bromide	SNA	24959-67-9	444
+N	bromine	AU	7726-95-6	1060
+N	bromine	AUR	7726-95-6	1061
+N	bromine	ANU	7726-95-6	1062
+N	bromine	WF	7726-95-6	1063
+N	bromine	WS	7726-95-6	1064
+N	bromine	WU	7726-95-6	1065
+N	bromine	WL	7726-95-6	1066
+N	bromine	SA	7726-95-6	1067
+N	bromine	SU	7726-95-6	1068
+N	bromoxynil	SA	1689-84-5	367
+N	bromuconazole	SA	116255-48-2	162
+N	bupirimate	SA	41483-43-6	489
+N	buprofezin	SA	69327-76-0	611
+N	butadiene	AU	106-99-0	47
+N	butadiene	AUR	106-99-0	48
+N	butadiene	ANU	106-99-0	49
+N	butadiene	AS	106-99-0	50
+N	butadiene, hexachloro-	WF	87-68-3	1168
+N	butadiene, hexachloro-	WU	87-68-3	1169
+N	butane	AU	106-97-8	44
+N	butane	AUR	106-97-8	45
+N	butane	ANU	106-97-8	46
+N	butane, perfluorocyclo-, pfc-318	AUR	115-25-3	158
+N	butene	AU	25167-67-3	446
+N	butene	AUR	25167-67-3	447
+N	butene	WF	25167-67-3	448
+N	butyl acetate	AU	123-86-4	195
+N	butyl acetate	WF	123-86-4	196
+N	butyrolactone	AU	96-48-0	1213
+N	butyrolactone	AUR	96-48-0	1214
+N	butyrolactone	WF	96-48-0	1215
+N	cadmium	AS	7440-43-9	867
+N	cadmium	AL	7440-43-9	868
+N	cadmium	WS	7440-43-9	869
+N	cadmium	WU	7440-43-9	870
+N	cadmium	WL	7440-43-9	871
+N	cadmium	SNA	7440-43-9	872
+N	cadmium	SU	7440-43-9	873
+N	calcium	AU	7440-70-2	922
+N	calcium	AUR	7440-70-2	923
+N	calcium	ANU	7440-70-2	924
+N	calcium	AL	7440-70-2	925
+N	calcium	WF	7440-70-2	926
+N	calcium	WS	7440-70-2	927
+N	calcium	WU	7440-70-2	928
+N	calcium	WL	7440-70-2	929
+N	calcium	SA	7440-70-2	930
+N	calcium	SNA	7440-70-2	931
+N	calcium	SU	7440-70-2	932
+N	caprolactam	AU	105-60-2	38
+N	carbaryl	SA	63-25-2	561
+N	carbendazim	SA	10605-21-7	51
+N	carbetamide	SA	16118-49-3	346
+N	carbofuran	SA	1563-66-2	337
+N	carbon-14	WU	14762-75-5	314
+N	carboxin	SA	5234-68-4	518
+N	carfentrazone-ethyl	SA	128639-02-1	217
+N	cesium	WF	7440-46-2	874
+N	cesium	WS	7440-46-2	875
+N	cesium-134	AU	13967-70-9	260
+N	cesium-134	ANU	13967-70-9	261
+N	cesium-134	WF	13967-70-9	262
+N	cesium-134	WS	13967-70-9	263
+N	cesium-134	WU	13967-70-9	264
+N	cesium-137	ANU	10045-97-3	22
+N	cesium-137	WU	10045-97-3	23
+N	chloramine	AUR	10599-90-3	40
+N	chloramine	WF	10599-90-3	41
+N	chlorate	WF	14866-68-3	321
+N	chlorate	WU	14866-68-3	322
+N	chloridazon	SA	1698-60-8	368
+N	chloride	AU	16887-00-6	358
+N	chloride	WF	16887-00-6	359
+N	chloride	WS	16887-00-6	360
+N	chloride	WU	16887-00-6	361
+N	chloride	WL	16887-00-6	362
+N	chloride	SA	16887-00-6	363
+N	chloride	SNA	16887-00-6	364
+N	chloride	SU	16887-00-6	365
+N	chlorine	AU	7782-50-5	1089
+N	chlorine	AUR	7782-50-5	1090
+N	chlorine	ANU	7782-50-5	1091
+N	chlorine	AL	7782-50-5	1092
+N	chlorine	WF	7782-50-5	1093
+N	chlorine	WU	7782-50-5	1094
+N	chlorine	SNA	7782-50-5	1095
+N	chlorine	SU	7782-50-5	1096
+N	chlorine dioxide	AU	10049-04-4	24
+N	chloroacetic acid	AUR	79-11-8	1126
+N	chloroacetic acid	WF	79-11-8	1127
+N	chloroacetyl chloride	WF	79-04-9	1119
+N	chloroform	AU	67-66-3	597
+N	chloroform	AUR	67-66-3	598
+N	chloroform	ANU	67-66-3	599
+N	chloroform	WF	67-66-3	600
+N	chloroform	WU	67-66-3	601
+N	chlorosilane, trimethyl-	AU	75-77-4	1014
+N	chlorosilane, trimethyl-	AUR	75-77-4	1015
+N	chlorosilane, trimethyl-	AL	75-77-4	1016
+N	chlorosulfonic acid	AUR	7790-94-5	1102
+N	chlorosulfonic acid	WF	7790-94-5	1103
+N	chlorothalonil	SA	1897-45-6	401
+N	chlorpyrifos	SA	2921-88-2	457
+N	chlorpyrifos methyl	SA	5598-13-0	531
+N	chlorsulfuron	SA	64902-72-3	575
+N	chlortoluron	SA	15545-48-9	336
+N	choline chloride	SA	67-48-1	581
+N	chromium	AS	7440-47-3	876
+N	chromium	WS	7440-47-3	877
+N	chromium	WU	7440-47-3	878
+N	chromium	SNA	7440-47-3	879
+N	chromium	SU	7440-47-3	880
+N	chromium iii	AU	16065-83-1	344
+N	chromium iii	WU	16065-83-1	345
+N	chromium vi	AU	18540-29-9	392
+N	chromium vi	AUR	18540-29-9	393
+N	chromium vi	ANU	18540-29-9	394
+N	chromium vi	AL	18540-29-9	395
+N	chromium vi	WF	18540-29-9	396
+N	chromium vi	WS	18540-29-9	397
+N	chromium vi	WU	18540-29-9	398
+N	chromium vi	WL	18540-29-9	399
+N	chromium vi	SU	18540-29-9	400
+N	chrysene	AU	218-01-9	429
+N	chrysene	WF	218-01-9	430
+N	chrysene	WS	218-01-9	431
+N	clethodim	SA	99129-21-2	1227
+N	clodinafop-propargyl	SA	105512-06-9	39
+N	clomazone	SA	81777-89-1	1147
+N	clopyralid	SA	1702-17-6	378
+N	cloquintocet-mexyl	SA	99607-70-2	1228
+N	cobalt	AU	7440-48-4	881
+N	cobalt	AUR	7440-48-4	882
+N	cobalt	ANU	7440-48-4	883
+N	cobalt	AL	7440-48-4	884
+N	cobalt	WF	7440-48-4	885
+N	cobalt	WS	7440-48-4	886
+N	cobalt	WU	7440-48-4	887
+N	cobalt	WL	7440-48-4	888
+N	cobalt	SA	7440-48-4	889
+N	cobalt	SNA	7440-48-4	890
+N	cobalt	SU	7440-48-4	891
+N	cobalt	RG	7440-48-4	892
+N	cobalt-58	AU	13981-38-9	266
+N	cobalt-58	ANU	13981-38-9	267
+N	cobalt-58	WF	13981-38-9	268
+N	cobalt-58	WU	13981-38-9	269
+N	cobalt-60	AU	10198-40-0	30
+N	cobalt-60	ANU	10198-40-0	31
+N	cobalt-60	WF	10198-40-0	32
+N	cobalt-60	WS	10198-40-0	33
+N	cobalt-60	WU	10198-40-0	34
+N	copper	AS	7440-50-8	893
+N	copper	AL	7440-50-8	894
+N	copper	WS	7440-50-8	895
+N	copper	WU	7440-50-8	896
+N	copper	WL	7440-50-8	897
+N	copper	SNA	7440-50-8	898
+N	copper	SU	7440-50-8	899
+N	cresol	WF	1319-77-3	227
+N	cresol	WS	1319-77-3	228
+N	cumene	AU	98-82-8	1218
+N	cumene	AUR	98-82-8	1219
+N	cumene	ANU	98-82-8	1220
+N	cumene	WF	98-82-8	1221
+N	cyanazine	SA	21725-46-2	428
+N	cyanide	AU	57-12-5	542
+N	cyanide	AUR	57-12-5	543
+N	cyanide	ANU	57-12-5	544
+N	cyanide	WF	57-12-5	545
+N	cyanide	WS	57-12-5	546
+N	cyanide	WU	57-12-5	547
+N	cyanoacetic acid	AUR	372-09-8	483
+N	cyclanilide	SA	113136-77-9	148
+N	cyclohexane	AU	110-82-7	133
+N	cyclohexane	AUR	110-82-7	134
+N	cyclohexane	ANU	110-82-7	135
+N	cyclohexane	WF	110-82-7	136
+N	cycloxydim	SA	101205-02-1	29
+N	cyfluthrin	SA	68359-37-5	607
+N	cymoxanil	SA	57966-95-7	550
+N	cypermethrin	SA	52315-07-8	517
+N	cyproconazole	SA	94361-06-5	1193
+N	cyprodinil	SA	121552-61-2	184
+N	decane	WF	124-18-5	200
+N	decane	WS	124-18-5	201
+N	decane	SNA	124-18-5	202
+N	deltamethrin	AU	52918-63-5	520
+N	deltamethrin	WF	52918-63-5	521
+N	deltamethrin	SA	52918-63-5	522
+N	diazinon	SA	333-41-5	468
+N	dibenz(a,h)anthracene	AU	53-70-3	523
+N	dicamba	AU	1918-00-9	405
+N	dicamba	WF	1918-00-9	406
+N	dicamba	SA	1918-00-9	407
+N	dichlorprop-p	SA	15165-67-0	331
+N	diclofop-methyl	SA	51338-27-3	514
+N	dicofol	SA	115-32-2	160
+N	dicrotophos	SA	141-66-2	283
+N	diethyl ether	AUR	60-29-7	551
+N	diethylamine	AU	109-89-7	117
+N	diethylamine	AUR	109-89-7	118
+N	diethylamine	WF	109-89-7	119
+N	diethylene glycol	AUR	111-46-6	139
+N	diethylene glycol	WF	111-46-6	140
+N	difenoconazole	SA	119446-68-3	171
+N	diflubenzuron	SA	35367-38-5	478
+N	diflufenican	SA	83164-33-4	1158
+N	diflufenzopyr-sodium	SA	109293-98-3	120
+N	diisobutyl ketone	WF	108-83-8	93
+N	dimethachlor	SA	50563-36-5	507
+N	dimethenamid	AU	87674-68-8	1175
+N	dimethenamid	WF	87674-68-8	1176
+N	dimethenamid	SA	87674-68-8	1177
+N	dimethipin	SA	55290-64-7	529
+N	dimethoate	SA	60-51-5	553
+N	dimethomorph	SA	110488-70-5	137
+N	dimethyl ether	WF	115-10-6	156
+N	dimethyl formamide	AU	68-12-2	606
+N	dimethyl malonate	AUR	108-59-8	91
+N	dimethylamine	AU	124-40-3	203
+N	dimethylamine	AUR	124-40-3	204
+N	dimethylamine	WF	124-40-3	205
+N	dimethylamine	WU	124-40-3	206
+N	dioxin, 2,3,7,8 tetrachlorodibenzo-p-	AU	1746-01-6	381
+N	dioxin, 2,3,7,8 tetrachlorodibenzo-p-	AUR	1746-01-6	382
+N	dioxin, 2,3,7,8 tetrachlorodibenzo-p-	ANU	1746-01-6	383
+N	dioxin, 2,3,7,8 tetrachlorodibenzo-p-	AI	1746-01-6	384
+N	dipropylamine	AUR	142-84-7	292
+N	dipropylamine	WF	142-84-7	293
+N	dipropylthiocarbamic acid s-ethyl ester	SA	759-94-4	1022
+N	disulfoton	SA	298-04-4	460
+N	dithianone	SA	3347-22-6	470
+N	diuron	SA	330-54-1	466
+N	endosulfan	SA	115-29-7	159
+N	endothall	SA	145-73-3	309
+N	epoxiconazole	SA	106325-08-0	52
+N	esfenvalerate	SA	66230-04-4	576
+N	ethalfluralin	SA	55283-68-6	528
+N	ethane	AU	74-84-0	636
+N	ethane	AUR	74-84-0	637
+N	ethane	ANU	74-84-0	638
+N	ethane, 1,1,1,2-tetrafluoro-, hfc-134a	AU	811-97-2	1142
+N	ethane, 1,1,1,2-tetrafluoro-, hfc-134a	AUR	811-97-2	1143
+N	ethane, 1,1,1,2-tetrafluoro-, hfc-134a	ANU	811-97-2	1144
+N	ethane, 1,1,1-trichloro-, hcfc-140	AU	71-55-6	627
+N	ethane, 1,1,1-trichloro-, hcfc-140	ANU	71-55-6	628
+N	ethane, 1,1,1-trichloro-, hcfc-140	WF	71-55-6	629
+N	ethane, 1,1,1-trichloro-, hcfc-140	WU	71-55-6	630
+N	ethane, 1,1,2,2-tetrachloro-	AU	79-34-5	1131
+N	ethane, 1,1,2,2-tetrachloro-	WF	79-34-5	1132
+N	ethane, 1,1,2,2-tetrachloro-	WU	79-34-5	1133
+N	ethane, 1,1,2-trichloro-1,2,2-trifluoro-, cfc-113	AU	76-13-1	1023
+N	ethane, 1,1,2-trichloro-1,2,2-trifluoro-, cfc-113	AUR	76-13-1	1024
+N	ethane, 1,1,2-trifluoro-, hfc-143	AU	430-66-0	492
+N	ethane, 1,1-dichloro-	AU	75-34-3	977
+N	ethane, 1,1-dichloro-	WU	75-34-3	978
+N	ethane, 1,1-difluoro-, hfc-152a	AU	75-37-6	981
+N	ethane, 1,1-difluoro-, hfc-152a	AUR	75-37-6	982
+N	ethane, 1,1-difluoro-, hfc-152a	ANU	75-37-6	983
+N	ethane, 1,2-dibromo-	WF	106-93-4	43
+N	ethane, 1,2-dichloro-	AU	107-06-2	57
+N	ethane, 1,2-dichloro-	AUR	107-06-2	58
+N	ethane, 1,2-dichloro-	ANU	107-06-2	59
+N	ethane, 1,2-dichloro-	WF	107-06-2	60
+N	ethane, 1,2-dichloro-	WU	107-06-2	61
+N	ethane, 1,2-dichloro-1,1,2,2-tetrafluoro-, cfc-114	AU	76-14-2	1025
+N	ethane, 1,2-dichloro-1,1,2,2-tetrafluoro-, cfc-114	ANU	76-14-2	1026
+N	ethane, 2-chloro-1,1,1,2-tetrafluoro-, hcfc-124	AU	2837-89-0	456
+N	ethane, chloro-	AU	75-00-3	938
+N	ethane, chloro-	AUR	75-00-3	939
+N	ethane, chloro-	WF	75-00-3	940
+N	ethane, chloro-	WU	75-00-3	941
+N	ethane, hexafluoro-, hfc-116	AU	76-16-4	1027
+N	ethane, hexafluoro-, hfc-116	AUR	76-16-4	1028
+N	ethane, pentafluoro-, hfc-125	AU	354-33-6	479
+N	ethane, pentafluoro-, hfc-125	AUR	354-33-6	480
+N	ethane, pentafluoro-, hfc-125	ANU	354-33-6	481
+N	ethanol	AU	64-17-5	562
+N	ethanol	AUR	64-17-5	563
+N	ethanol	ANU	64-17-5	564
+N	ethanol	WF	64-17-5	565
+N	ethanol, 2-ethoxy-	AUR	110-80-5	131
+N	ethanol, 2-ethoxy-	WF	110-80-5	132
+N	ethene	AU	74-85-1	639
+N	ethene	AUR	74-85-1	640
+N	ethene	ANU	74-85-1	641
+N	ethene	AS	74-85-1	642
+N	ethene	WF	74-85-1	643
+N	ethene	WU	74-85-1	644
+N	ethene, 1,1-dichloro-	AU	75-35-4	979
+N	ethene, chloro-	AU	75-01-4	942
+N	ethene, chloro-	AUR	75-01-4	943
+N	ethene, chloro-	WF	75-01-4	944
+N	ethene, chloro-	WU	75-01-4	945
+N	ethene, chloro-	WL	75-01-4	946
+N	ethene, tetrachloro-	AU	127-18-4	210
+N	ethene, tetrachloro-	AUR	127-18-4	211
+N	ethene, tetrachloro-	ANU	127-18-4	212
+N	ethene, tetrachloro-	WF	127-18-4	213
+N	ethene, tetrachloro-	WS	127-18-4	214
+N	ethene, tetrachloro-	WU	127-18-4	215
+N	ethene, trichloro-	AU	79-01-6	1117
+N	ethene, trichloro-	WU	79-01-6	1118
+N	ethephon	SA	16672-87-0	354
+N	ethofumesate	SA	26225-79-6	453
+N	ethoprop	SA	13194-48-4	229
+N	ethyl acetate	AU	141-78-6	284
+N	ethyl acetate	AUR	141-78-6	285
+N	ethyl acetate	WF	141-78-6	286
+N	ethylamine	AUR	75-04-7	947
+N	ethylamine	WF	75-04-7	948
+N	ethylene diamine	AU	107-15-3	66
+N	ethylene diamine	AUR	107-15-3	67
+N	ethylene diamine	WF	107-15-3	68
+N	ethylene diamine	WU	107-15-3	69
+N	ethylene glycol	AU	107-21-1	70
+N	ethylene oxide	AU	75-21-8	968
+N	ethylene oxide	AUR	75-21-8	969
+N	ethylene oxide	ANU	75-21-8	970
+N	ethylene oxide	AS	75-21-8	971
+N	ethylene oxide	WF	75-21-8	972
+N	ethylene oxide	WU	75-21-8	973
+N	ethyne	AU	74-86-2	645
+N	ethyne	AUR	74-86-2	646
+N	ethyne	ANU	74-86-2	647
+N	ethyne	AS	74-86-2	648
+N	etridiazole	SA	2593-15-9	452
+N	fenbuconazole	SA	114369-43-6	150
+N	fenoxaprop ethyl ester	SA	66441-23-4	579
+N	fenoxaprop-p ethyl ester	SA	71283-80-2	631
+N	fenpiclonil	SA	74738-17-3	937
+N	fenpropathrin	SA	39515-41-8	485
+N	fenpropidin	SA	67306-00-7	603
+N	fentin hydroxide	SA	76-87-9	1029
+N	fipronil	AU	120068-37-3	177
+N	fipronil	WF	120068-37-3	178
+N	fipronil	SA	120068-37-3	179
+N	flonicamid	SA	158062-67-0	338
+N	florasulam	SA	145701-23-1	310
+N	fluazifop-p-butyl	SA	79241-46-6	1134
+N	fludioxonil	SA	131341-86-1	224
+N	flufenacet	SA	142459-58-3	296
+N	flumetsulam	SA	98967-40-9	1226
+N	flumioxazin	SA	103361-09-7	36
+N	fluometuron	SA	2164-17-2	427
+N	fluoranthene	AU	206-44-0	415
+N	fluoranthene	WF	206-44-0	416
+N	fluoranthene	WS	206-44-0	417
+N	fluorene	AU	86-73-7	1164
+N	fluoride	AU	16984-48-8	369
+N	fluoride	AUR	16984-48-8	370
+N	fluoride	WF	16984-48-8	371
+N	fluoride	WS	16984-48-8	372
+N	fluoride	WU	16984-48-8	373
+N	fluoride	WL	16984-48-8	374
+N	fluoride	SA	16984-48-8	375
+N	fluoride	SNA	16984-48-8	376
+N	fluoride	SU	16984-48-8	377
+N	fluorine	AU	7782-41-4	1072
+N	fluorine	AUR	7782-41-4	1073
+N	fluorine	ANU	7782-41-4	1074
+N	fluorine	AL	7782-41-4	1075
+N	fluorine	WF	7782-41-4	1076
+N	flupyrsulfuron-methyl	SA	144740-54-5	308
+N	fluquinconazole	SA	136426-54-5	245
+N	fluroxypyr	SA	69377-81-7	612
+N	flurtamone	SA	96525-23-4	1217
+N	flusilazole	SA	85509-19-9	1162
+N	flutolanil	SA	66332-96-5	578
+N	fomesafen	SA	72178-02-0	632
+N	foramsulfuron	SA	173159-57-4	379
+N	formaldehyde	AU	50-00-0	494
+N	formaldehyde	AUR	50-00-0	495
+N	formaldehyde	ANU	50-00-0	496
+N	formaldehyde	AS	50-00-0	497
+N	formaldehyde	WF	50-00-0	498
+N	formaldehyde	WU	50-00-0	499
+N	formamide	AUR	75-12-7	966
+N	formamide	WF	75-12-7	967
+N	formic acid	AU	64-18-6	566
+N	formic acid	AUR	64-18-6	567
+N	formic acid	ANU	64-18-6	568
+N	formic acid	WF	64-18-6	569
+N	fosetyl-aluminium	SA	39148-24-8	484
+N	fungicides, unspecified	SA		1232
+N	furan	AU	110-00-9	121
+N	furan	ANU	110-00-9	122
+N	gallium	RG	7440-55-3	900
+N	glutaraldehyde	WS	111-30-8	138
+N	glyphosate	AU	1071-83-6	75
+N	glyphosate	WF	1071-83-6	76
+N	glyphosate	SA	1071-83-6	77
+N	glyphosate	SNA	1071-83-6	78
+N	gold	RG	7440-57-5	901
+N	gold, au 1.1e-4%, ag 4.2e-3%, in ore	RG	7440-57-5	901
+N	gold, au 1.3e-4%, ag 4.6e-5%, in ore	RG	7440-57-5	901
+N	gold, au 2.1e-4%, ag 2.1e-4%, in ore	RG	7440-57-5	901
+N	gold, au 4.3e-4%, in ore	RG	7440-57-5	901
+N	gold, au 4.9e-5%, in ore	RG	7440-57-5	901
+N	gold, au 6.7e-4%, in ore	RG	7440-57-5	901
+N	gold, au 7.1e-4%, in ore	RG	7440-57-5	901
+N	gold, au 9.7e-4%, ag 9.7e-4%, zn 0.63%, cu 0.38%, pb 0.014%, in ore	RG	7440-57-5	901
+N	halosulfuron-methyl	SA	100784-20-1	25
+N	heptane	AU	142-82-5	289
+N	heptane	AUR	142-82-5	290
+N	heptane	ANU	142-82-5	291
+N	hexamethylene diamine	AU	124-09-4	199
+N	hexane	AU	110-54-3	123
+N	hexane	AUR	110-54-3	124
+N	hexane	ANU	110-54-3	125
+N	hexane	WF	110-54-3	126
+N	hexane	WS	110-54-3	127
+N	hydrocarbons, aromatic	AU		1233
+N	hydrocarbons, aromatic	AUR		1234
+N	hydrocarbons, aromatic	ANU		1235
+N	hydrocarbons, aromatic	WF		1236
+N	hydrocarbons, aromatic	WS		1237
+N	hydrocarbons, aromatic	WU		1238
+N	hydrogen bromide	AU	10035-10-6	15
+N	hydrogen chloride	AS	7647-01-0	1030
+N	hydrogen chloride	WF	7647-01-0	1031
+N	hydrogen cyanide	AU	74-90-8	658
+N	hydrogen cyanide	WF	74-90-8	659
+N	hydrogen fluoride	WF	7664-39-3	1036
+N	hydrogen iodide	AU	10034-85-2	14
+N	hydrogen peroxide	AUR	7722-84-1	1053
+N	hydrogen peroxide	WF	7722-84-1	1054
+N	hydrogen sulfide	WF	7783-06-4	1097
+N	hydrogen sulfide	WU	7783-06-4	1098
+N	hydrogen sulfide	WL	7783-06-4	1099
+N	imazamox	SA	114311-32-9	149
+N	imazapyr	SA	81334-34-1	1145
+N	imazethapyr	SA	81335-77-5	1146
+N	imidacloprid	SA	138261-41-3	249
+N	indeno(1,2,3-cd)pyrene	AU	193-39-5	409
+N	indium	RG	7440-74-6	933
+N	indoxacarb	SA	173584-44-6	380
+N	iodide	WF	20461-54-5	410
+N	iodide	WS	20461-54-5	411
+N	iodide	WU	20461-54-5	412
+N	iodide	WL	20461-54-5	413
+N	iodide	SA	20461-54-5	414
+N	iodine	AU	7553-56-2	1017
+N	iodine	AUR	7553-56-2	1018
+N	iodine	ANU	7553-56-2	1019
+N	iodine-129	ANU	15046-84-1	325
+N	iodine-129	WU	15046-84-1	326
+N	iodine-131	AU	10043-66-0	17
+N	iodine-131	ANU	10043-66-0	18
+N	iodine-131	WF	10043-66-0	19
+N	iodine-131	WS	10043-66-0	20
+N	iodine-131	WU	10043-66-0	21
+N	iodine-133	ANU	14834-67-4	320
+N	iodosulfuron-methyl-sodium	SA	144550-36-7	307
+N	ioxynil	SA	1689-83-4	366
+N	iprodione	SA	36734-19-7	482
+N	iron	AUR	7439-89-6	676
+N	iron	ANU	7439-89-6	677
+N	iron	AL	7439-89-6	678
+N	iron	WS	7439-89-6	679
+N	iron	WU	7439-89-6	680
+N	iron	WL	7439-89-6	681
+N	iron	SA	7439-89-6	682
+N	iron	SNA	7439-89-6	683
+N	iron	SU	7439-89-6	684
+N	isobutane	AU	75-28-5	974
+N	isobutene	AU	115-11-7	157
+N	isoprene	AU	78-79-5	1105
+N	isoprene	ANU	78-79-5	1106
+N	isopropylamine	AUR	75-31-0	975
+N	isopropylamine	WF	75-31-0	976
+N	isoproturon	SA	34123-59-6	471
+N	isoxaflutole	SA	141112-29-0	287
+N	kresoxim-methyl	SA	143390-89-0	305
+N	lactic acid	AUR	50-21-5	500
+N	lactofen	SA	77501-63-4	1070
+N	lambda-cyhalothrin	SA	91465-08-6	1186
+N	lead	AS	7439-92-1	685
+N	lead	AL	7439-92-1	686
+N	lead	WS	7439-92-1	687
+N	lead	WU	7439-92-1	688
+N	lead	WL	7439-92-1	689
+N	lead	SNA	7439-92-1	690
+N	lead	SU	7439-92-1	691
+N	lead dioxide	AU	1309-60-0	221
+N	lead-210	AU	14255-04-0	297
+N	lead-210	AUR	14255-04-0	298
+N	lead-210	ANU	14255-04-0	299
+N	linuron	SA	330-55-2	467
+N	lithium	AUR	7439-93-2	692
+N	lithium	WF	7439-93-2	693
+N	lithium	WS	7439-93-2	694
+N	lithium	WU	7439-93-2	695
+N	lithium	SU	7439-93-2	696
+N	lithium	RG	7439-93-2	697
+N	m-cresol	AU	108-39-4	90
+N	m-xylene	AU	108-38-3	85
+N	m-xylene	AUR	108-38-3	86
+N	m-xylene	ANU	108-38-3	87
+N	m-xylene	WF	108-38-3	88
+N	m-xylene	WU	108-38-3	89
+N	magnesium	AU	7439-95-4	698
+N	magnesium	AUR	7439-95-4	699
+N	magnesium	ANU	7439-95-4	700
+N	magnesium	AL	7439-95-4	701
+N	magnesium	WF	7439-95-4	702
+N	magnesium	WS	7439-95-4	703
+N	magnesium	WU	7439-95-4	704
+N	magnesium	WL	7439-95-4	705
+N	magnesium	SA	7439-95-4	706
+N	magnesium	SNA	7439-95-4	707
+N	magnesium	RG	7439-95-4	708
+N	malathion	SA	121-75-5	183
+N	maleic hydrazide	SA	123-33-1	188
+N	mancozeb	AU	8018-01-7	1139
+N	mancozeb	WF	8018-01-7	1140
+N	mancozeb	SA	8018-01-7	1141
+N	maneb	SA	12427-38-2	207
+N	manganese	AU	7439-96-5	709
+N	manganese	AUR	7439-96-5	710
+N	manganese	ANU	7439-96-5	711
+N	manganese	AL	7439-96-5	712
+N	manganese	WF	7439-96-5	713
+N	manganese	WS	7439-96-5	714
+N	manganese	WU	7439-96-5	715
+N	manganese	WL	7439-96-5	716
+N	manganese	SA	7439-96-5	717
+N	manganese	SNA	7439-96-5	718
+N	manganese	SU	7439-96-5	719
+N	manganese	RG	7439-96-5	720
+N	manganese-54	WF	13966-31-9	256
+N	manganese-54	WU	13966-31-9	257
+N	mcpb	SA	94-81-5	1191
+N	mefenpyr-diethyl	SA	135590-91-9	244
+N	mepiquat chloride	SA	24307-26-4	442
+N	mercury	AS	7439-97-6	721
+N	mercury	AL	7439-97-6	722
+N	mercury	WS	7439-97-6	723
+N	mercury	WU	7439-97-6	724
+N	mercury	WL	7439-97-6	725
+N	mercury	SNA	7439-97-6	726
+N	mercury	SU	7439-97-6	727
+N	mesosulfuron-methyl (prop)	SA	208465-21-8	424
+N	mesotrione	SA	104206-82-8	37
+N	metalaxil	SA	57837-19-1	549
+N	metalaxyl-m	SA	70630-17-0	613
+N	metaldehyde (tetramer)	SA	108-62-3	92
+N	metamitron	SA	41394-05-2	488
+N	metazachlor	SA	67129-08-2	602
+N	metconazole	SA	125116-23-6	208
+N	methamidophos	SA	10265-92-6	35
+N	methane, bromo-, halon 1001	AU	74-83-9	635
+N	methane, bromochlorodifluoro-, halon 1211	AU	353-59-3	476
+N	methane, bromochlorodifluoro-, halon 1211	ANU	353-59-3	477
+N	methane, bromotrifluoro-, halon 1301	AU	75-63-8	1000
+N	methane, bromotrifluoro-, halon 1301	AUR	75-63-8	1001
+N	methane, bromotrifluoro-, halon 1301	ANU	75-63-8	1002
+N	methane, chlorodifluoro-, hcfc-22	AU	75-45-6	986
+N	methane, chlorodifluoro-, hcfc-22	AUR	75-45-6	987
+N	methane, chlorodifluoro-, hcfc-22	ANU	75-45-6	988
+N	methane, chlorotrifluoro-, cfc-13	AU	75-72-9	1010
+N	methane, dichloro-, hcc-30	AU	75-09-2	958
+N	methane, dichloro-, hcc-30	AUR	75-09-2	959
+N	methane, dichloro-, hcc-30	ANU	75-09-2	960
+N	methane, dichloro-, hcc-30	AL	75-09-2	961
+N	methane, dichloro-, hcc-30	WF	75-09-2	962
+N	methane, dichloro-, hcc-30	WU	75-09-2	963
+N	methane, dichlorodifluoro-, cfc-12	AU	75-71-8	1007
+N	methane, dichlorodifluoro-, cfc-12	AUR	75-71-8	1008
+N	methane, dichlorodifluoro-, cfc-12	ANU	75-71-8	1009
+N	methane, dichlorofluoro-, hcfc-21	AU	75-43-4	984
+N	methane, dichlorofluoro-, hcfc-21	AUR	75-43-4	985
+N	methane, difluoro-, hfc-32	AU	75-10-5	964
+N	methane, difluoro-, hfc-32	AUR	75-10-5	965
+N	methane, monochloro-, r-40	AU	74-87-3	649
+N	methane, monochloro-, r-40	AUR	74-87-3	650
+N	methane, monochloro-, r-40	ANU	74-87-3	651
+N	methane, monochloro-, r-40	WF	74-87-3	652
+N	methane, monochloro-, r-40	WU	74-87-3	653
+N	methane, tetrachloro-, cfc-10	AU	56-23-5	532
+N	methane, tetrachloro-, cfc-10	AUR	56-23-5	533
+N	methane, tetrachloro-, cfc-10	WF	56-23-5	534
+N	methane, tetrachloro-, cfc-10	WU	56-23-5	535
+N	methane, tetrachloro-, cfc-10	WL	56-23-5	536
+N	methane, tetrafluoro-, cfc-14	AU	75-73-0	1011
+N	methane, tetrafluoro-, cfc-14	AUR	75-73-0	1012
+N	methane, trichlorofluoro-, cfc-11	AU	75-69-4	1005
+N	methane, trichlorofluoro-, cfc-11	AUR	75-69-4	1006
+N	methane, trifluoro-, hfc-23	AU	75-46-7	989
+N	methane, trifluoro-, hfc-23	AUR	75-46-7	990
+N	methane, trifluoro-, hfc-23	ANU	75-46-7	991
+N	methane, trifluoro-, hfc-23	AL	75-46-7	992
+N	methanesulfonic acid	AUR	75-75-2	1013
+N	methanol	AU	67-56-1	582
+N	methanol	AUR	67-56-1	583
+N	methanol	ANU	67-56-1	584
+N	methanol	AS	67-56-1	585
+N	methanol	WF	67-56-1	586
+N	methanol	WS	67-56-1	587
+N	methanol	WU	67-56-1	588
+N	methomyl	AU	16752-77-5	355
+N	methomyl	WF	16752-77-5	356
+N	methomyl	SA	16752-77-5	357
+N	methyl acetate	AU	79-20-9	1128
+N	methyl acetate	AUR	79-20-9	1129
+N	methyl acetate	WF	79-20-9	1130
+N	methyl acrylate	AU	96-33-3	1209
+N	methyl acrylate	AUR	96-33-3	1210
+N	methyl acrylate	AL	96-33-3	1211
+N	methyl acrylate	WF	96-33-3	1212
+N	methyl borate	AU	121-43-7	181
+N	methyl borate	AUR	121-43-7	182
+N	methyl ethyl ketone	AU	78-93-3	1112
+N	methyl ethyl ketone	AUR	78-93-3	1113
+N	methyl ethyl ketone	ANU	78-93-3	1114
+N	methyl formate	AU	107-31-3	71
+N	methyl formate	AUR	107-31-3	72
+N	methyl formate	WF	107-31-3	73
+N	methyl lactate	AUR	547-64-8	525
+N	methyl mercaptan	AU	74-93-1	660
+N	methyl methacrylate	AU	80-62-6	1137
+N	methylamine	AU	74-89-5	654
+N	methylamine	AUR	74-89-5	655
+N	methylamine	WF	74-89-5	656
+N	methylamine	WU	74-89-5	657
+N	metiram	SA	9006-42-2	1181
+N	metolachlor	SA	51218-45-2	510
+N	metosulam	SA	139528-85-1	250
+N	metribuzin	SA	21087-64-9	425
+N	metsulfuron-methyl	SA	74223-64-6	666
+N	molinate	SA	2212-67-1	432
+N	molybdenum	AU	7439-98-7	728
+N	molybdenum	AUR	7439-98-7	729
+N	molybdenum	ANU	7439-98-7	730
+N	molybdenum	AL	7439-98-7	731
+N	molybdenum	WF	7439-98-7	732
+N	molybdenum	WS	7439-98-7	733
+N	molybdenum	WU	7439-98-7	734
+N	molybdenum	WL	7439-98-7	735
+N	molybdenum	SA	7439-98-7	736
+N	molybdenum	SNA	7439-98-7	737
+N	molybdenum	SU	7439-98-7	738
+N	molybdenum	RG	7439-98-7	739
+N	molybdenum, 0.010% in sulfide, mo 8.2e-3% and cu 1.83% in crude ore	RG	7439-98-7	739
+N	molybdenum, 0.014% in sulfide, mo 8.2e-3% and cu 0.81% in crude ore	RG	7439-98-7	739
+N	molybdenum, 0.016% in sulfide, mo 8.2e-3% and cu 0.27% in crude ore	RG	7439-98-7	739
+N	molybdenum, 0.022% in sulfide, mo 8.2e-3% and cu 0.22% in crude ore	RG	7439-98-7	739
+N	molybdenum, 0.022% in sulfide, mo 8.2e-3% and cu 0.36% in crude ore	RG	7439-98-7	739
+N	molybdenum, 0.025% in sulfide, mo 8.2e-3% and cu 0.39% in crude ore	RG	7439-98-7	739
+N	monocrotophos	SA	6923-22-4	610
+N	monoethanolamine	AU	141-43-5	279
+N	monoethanolamine	AUR	141-43-5	280
+N	monosodium acid methanearsonate	SA	2163-80-6	426
+N	myclobutanil	SA	88671-89-0	1180
+N	n-(2,3-dichloro-4-hydroxyphenyl)-1-methylcyclohexane-1-carboxamide	SA	126833-17-8	209
+N	n-octane	AU	111-65-9	141
+N	naled	SA	300-76-5	461
+N	naphthalene	AU	91-20-3	1182
+N	naphthalene	AUR	91-20-3	1183
+N	naphthalene	WF	91-20-3	1184
+N	naphthalene	WS	91-20-3	1185
+N	napropamide	SA	15299-99-7	332
+N	nickel	AS	7440-02-0	740
+N	nickel	AL	7440-02-0	741
+N	nickel	WS	7440-02-0	742
+N	nickel	WU	7440-02-0	743
+N	nickel	WL	7440-02-0	744
+N	nickel	SNA	7440-02-0	745
+N	nickel	SU	7440-02-0	746
+N	nicosulfuron	SA	111991-09-4	144
+N	nitrate	AL	14797-55-8	315
+N	nitric acid	AUR	7697-37-2	1042
+N	nitric acid	WU	7697-37-2	1043
+N	nitrite	WF	14797-65-0	316
+N	nitrite	WS	14797-65-0	317
+N	nitrite	WU	14797-65-0	318
+N	nitrite	WL	14797-65-0	319
+N	nitrobenzene	AU	98-95-3	1222
+N	nitrobenzene	AUR	98-95-3	1223
+N	nitrobenzene	WF	98-95-3	1224
+N	nitrobenzene	WU	98-95-3	1225
+N	nitrogen fluoride	AU	7783-54-2	1100
+N	nitrogen fluoride	AUR	7783-54-2	1101
+N	norflurazon	SA	27314-13-2	454
+N	o-xylene	AU	95-47-6	1194
+N	o-xylene	AUR	95-47-6	1195
+N	o-xylene	ANU	95-47-6	1196
+N	o-xylene	WF	95-47-6	1197
+N	o-xylene	WU	95-47-6	1198
+N	occupation, agriculture	LO		1239
+N	occupation, agriculture, mosaic	LO		1240
+N	occupation, construction site	LO		1241
+N	occupation, dump site	LO		1242
+N	occupation, forest, intensive	LO		1243
+N	occupation, industrial area	LO		1244
+N	occupation, mineral extraction site	LO		1245
+N	occupation, traffic area, rail network	LO		1246
+N	occupation, traffic area, rail/road embankment	LO		1247
+N	occupation, traffic area, road network	LO		1248
+N	occupation, unspecified, used	LO		1249
+N	occupation, urban, continuously built	LO		1250
+N	occupation, urban, discontinuously built	LO		1251
+N	oils, unspecified	WF		1252
+N	oils, unspecified	WS		1253
+N	oils, unspecified	WU		1254
+N	oils, unspecified	SA		1255
+N	oils, unspecified	SNA		1256
+N	oils, unspecified	SU		1257
+N	orbencarb	SA	34622-58-7	475
+N	oxamyl	SA	23135-22-0	439
+N	oxydemeton methyl	SA	301-12-2	462
+N	oxyfluorfen	SA	42874-03-3	491
+N	p-cyanophenol	SNA	767-00-0	1041
+N	palladium, pd 2.0e-4%, pt 4.8e-4%, rh 2.4e-5%, ni 3.7e-2%, cu 5.2e-2% in ore	RG	7440-05-3	747
+N	palladium, pd 7.3e-4%, pt 2.5e-4%, rh 2.0e-5%, ni 2.3e+0%, cu 3.2e+0% in ore	RG	7440-05-3	747
+N	paraffins	AUR	8002-74-2	1138
+N	parathion	SA	56-38-2	538
+N	penconazole	SA	66246-88-6	577
+N	pendimethalin	SA	40487-42-1	486
+N	pentane	AU	109-66-0	110
+N	pentane	AUR	109-66-0	111
+N	pentane	ANU	109-66-0	112
+N	pentane, 2-methyl-	AUR	107-83-5	74
+N	pentane, perfluoro-	AU	678-26-2	605
+N	permethrin	SA	52645-53-1	519
+N	petrol	WF	86290-81-5	1165
+N	phenanthrene	AU	85-01-8	1161
+N	phenmedipham	SA	13684-63-4	246
+N	phenol	AU	108-95-2	104
+N	phenol	AUR	108-95-2	105
+N	phenol	ANU	108-95-2	106
+N	phenol	WF	108-95-2	107
+N	phenol	WS	108-95-2	108
+N	phenol	WU	108-95-2	109
+N	phenol, 2-chloro-	AU	95-57-8	1204
+N	phenol, 2-chloro-	WU	95-57-8	1205
+N	phenol, 4-chloro-	AU	106-48-9	42
+N	phenol, pentachloro-	AU	87-86-5	1170
+N	phenol, pentachloro-	AUR	87-86-5	1171
+N	phenol, pentachloro-	ANU	87-86-5	1172
+N	phenol, pentachloro-	WF	87-86-5	1173
+N	phorate	SA	298-02-2	459
+N	phosmet	SA	732-11-6	634
+N	phosphate	SNA	14265-44-2	300
+N	phosphine	AU	7803-51-2	1115
+N	phosphine	AUR	7803-51-2	1116
+N	phosphoric acid	AUR	7664-38-2	1035
+N	phosphorus	AU	7723-14-0	1055
+N	phosphorus	AUR	7723-14-0	1056
+N	phosphorus	ANU	7723-14-0	1057
+N	phosphorus	AL	7723-14-0	1058
+N	phosphorus	SNA	7723-14-0	1059
+N	phosphorus trichloride	AUR	7719-12-2	1052
+N	picloram	SA	1918-02-1	408
+N	picoxystrobin	SA	117428-22-5	163
+N	piperonyl butoxide	SA	51-03-6	509
+N	pirimicarb	SA	23103-98-2	437
+N	platinum, pt 2.5e-4%, pd 7.3e-4%, rh 2.0e-5%, ni 2.3e+0%, cu 3.2e+0% in ore	RG	7440-06-4	748
+N	platinum, pt 4.8e-4%, pd 2.0e-4%, rh 2.4e-5%, ni 3.7e-2%, cu 5.2e-2% in ore	RG	7440-06-4	748
+N	plutonium-238	ANU	13981-16-3	265
+N	plutonium-alpha	ANU	7440-07-5	749
+N	polonium-210	AU	13981-52-7	270
+N	polonium-210	AUR	13981-52-7	271
+N	polonium-210	ANU	13981-52-7	272
+N	polychlorinated biphenyls	AU	1336-36-3	238
+N	polychlorinated biphenyls	AUR	1336-36-3	239
+N	polychlorinated biphenyls	ANU	1336-36-3	240
+N	polychlorinated biphenyls	WU	1336-36-3	241
+N	potassium	RG	7440-09-7	750
+N	prochloraz	SA	67747-09-5	604
+N	procymidone	SA	32809-16-8	465
+N	profenofos	SA	41198-08-7	487
+N	prohexadione-calcium	SA	127277-53-6	216
+N	prometryn	SA	7287-19-6	633
+N	pronamide	SA	23950-58-5	441
+N	propamocarb hcl	SA	25606-41-1	451
+N	propanal	AU	123-38-6	189
+N	propanal	AUR	123-38-6	190
+N	propanal	ANU	123-38-6	191
+N	propanal	WF	123-38-6	192
+N	propane	AU	74-98-6	661
+N	propane	AUR	74-98-6	662
+N	propane	ANU	74-98-6	663
+N	propane, 1,2-dichloro-	WF	78-87-5	1111
+N	propanil	SA	709-98-8	614
+N	propaquizafop	SA	111479-05-1	143
+N	propargite	SA	2312-35-8	438
+N	propene	AU	115-07-1	151
+N	propene	AUR	115-07-1	152
+N	propene	ANU	115-07-1	153
+N	propene	AS	115-07-1	154
+N	propene	WF	115-07-1	155
+N	propiconazole	SA	60207-90-1	554
+N	propionic acid	AU	79-09-4	1120
+N	propionic acid	AUR	79-09-4	1121
+N	propionic acid	ANU	79-09-4	1122
+N	propionic acid	WF	79-09-4	1123
+N	propoxycarbazone-sodium (prop)	SA	181274-15-7	391
+N	propylamine	AUR	107-10-8	62
+N	propylamine	WF	107-10-8	63
+N	propylene oxide	AU	75-56-9	995
+N	propylene oxide	AUR	75-56-9	996
+N	propylene oxide	WF	75-56-9	997
+N	propylene oxide	WU	75-56-9	998
+N	prosulfuron	SA	94125-34-5	1192
+N	prothioconazol	SA	178928-70-6	390
+N	pymetrozine	SA	123312-89-0	197
+N	pyraclostrobin (prop)	SA	175013-18-0	385
+N	pyriproxyfen	SA	95737-68-1	1208
+N	pyrithiobac sodium salt	SA	123343-16-8	198
+N	quinclorac	SA	84087-01-4	1160
+N	quizalofop ethyl ester	SA	76578-14-8	1034
+N	radium-226	AU	13982-63-3	273
+N	radium-226	AUR	13982-63-3	274
+N	radium-226	ANU	13982-63-3	275
+N	radium-226	WF	13982-63-3	276
+N	radium-226	WS	13982-63-3	277
+N	radium-226	WU	13982-63-3	278
+N	rhenium	RG	7440-15-5	751
+N	rimsulfuron	SA	122931-48-0	187
+N	ruthenium-106	WF	13967-48-1	258
+N	ruthenium-106	WS	13967-48-1	259
+N	selenium	AU	7782-49-2	1077
+N	selenium	AUR	7782-49-2	1078
+N	selenium	ANU	7782-49-2	1079
+N	selenium	AS	7782-49-2	1080
+N	selenium	AL	7782-49-2	1081
+N	selenium	WF	7782-49-2	1082
+N	selenium	WS	7782-49-2	1083
+N	selenium	WU	7782-49-2	1084
+N	selenium	WL	7782-49-2	1085
+N	selenium	SA	7782-49-2	1086
+N	selenium	SNA	7782-49-2	1087
+N	selenium	SU	7782-49-2	1088
+N	sethoxydim	SA	74051-80-2	664
+N	silicon	AU	7440-21-3	752
+N	silicon	AUR	7440-21-3	753
+N	silicon	ANU	7440-21-3	754
+N	silicon	AL	7440-21-3	755
+N	silicon	WS	7440-21-3	756
+N	silicon	WU	7440-21-3	757
+N	silicon	WL	7440-21-3	758
+N	silicon	SA	7440-21-3	759
+N	silicon	SNA	7440-21-3	760
+N	silicon	SU	7440-21-3	761
+N	silicon	RG	7440-21-3	762
+N	silthiofam	SA	175217-20-6	386
+N	silver	AU	7440-22-4	763
+N	silver	AUR	7440-22-4	764
+N	silver	ANU	7440-22-4	765
+N	silver	AL	7440-22-4	766
+N	silver	WF	7440-22-4	767
+N	silver	WS	7440-22-4	768
+N	silver	WU	7440-22-4	769
+N	silver	WL	7440-22-4	770
+N	silver	SU	7440-22-4	771
+N	silver	RG	7440-22-4	772
+N	silver, 0.007% in sulfide, ag 0.004%, pb, zn, cd, in	RG	7440-22-4	772
+N	silver, 3.2ppm in sulfide, ag 1.2ppm, cu and te, in crude ore	RG	7440-22-4	772
+N	silver, ag 2.1e-4%, au 2.1e-4%, in ore	RG	7440-22-4	772
+N	silver, ag 4.2e-3%, au 1.1e-4%, in ore	RG	7440-22-4	772
+N	silver, ag 4.6e-5%, au 1.3e-4%, in ore	RG	7440-22-4	772
+N	silver, ag 9.7e-4%, au 9.7e-4%, zn 0.63%, cu 0.38%, pb 0.014%, in ore	RG	7440-22-4	772
+N	silver-110	WF	14391-76-5	306
+N	simazine	SA	122-34-9	185
+N	sodium chlorate	AUR	7775-09-9	1071
+N	sodium chloride	AU	7647-14-5	1032
+N	sodium chloride	WU	7647-14-5	1033
+N	sodium formate	AUR	141-53-7	281
+N	sodium formate	WF	141-53-7	282
+N	sodium hydroxide	AU	1310-73-2	222
+N	sodium hydroxide	AUR	1310-73-2	223
+N	spiroxamine	SA	118134-30-8	170
+N	strontium	AU	7440-24-6	773
+N	strontium	AUR	7440-24-6	774
+N	strontium	ANU	7440-24-6	775
+N	strontium	AL	7440-24-6	776
+N	strontium	WF	7440-24-6	777
+N	strontium	WS	7440-24-6	778
+N	strontium	WU	7440-24-6	779
+N	strontium	WL	7440-24-6	780
+N	strontium	SA	7440-24-6	781
+N	strontium	SNA	7440-24-6	782
+N	strontium	SU	7440-24-6	783
+N	strontium-90	WF	10098-97-2	26
+N	strontium-90	WS	10098-97-2	27
+N	styrene	AU	100-42-5	6
+N	styrene	AUR	100-42-5	7
+N	styrene	ANU	100-42-5	8
+N	styrene	WF	100-42-5	9
+N	sulfentrazone	SA	122836-35-5	186
+N	sulfosulfuron	SA	141776-32-1	288
+N	sulfur	AU	7704-34-9	1044
+N	sulfur	WF	7704-34-9	1045
+N	sulfur	WS	7704-34-9	1046
+N	sulfur	WU	7704-34-9	1047
+N	sulfur	SA	7704-34-9	1048
+N	sulfur	SNA	7704-34-9	1049
+N	sulfur	SU	7704-34-9	1050
+N	sulfur	RG	7704-34-9	1051
+N	sulfur trioxide	AU	7446-11-9	934
+N	sulfur trioxide	AUR	7446-11-9	935
+N	sulfur trioxide	WF	7446-11-9	936
+N	sulfuric acid	AUR	7664-93-9	1038
+N	sulfuric acid	ANU	7664-93-9	1039
+N	sulfuric acid	SA	7664-93-9	1040
+N	t-butyl methyl ether	AU	1634-04-4	347
+N	t-butyl methyl ether	AUR	1634-04-4	348
+N	t-butyl methyl ether	WF	1634-04-4	349
+N	t-butyl methyl ether	WS	1634-04-4	350
+N	t-butyl methyl ether	WU	1634-04-4	351
+N	t-butylamine	AUR	75-64-9	1003
+N	t-butylamine	WF	75-64-9	1004
+N	tantalum	RG	7440-25-7	784
+N	tebufenozide	SA	112410-23-8	147
+N	tebupirimphos	SA	96182-53-5	1216
+N	teflubenzuron	SA	83121-18-0	1157
+N	tefluthrin	SA	79538-32-2	1136
+N	tellurium	AU	13494-80-9	242
+N	tellurium	RG	13494-80-9	243
+N	terbufos	AU	13071-79-9	218
+N	terbufos	WF	13071-79-9	219
+N	terbufos	SA	13071-79-9	220
+N	tetramethyl ammonium hydroxide	AUR	75-59-2	999
+N	thallium	AU	7440-28-0	785
+N	thallium	AUR	7440-28-0	786
+N	thallium	ANU	7440-28-0	787
+N	thallium	WF	7440-28-0	788
+N	thallium	WU	7440-28-0	789
+N	thallium	WL	7440-28-0	790
+N	thiamethoxam	SA	153719-23-4	333
+N	thidiazuron	SA	51707-55-2	515
+N	thifensulfuron-methyl	SA	79277-27-3	1135
+N	thiobencarb	SA	28249-77-6	455
+N	thiram	SA	137-26-8	247
+N	thorium-230	AU	14269-63-7	301
+N	thorium-230	ANU	14269-63-7	302
+N	tin	AU	7440-31-5	791
+N	tin	AUR	7440-31-5	792
+N	tin	ANU	7440-31-5	793
+N	tin	AL	7440-31-5	794
+N	tin	WF	7440-31-5	795
+N	tin	WS	7440-31-5	796
+N	tin	WU	7440-31-5	797
+N	tin	WL	7440-31-5	798
+N	tin	SA	7440-31-5	799
+N	tin	SU	7440-31-5	800
+N	tin	RG	7440-31-5	801
+N	tin (ii)	WU	22541-90-8	435
+N	tin oxide	AU	1332-29-2	237
+N	tin, resource correction	RG	7440-31-5	801
+N	titanium	AU	7440-32-6	802
+N	titanium	AUR	7440-32-6	803
+N	titanium	ANU	7440-32-6	804
+N	titanium	AL	7440-32-6	805
+N	titanium	WF	7440-32-6	806
+N	titanium	WS	7440-32-6	807
+N	titanium	WU	7440-32-6	808
+N	titanium	WL	7440-32-6	809
+N	titanium	SA	7440-32-6	810
+N	titanium	SU	7440-32-6	811
+N	titanium	RG	7440-32-6	812
+N	toluene	AU	108-88-3	94
+N	toluene	AUR	108-88-3	95
+N	toluene	ANU	108-88-3	96
+N	toluene	WF	108-88-3	97
+N	toluene	WS	108-88-3	98
+N	toluene	WU	108-88-3	99
+N	toluene, 2-chloro-	AUR	95-49-8	1199
+N	toluene, 2-chloro-	WF	95-49-8	1200
+N	tralkoxydim	SA	87820-88-0	1178
+N	tralomethrin	SA	66841-25-6	580
+N	transformation, from agriculture	LT		1258
+N	transformation, from agriculture, mosaic	LT		1259
+N	transformation, from forest, extensive	LT		1260
+N	transformation, from forest, natural	LT		1261
+N	transformation, from industrial area	LT		1262
+N	transformation, from mineral extraction site	LT		1263
+N	transformation, from traffic area, rail/road embankment	LT		1264
+N	transformation, from traffic area, road network	LT		1265
+N	transformation, from unspecified	LT		1266
+N	transformation, from urban, continuously built	LT		1267
+N	transformation, from urban, discontinuously built	LT		1268
+N	triadimenol	SA	55219-65-3	527
+N	triallate	SA	2303-17-5	436
+N	triasulfuron	SA	82097-50-5	1149
+N	tribenuron-methyl	SA	101200-48-0	28
+N	tribufos	SA	78-48-8	1104
+N	tributylstannane	WF	688-73-3	608
+N	tributylstannane	WU	688-73-3	609
+N	tributyltin oxide	WF	56-35-9	537
+N	trichlorfon	SA	52-68-6	516
+N	trichloroethane	AU	25323-89-1	450
+N	triclopyr	SA	55335-06-3	530
+N	triethylene glycol	WF	112-27-6	145
+N	triethylene glycol	WS	112-27-6	146
+N	trifluralin	AU	1582-09-8	339
+N	trifluralin	WF	1582-09-8	340
+N	trifluralin	SA	1582-09-8	341
+N	trimethylamine	AUR	75-50-3	993
+N	trimethylamine	WF	75-50-3	994
+N	trinexapac-ethyl	SA	95266-40-3	1207
+N	tungsten	ANU	7440-33-7	813
+N	tungsten	AL	7440-33-7	814
+N	tungsten	WF	7440-33-7	815
+N	tungsten	WL	7440-33-7	816
+N	uranium-234	AU	13966-29-5	251
+N	uranium-234	ANU	13966-29-5	252
+N	uranium-234	WF	13966-29-5	253
+N	uranium-234	WS	13966-29-5	254
+N	uranium-234	WU	13966-29-5	255
+N	uranium-235	AU	15117-96-1	327
+N	uranium-235	ANU	15117-96-1	328
+N	uranium-235	WF	15117-96-1	329
+N	uranium-235	WU	15117-96-1	330
+N	uranium-238	AU	7440-61-1	1269
+N	uranium-238	AUR	7440-61-1	1270
+N	uranium-238	ANU	7440-61-1	1271
+N	uranium-238	WF	7440-61-1	1272
+N	uranium-238	WS	7440-61-1	1273
+N	uranium-238	WU	7440-61-1	1274
+N	urea	WF	57-13-6	548
+N	vanadium	AU	7440-62-2	902
+N	vanadium	AUR	7440-62-2	903
+N	vanadium	ANU	7440-62-2	904
+N	vanadium	AL	7440-62-2	905
+N	vanadium	WF	7440-62-2	906
+N	vanadium	WS	7440-62-2	907
+N	vanadium	WU	7440-62-2	908
+N	vanadium	WL	7440-62-2	909
+N	vanadium	SA	7440-62-2	910
+N	vanadium	SNA	7440-62-2	911
+N	vanadium	SU	7440-62-2	912
+N	vanadium	RG	7440-62-2	913
+N	vinclozolin	SA	50471-44-8	506
+N	vinyl acetate	AU	108-05-4	79
+N	vinyl acetate	WU	108-05-4	80
+N	xenon-133	AU	14932-42-4	323
+N	xenon-133	ANU	14932-42-4	324
+N	xylene	AU	1330-20-7	231
+N	xylene	AUR	1330-20-7	232
+N	xylene	ANU	1330-20-7	233
+N	xylene	WF	1330-20-7	234
+N	xylene	WS	1330-20-7	235
+N	xylene	WU	1330-20-7	236
+N	zinc	AS	7440-66-6	914
+N	zinc	AL	7440-66-6	915
+N	zinc	WS	7440-66-6	916
+N	zinc	WU	7440-66-6	917
+N	zinc	WL	7440-66-6	918
+N	zinc	SNA	7440-66-6	919
+N	zinc oxide	AU	1314-13-2	225
+N	zirconium	ANU	7440-67-7	920
+N	zirconium	RG	7440-67-7	921

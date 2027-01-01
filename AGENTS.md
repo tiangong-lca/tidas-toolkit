@@ -34,8 +34,8 @@ checkPaths:
   - .github/actions/native-xml/**
   - .githooks/pre-push
 lastReviewedAt: 2027-01-01
-lastReviewedCommit: 496be0e18c3fb195d68c678764f84da72fbf51c4
-lastReviewedNote: "Issue #371: Hardened tidas-import format detection, 512 MiB streaming flow writes, buffered spool I/O, EcoSpold 2 flow UUID/compartment parsing, bundle traversal/dependency completeness, SimaPro CSV/openLCA XLSX/JSON-LD adapters, and writer CJK/version/percentage handling."
+lastReviewedCommit: 03b26a88aff2c07196cba15cf41b5b4c1e2c24f0
+lastReviewedNote: "Issue #373: Lean-refactored tidas-import by extracting the 26k-line extended crosswalk into a compact TSV asset loaded via OnceLock, splitting ecospold and openlca_jsonld adapters into submodules, consolidating shared helpers into util.rs, pruning import_trace in place, and removing unused dead exports."
 related:
   - .docpact/config.yaml
   - docs/agents/repo-architecture.md

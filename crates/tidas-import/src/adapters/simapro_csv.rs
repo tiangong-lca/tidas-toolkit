@@ -3,7 +3,6 @@ use std::collections::BTreeMap;
 
 use encoding_rs::WINDOWS_1252;
 use serde_json::{Map, Value, json};
-use uuid::Uuid;
 
 use super::{AdapterContext, AdapterError, SourceAdapter};
 use crate::detect::SourceFormat;
@@ -11,6 +10,7 @@ use crate::model::CanonicalEntity;
 use crate::report::{ImportIssue, IssueSeverity, IssueSink};
 use crate::source::{SourceReadRequest, visit_source_entries};
 use crate::store::CanonicalStore;
+use crate::util::stable_id;
 
 pub struct SimaProCsvAdapter;
 
@@ -399,10 +399,6 @@ fn first<'a>(sections: &'a Sections, key: &str) -> Option<&'a str> {
         .find(|section| section.name == key)
         .and_then(|section| section.rows.first())
         .map(String::as_str)
-}
-
-fn stable_id(seed: &str) -> String {
-    Uuid::new_v5(&Uuid::NAMESPACE_URL, seed.as_bytes()).to_string()
 }
 
 #[cfg(test)]

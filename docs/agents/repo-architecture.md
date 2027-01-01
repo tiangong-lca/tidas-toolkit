@@ -30,8 +30,8 @@ checkPaths:
   - .githooks/pre-push
   - scripts/**
 lastReviewedAt: 2027-01-01
-lastReviewedCommit: 496be0e18c3fb195d68c678764f84da72fbf51c4
-lastReviewedNote: "Issue #371: Reviewed architecture notes after making tidas-import flow writes streaming, adding buffered ProcessExchangeWriter and single-pass dirty-tracked openLCA normalization, and bounding provider-graph and XLSX streaming memory; crate boundaries and ownership are unchanged."
+lastReviewedCommit: 03b26a88aff2c07196cba15cf41b5b4c1e2c24f0
+lastReviewedNote: "Issue #373: Reviewed architecture notes after moving the extended EcoSpold1-to-EF3.1 crosswalk into crates/tidas-import/data/bafu-ecospold1-ef31-extended.v2.tsv (outside assets/asset-lock.v1.json), splitting ecospold and openlca_jsonld submodules, consolidating util.rs, and removing zero-caller tidas-import exports."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml

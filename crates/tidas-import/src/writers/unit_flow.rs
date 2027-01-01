@@ -186,7 +186,7 @@ pub fn flow(flow: &CanonicalFlow, flow_property_versions: &BTreeMap<String, Stri
                     prop_version,
                 ),
                 "meanValue": property.conversion_factor,
-                "common:other": import_trace(&property.source_evidence),
+                "common:other": import_trace(property.source_evidence.clone()),
             })
         })
         .collect::<Vec<_>>();
@@ -249,7 +249,10 @@ pub fn flow(flow: &CanonicalFlow, flow_property_versions: &BTreeMap<String, Stri
         dataset_information.insert("sumFormula".to_owned(), Value::String(formula.to_owned()));
     }
     if !flow.source_trace.is_null() {
-        dataset_information.insert("common:other".to_owned(), import_trace(&flow.source_trace));
+        dataset_information.insert(
+            "common:other".to_owned(),
+            import_trace(flow.source_trace.clone()),
+        );
     }
     document
 }
@@ -287,7 +290,7 @@ fn flow_classification(
     classification: &CanonicalClassification,
     dataset_type: FlowDatasetType,
 ) -> Value {
-    let trace = import_trace(&crate::normalization::classification_trace(
+    let trace = import_trace(crate::normalization::classification_trace(
         classification,
         dataset_type.as_tidas(),
     ));
@@ -382,7 +385,7 @@ pub fn exchange_metadata(exchange: &Map<String, Value>) -> Value {
             metadata.insert(field.to_owned(), value);
         }
     }
-    import_trace(&json!({
+    import_trace(json!({
         "sourceTrace": exchange.get("sourceTrace").cloned().unwrap_or(Value::Null),
         "exchangeMetadata": metadata
     }))

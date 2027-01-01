@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::str::FromStr;
 
 use bigdecimal::{BigDecimal, RoundingMode};
 use serde_json::{Map, Value, json};
@@ -12,6 +11,7 @@ use crate::normalization::{
 };
 use crate::report::{ImportIssue, IssueSeverity, IssueSink};
 use crate::store::CanonicalStore;
+use crate::util::{parse_decimal as decimal, plain_decimal_text};
 
 const DIVISION_PRECISION_DIGITS: u64 = 34;
 
@@ -770,30 +770,8 @@ fn preserve(exchange: &mut Map<String, Value>, source: &str, target: &str) {
     }
 }
 
-fn decimal(value: Option<&Value>) -> Option<BigDecimal> {
-    match value? {
-        Value::String(value) => BigDecimal::from_str(value.trim()).ok(),
-        Value::Number(value) => BigDecimal::from_str(&value.to_string()).ok(),
-        _ => None,
-    }
-}
-
 fn decimal_text(value: &BigDecimal) -> String {
     value.normalized().to_string()
-}
-
-fn plain_decimal_text(value: &BigDecimal) -> String {
-    let text = value.to_plain_string();
-    let trimmed = if text.contains('.') {
-        text.trim_end_matches('0').trim_end_matches('.')
-    } else {
-        text.as_str()
-    };
-    if trimmed.is_empty() || trimmed == "-0" {
-        "0".to_owned()
-    } else {
-        trimmed.to_owned()
-    }
 }
 
 fn string(value: Option<&Value>) -> Option<&str> {

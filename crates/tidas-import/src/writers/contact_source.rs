@@ -126,7 +126,7 @@ pub fn canonical_contact(entity: &CanonicalEntity) -> Value {
         }
     }
     if let Some(trace) = entity.raw.get("sourceTrace") {
-        information.insert("common:other".to_owned(), import_trace(trace));
+        information.insert("common:other".to_owned(), import_trace(trace.clone()));
     }
     json!({
         "contactDataSet": {
@@ -209,7 +209,7 @@ pub fn canonical_source(entity: &CanonicalEntity) -> Value {
         }
     }
     if let Some(trace) = entity.raw.get("sourceTrace") {
-        information.insert("common:other".to_owned(), import_trace(trace));
+        information.insert("common:other".to_owned(), import_trace(trace.clone()));
     }
     json!({
         "sourceDataSet": {

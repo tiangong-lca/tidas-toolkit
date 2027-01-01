@@ -1,8 +1,8 @@
 use serde_json::{Map, Value, json};
-use uuid::Uuid;
 
 use crate::model::CanonicalEntity;
 use crate::store::{CanonicalStore, StoreError};
+use crate::util::stable_id;
 
 pub fn add_for_flow(store: &mut CanonicalStore, flow: &CanonicalEntity) -> Result<(), StoreError> {
     if flow.raw.contains_key("flowPropertyRefId") {
@@ -49,8 +49,4 @@ pub fn add_for_flow(store: &mut CanonicalStore, flow: &CanonicalEntity) -> Resul
         })?;
     }
     Ok(())
-}
-
-fn stable_id(seed: &str) -> String {
-    Uuid::new_v5(&Uuid::NAMESPACE_URL, seed.as_bytes()).to_string()
 }
