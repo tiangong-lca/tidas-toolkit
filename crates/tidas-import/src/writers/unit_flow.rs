@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde_json::{Map, Value, json};
 
 use crate::model::CanonicalEntity;
@@ -5,7 +7,7 @@ use crate::normalization::{CanonicalClassification, CanonicalFlow, FlowDatasetTy
 
 use super::common::{
     DEFAULT_VERSION, administrative_for_entity, administrative_version, compliance_declarations,
-    dataset_ref, dataset_ref_version, import_trace, localized, localized_from_source, stable_id,
+    dataset_ref_version, import_trace, localized, localized_from_source, stable_id,
 };
 
 pub fn unit_group(entity: &CanonicalEntity) -> Value {
@@ -89,7 +91,10 @@ pub fn unit_group(entity: &CanonicalEntity) -> Value {
     })
 }
 
-pub fn flow_property(entity: &CanonicalEntity) -> Value {
+pub fn flow_property(
+    entity: &CanonicalEntity,
+    unit_group_versions: &BTreeMap<String, String>,
+) -> Value {
     let unit_group_id = entity
         .raw
         .get("unitGroupRefId")
@@ -98,6 +103,13 @@ pub fn flow_property(entity: &CanonicalEntity) -> Value {
             || stable_id("tidas-tools/import/default-unit-group"),
             ToOwned::to_owned,
         );
+    let unit_group_version = entity
+        .raw
+        .get("unitGroupRefVersion")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .or_else(|| unit_group_versions.get(&unit_group_id).map(String::as_str));
     let unit_group_name = entity
         .raw
         .get("unitGroupName")
@@ -126,11 +138,12 @@ pub fn flow_property(entity: &CanonicalEntity) -> Value {
                     }
                 },
                 "quantitativeReference": {
-                    "referenceToReferenceUnitGroup": dataset_ref(
+                    "referenceToReferenceUnitGroup": dataset_ref_version(
                         "unit group data set",
                         &unit_group_id,
                         unit_group_name,
-                        "unitgroups"
+                        "unitgroups",
+                        unit_group_version,
                     )
                 }
             },
@@ -144,7 +157,7 @@ pub fn flow_property(entity: &CanonicalEntity) -> Value {
     })
 }
 
-pub fn flow(flow: &CanonicalFlow) -> Value {
+pub fn flow(flow: &CanonicalFlow, flow_property_versions: &BTreeMap<String, String>) -> Value {
     let dataset_type = flow.dataset_type.as_tidas();
     let classification = flow_classification(&flow.classification, flow.dataset_type);
     let name = flow_name(flow);
@@ -153,6 +166,11 @@ pub fn flow(flow: &CanonicalFlow) -> Value {
         .iter()
         .enumerate()
         .map(|(index, property)| {
+            let prop_version = property.version.as_deref().or_else(|| {
+                flow_property_versions
+                    .get(&property.flow_property_uuid)
+                    .map(String::as_str)
+            });
             json!({
                 "@dataSetInternalID": index.saturating_add(1).to_string(),
                 "referenceToFlowPropertyDataSet": dataset_ref_version(
@@ -160,7 +178,7 @@ pub fn flow(flow: &CanonicalFlow) -> Value {
                     &property.flow_property_uuid,
                     &property.flow_property_name,
                     "flowproperties",
-                    property.version.as_deref(),
+                    prop_version,
                 ),
                 "meanValue": property.conversion_factor,
                 "common:other": import_trace(&property.source_evidence),
@@ -413,7 +431,10 @@ mod tests {
                 ),
             ]),
         };
-        let value = flow(&crate::normalization::normalize_flow(&entity).unwrap());
+        let value = flow(
+            &crate::normalization::normalize_flow(&entity).unwrap(),
+            &BTreeMap::new(),
+        );
         let categories = &value["flowDataSet"]["flowInformation"]["dataSetInformation"]["classificationInformation"]
             ["common:elementaryFlowCategorization"]["common:category"];
         assert_eq!(categories[2]["@catId"], "1.1.1");

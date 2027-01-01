@@ -122,26 +122,48 @@ pub fn write_tidas_package(
     write_entities(request, staging.path(), "sources", &mut counts, |entity| {
         Ok(contact_source::canonical_source(entity))
     })?;
-    write_entities(
+    let unit_group_versions = write_versioned_entities(
         request,
         staging.path(),
         "unitgroups",
         &mut counts,
         |entity| Ok(unit_flow::unit_group(entity)),
     )?;
-    write_entities(
+    let flow_property_versions = write_versioned_entities(
         request,
         staging.path(),
         "flowproperties",
         &mut counts,
-        |entity| Ok(unit_flow::flow_property(entity)),
+        |entity| Ok(unit_flow::flow_property(entity, &unit_group_versions)),
     )?;
-    write_flow_entities(request, staging.path(), &flows, &mut counts)?;
+    write_flow_entities(
+        request,
+        staging.path(),
+        &flows,
+        &flow_property_versions,
+        &mut counts,
+    )?;
     let flow_types: BTreeMap<&str, FlowDatasetType> = flows
         .iter()
         .map(|flow| (flow.id.as_str(), flow.dataset_type))
         .collect();
-    write_process_entities(request, staging.path(), &flow_types, &mut counts)?;
+    let flow_versions: BTreeMap<&str, &str> = flows
+        .iter()
+        .filter_map(|flow| {
+            flow.version
+                .as_deref()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(|version| (flow.id.as_str(), version))
+        })
+        .collect();
+    write_process_entities(
+        request,
+        staging.path(),
+        &flow_types,
+        &flow_versions,
+        &mut counts,
+    )?;
     write_entities(
         request,
         staging.path(),
@@ -181,11 +203,12 @@ fn write_flow_entities(
     request: &TidasWriteRequest<'_>,
     root: &Path,
     flows: &[CanonicalFlow],
+    flow_property_versions: &BTreeMap<String, String>,
     counts: &mut BTreeMap<String, u64>,
 ) -> Result<(), PackageWriteError> {
     for flow in flows {
         request.cancellation.check()?;
-        let dataset = unit_flow::flow(flow);
+        let dataset = unit_flow::flow(flow, flow_property_versions);
         write_dataset(root, "flows", &flow.id, &dataset, request)?;
         *counts.entry("flows".to_owned()).or_default() += 1;
     }
@@ -223,6 +246,33 @@ pub fn write_ilcd_package(
     })
 }
 
+fn write_versioned_entities(
+    request: &TidasWriteRequest<'_>,
+    root: &Path,
+    category: &str,
+    counts: &mut BTreeMap<String, u64>,
+    build: impl Fn(&crate::model::CanonicalEntity) -> Result<Value, PackageWriteError>,
+) -> Result<BTreeMap<String, String>, PackageWriteError> {
+    let mut versions = BTreeMap::new();
+    for entity in request.store.iter_type(category)? {
+        request.cancellation.check()?;
+        let entity = entity?;
+        if let Some(version) = entity
+            .raw
+            .get("version")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        {
+            versions.insert(entity.internal_id.clone(), version.to_owned());
+        }
+        let dataset = build(&entity)?;
+        write_dataset(root, category, &entity.internal_id, &dataset, request)?;
+        *counts.entry(category.to_owned()).or_default() += 1;
+    }
+    Ok(versions)
+}
+
 fn write_entities(
     request: &TidasWriteRequest<'_>,
     root: &Path,
@@ -244,6 +294,7 @@ fn write_process_entities(
     request: &TidasWriteRequest<'_>,
     root: &Path,
     flow_types: &BTreeMap<&str, FlowDatasetType>,
+    flow_versions: &BTreeMap<&str, &str>,
     counts: &mut BTreeMap<String, u64>,
 ) -> Result<(), PackageWriteError> {
     for entity in request.store.iter_type("processes")? {
@@ -332,6 +383,7 @@ fn write_process_entities(
             request,
             preserve_ilcd_ids,
             flow_types,
+            flow_versions,
         )?;
         *counts.entry("processes".to_owned()).or_default() += 1;
     }
@@ -472,6 +524,7 @@ fn write_process_dataset(
     request: &TidasWriteRequest<'_>,
     preserve_ilcd_ids: bool,
     flow_types: &BTreeMap<&str, FlowDatasetType>,
+    flow_versions: &BTreeMap<&str, &str>,
 ) -> Result<(), PackageWriteError> {
     let dataset = base
         .get("processDataSet")
@@ -497,11 +550,11 @@ fn write_process_dataset(
         request.cancellation.check()?;
         let exchange = exchange?;
         let internal_id = process_exchange_id(&exchange, index, preserve_ilcd_ids);
-        let store_flow_type = exchange
-            .get("flowRefId")
-            .and_then(Value::as_str)
-            .and_then(|id| flow_types.get(id).copied());
-        let item = process::exchange_item(&exchange, &internal_id, store_flow_type)?;
+        let flow_ref_id = exchange.get("flowRefId").and_then(Value::as_str);
+        let store_flow_type = flow_ref_id.and_then(|id| flow_types.get(id).copied());
+        let store_flow_version = flow_ref_id.and_then(|id| flow_versions.get(id).copied());
+        let item =
+            process::exchange_item(&exchange, &internal_id, store_flow_type, store_flow_version)?;
         let bytes = serde_json::to_vec(&item)?;
         let accounted = u64::try_from(bytes.len()).map_err(|_| PackageWriteError::SizeOverflow)?;
         let _reservation = request.memory_budget.reserve(accounted)?;

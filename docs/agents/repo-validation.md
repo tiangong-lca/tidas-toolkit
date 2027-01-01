@@ -30,9 +30,9 @@ checkPaths:
   - .github/actions/native-xml/**
   - .githooks/pre-push
   - scripts/**
-lastReviewedAt: 2026-12-31
-lastReviewedCommit: 91af6f6ca5d1a1c1362c35e5ce8953f7a3f0b5ec
-lastReviewedNote: "Issue #362: Reviewed validation matrix for expanded EcoSpold1/BAFU -> EF 3.1 crosswalk v2 (sorted table invariants, CAS/name conflict detection, HFC/biosphere CO2/industrial soil/land occupation regression tests) in tidas-import."
+lastReviewedAt: 2027-01-01
+lastReviewedCommit: 376e81823bc3e77b29d2cd4e04da4c51f51464f2
+lastReviewedNote: "Reviewed validation guide after adding ILCD versioned dataset-reference regression coverage in tidas-import (unitgroup/flowproperty/flow @version preservation verified via fmt, clippy, cargo test, and worker library-compile parity)."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml

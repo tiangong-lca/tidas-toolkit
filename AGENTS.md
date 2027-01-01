@@ -33,9 +33,9 @@ checkPaths:
   - .github/workflows/**
   - .github/actions/native-xml/**
   - .githooks/pre-push
-lastReviewedAt: 2026-12-31
-lastReviewedCommit: 91af6f6ca5d1a1c1362c35e5ce8953f7a3f0b5ec
-lastReviewedNote: "Issue #362: Reviewed repo contract for expanded EcoSpold1/BAFU -> EF 3.1 elementary flow crosswalk v2 (bafu-ecospold1-ef31.v2, industrial soil & land occupation/transformation compartments, biosphere CO2 uptake); crate ownership, asset locks, and CLI boundaries are unchanged."
+lastReviewedAt: 2027-01-01
+lastReviewedCommit: 376e81823bc3e77b29d2cd4e04da4c51f51464f2
+lastReviewedNote: "Reviewed repo contract after fixing ILCD import dataset reference @version propagation (unitgroups, flowproperties, flows) in tidas-import so downstream worker sparse-matrix library compilation matches versioned (uuid, version) pairs; crate ownership, asset locks, and CLI boundaries are unchanged."
 related:
   - .docpact/config.yaml
   - docs/agents/repo-architecture.md

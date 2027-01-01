@@ -28,9 +28,9 @@ checkPaths:
   - contracts/**
   - README.md
   - README_CN.md
-lastReviewedAt: 2026-12-31
-lastReviewedCommit: 91af6f6ca5d1a1c1362c35e5ce8953f7a3f0b5ec
-lastReviewedNote: "Issue #362: Documented expanded EcoSpold1/BAFU -> EF 3.1 crosswalk v2 (bafu-ecospold1-ef31.v2) covering CAS/name mappings across EF 3.1 compartments, industrial soil, biosphere CO2 uptake, and land occupation/transformation units."
+lastReviewedAt: 2027-01-01
+lastReviewedCommit: 376e81823bc3e77b29d2cd4e04da4c51f51464f2
+lastReviewedNote: "Reviewed CLI contract after preserving ILCD dataset reference @version values on unitgroup, flowproperty, and flow refs in tidas-import; CLI command tree, flags, exit classes, and report schemas are unchanged."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml

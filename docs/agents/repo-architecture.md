@@ -29,9 +29,9 @@ checkPaths:
   - .github/actions/native-xml/**
   - .githooks/pre-push
   - scripts/**
-lastReviewedAt: 2026-12-31
-lastReviewedCommit: 91af6f6ca5d1a1c1362c35e5ce8953f7a3f0b5ec
-lastReviewedNote: "Issue #362: Documented expanded EcoSpold1/BAFU -> EF 3.1 crosswalk v2 (bafu-ecospold1-ef31.v2) and dedicated extended lookup module in tidas-import."
+lastReviewedAt: 2027-01-01
+lastReviewedCommit: 376e81823bc3e77b29d2cd4e04da4c51f51464f2
+lastReviewedNote: "Reviewed architecture notes after fixing versioned dataset reference propagation in tidas-import adapters/ilcd.rs and writers/{mod,unit_flow,process}.rs; crate ownership and pipeline boundaries are unchanged."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml

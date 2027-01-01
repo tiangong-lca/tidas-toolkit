@@ -11,7 +11,8 @@ use crate::normalization::{
 
 use super::common::{
     CONTACT_NAME, administrative_for_entity, compliance_declarations, contact_id, dataset_ref,
-    format_source_id, import_trace, localized, localized_from_source, name_parts,
+    dataset_ref_version, format_source_id, import_trace, localized, localized_from_source,
+    name_parts,
 };
 use super::unit_flow::exchange_metadata;
 
@@ -571,6 +572,7 @@ pub fn exchange_item(
     exchange: &Map<String, Value>,
     internal_id: &str,
     store_flow_type: Option<FlowDatasetType>,
+    store_flow_version: Option<&str>,
 ) -> Result<Value, ProcessWriteError> {
     let flow_id = exchange
         .get("flowRefId")
@@ -615,7 +617,14 @@ pub fn exchange_item(
         source_is_input
     };
     let direction = if is_input { "Input" } else { "Output" };
-    let mut reference = dataset_ref("flow data set", flow_id, flow_name, "flows");
+    let flow_version = exchange
+        .get("flowRefVersion")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .or(store_flow_version);
+    let mut reference =
+        dataset_ref_version("flow data set", flow_id, flow_name, "flows", flow_version);
     if let Some(description) = exchange.get("ilcdFlowShortDescription") {
         reference["common:shortDescription"] = localized_from_source(description);
     }
@@ -922,7 +931,7 @@ mod tests {
             ("minimumAmount".to_owned(), Value::String("1500".to_owned())),
             ("maximumAmount".to_owned(), Value::String("2100".to_owned())),
         ]);
-        let item = exchange_item(&avoided_product, "1", None).unwrap();
+        let item = exchange_item(&avoided_product, "1", None, None).unwrap();
         assert_eq!(item["exchangeDirection"], "Input");
         assert_eq!(item["meanAmount"], "-1881.5");
         assert_eq!(item["resultingAmount"], "-1881.5");
@@ -943,7 +952,7 @@ mod tests {
             ("isAvoidedProduct".to_owned(), Value::Bool(true)),
             ("amount".to_owned(), Value::String("10".to_owned())),
         ]);
-        let ui_item = exchange_item(&avoided_ui_output, "2", None).unwrap();
+        let ui_item = exchange_item(&avoided_ui_output, "2", None, None).unwrap();
         assert_eq!(ui_item["exchangeDirection"], "Input");
         assert_eq!(ui_item["meanAmount"], "-10");
 
@@ -958,7 +967,7 @@ mod tests {
             ("isAvoidedProduct".to_owned(), Value::Bool(true)),
             ("amount".to_owned(), Value::String("4.25".to_owned())),
         ]);
-        let waste_item = exchange_item(&avoided_waste, "3", None).unwrap();
+        let waste_item = exchange_item(&avoided_waste, "3", None, None).unwrap();
         assert_eq!(waste_item["exchangeDirection"], "Output");
         assert_eq!(waste_item["meanAmount"], "-4.25");
 
@@ -976,7 +985,7 @@ mod tests {
             ("isAvoidedProduct".to_owned(), Value::Bool(true)),
             ("amount".to_owned(), Value::String("0.0".to_owned())),
         ]);
-        let zero_item = exchange_item(&zero_avoided, "4", None).unwrap();
+        let zero_item = exchange_item(&zero_avoided, "4", None, None).unwrap();
         assert_eq!(zero_item["meanAmount"], "0");
 
         let already_applied = Map::from_iter([
@@ -994,7 +1003,7 @@ mod tests {
             ("avoidedProductApplied".to_owned(), Value::Bool(true)),
             ("amount".to_owned(), Value::String("-1881.5".to_owned())),
         ]);
-        let applied_item = exchange_item(&already_applied, "5", None).unwrap();
+        let applied_item = exchange_item(&already_applied, "5", None, None).unwrap();
         assert_eq!(applied_item["exchangeDirection"], "Input");
         assert_eq!(applied_item["meanAmount"], "-1881.5");
     }
@@ -1011,8 +1020,13 @@ mod tests {
             ("isAvoidedProduct".to_owned(), Value::Bool(true)),
             ("amount".to_owned(), json!(7.5)),
         ]);
-        let item =
-            exchange_item(&avoided_waste_no_inline, "3b", Some(FlowDatasetType::Waste)).unwrap();
+        let item = exchange_item(
+            &avoided_waste_no_inline,
+            "3b",
+            Some(FlowDatasetType::Waste),
+            None,
+        )
+        .unwrap();
         assert_eq!(item["exchangeDirection"], "Output");
         assert_eq!(item["meanAmount"], "-7.5");
         assert_eq!(item["resultingAmount"], "-7.5");
