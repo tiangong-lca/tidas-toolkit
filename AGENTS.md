@@ -34,8 +34,8 @@ checkPaths:
   - .github/actions/native-xml/**
   - .githooks/pre-push
 lastReviewedAt: 2027-01-01
-lastReviewedCommit: 03b26a88aff2c07196cba15cf41b5b4c1e2c24f0
-lastReviewedNote: "Issue #373: Lean-refactored tidas-import by extracting the 26k-line extended crosswalk into a compact TSV asset loaded via OnceLock, splitting ecospold and openlca_jsonld adapters into submodules, consolidating shared helpers into util.rs, pruning import_trace in place, and removing unused dead exports."
+lastReviewedCommit: 01d70c40925ca977effc49039a543e4eca87f0ce
+lastReviewedNote: "Issue #375: Decoupled tidas-assets maintainer dependencies behind the default maintainer feature, split and hardened tidas-cli (--config exit 69, real --log-level stderr filtering, CLI-only --skip-external-docs conflict, atomic --report, compatibility validation in tidas-release), tightened tidas-dist/scripts, and retired the obsolete v0.3.3 published-windows-archive workflow."
 related:
   - .docpact/config.yaml
   - docs/agents/repo-architecture.md

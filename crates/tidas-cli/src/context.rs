@@ -1,5 +1,6 @@
 use std::env;
-use std::io::{self, IsTerminal};
+use std::fmt::Display;
+use std::io::{self, IsTerminal, Write as _};
 
 use tidas_contracts::{
     ConfigSourceV1, DiagnosticDestinationV1, INVOCATION_CONTEXT_SCHEMA_V1, InputPolicyV1,
@@ -7,13 +8,14 @@ use tidas_contracts::{
 };
 use tidas_runtime::{CancellationToken, MemoryBudget};
 
-use crate::args::{Cli, CliProgressMode, OutputFormat};
+use crate::args::{Cli, CliLogLevel, CliProgressMode, OutputFormat};
 
 #[derive(Clone, Debug)]
 pub struct ExecutionContext {
     pub invocation: InvocationContextV1,
     pub cancellation: CancellationToken,
     pub memory_budget: MemoryBudget,
+    pub log_level: CliLogLevel,
 }
 
 impl ExecutionContext {
@@ -48,6 +50,18 @@ impl ExecutionContext {
             },
             cancellation: CancellationToken::default(),
             memory_budget,
+            log_level: cli.log_level,
+        }
+    }
+
+    #[must_use]
+    pub fn log_enabled(&self, level: CliLogLevel) -> bool {
+        level <= self.log_level
+    }
+
+    pub fn log(&self, level: CliLogLevel, message: impl Display) {
+        if self.log_enabled(level) {
+            let _ = writeln!(io::stderr().lock(), "tidas {}: {message}", level.as_str());
         }
     }
 

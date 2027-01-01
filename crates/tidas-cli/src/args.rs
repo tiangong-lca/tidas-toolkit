@@ -2,7 +2,8 @@ use std::io::{self, Write};
 use std::path::PathBuf;
 
 use clap::error::ErrorKind;
-use clap::{CommandFactory, Parser, Subcommand, ValueEnum};
+use clap::parser::ValueSource;
+use clap::{CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum};
 use clap_complete::Shell;
 use tidas_contracts::{CommandNameV1, LogLevelV1, ProgressModeV1};
 
@@ -59,11 +60,11 @@ pub struct Cli {
     #[arg(long, value_name = "PATH", global = true)]
     pub report: Option<PathBuf>,
 
-    /// Explicit configuration file; otherwise `TIDAS_CONFIG` is used when set.
+    /// Explicit configuration file (not yet implemented; returns exit 69 if set).
     #[arg(long, value_name = "PATH", global = true)]
     pub config: Option<PathBuf>,
 
-    /// Diagnostic verbosity; may also be set with `TIDAS_LOG`.
+    /// Diagnostic verbosity on stderr; may also be set with `TIDAS_LOG`.
     #[arg(
         long,
         value_enum,
@@ -113,13 +114,22 @@ pub struct Cli {
 
 impl Cli {
     pub fn try_parse_checked() -> Result<Self, clap::Error> {
-        let cli = Self::try_parse()?;
-        cli.validate()?;
+        Self::try_parse_checked_from(std::env::args_os())
+    }
+
+    pub fn try_parse_checked_from<I, T>(itr: I) -> Result<Self, clap::Error>
+    where
+        I: IntoIterator<Item = T>,
+        T: Into<std::ffi::OsString> + Clone,
+    {
+        let matches = Self::command().try_get_matches_from(itr)?;
+        let mut cli = Self::from_arg_matches(&matches)?;
+        cli.validate(&matches)?;
         Ok(cli)
     }
 
-    fn validate(&self) -> Result<(), clap::Error> {
-        match (self.completion, self.command.as_ref()) {
+    fn validate(&mut self, matches: &clap::ArgMatches) -> Result<(), clap::Error> {
+        match (self.completion, self.command.as_mut()) {
             (None, None) => Err(Self::command().error(
                 ErrorKind::MissingSubcommand,
                 "a product command is required; use `tidas --help` or request `--completion <shell>`",
@@ -139,12 +149,13 @@ impl Cli {
                         "--memory-budget-mib is too large to represent in bytes",
                     )
                 })?;
-                match &self.command {
+                match &mut self.command {
                     Some(Commands::Import(arguments)) => {
                         arguments.validate(&Self::command())?;
                     }
                     Some(Commands::Export(arguments)) => {
-                        arguments.validate(&Self::command())?;
+                        let submatches = matches.subcommand_matches("export");
+                        arguments.validate(&Self::command(), submatches)?;
                     }
                     Some(Commands::Validate(arguments)) => {
                         arguments.validate(&Self::command())?;
@@ -168,13 +179,26 @@ pub enum OutputFormat {
     Json,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, ValueEnum)]
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, ValueEnum)]
 pub enum CliLogLevel {
     Error,
     Warn,
     Info,
     Debug,
     Trace,
+}
+
+impl CliLogLevel {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Error => "error",
+            Self::Warn => "warn",
+            Self::Info => "info",
+            Self::Debug => "debug",
+            Self::Trace => "trace",
+        }
+    }
 }
 
 impl From<CliLogLevel> for LogLevelV1 {
@@ -384,19 +408,39 @@ pub struct ExportArgs {
         value_name = "SECONDS"
     )]
     pub network_timeout_seconds: u64,
+
+    /// Internal marker set when `--skip-external-docs` overrode `TIDAS_S3_*` env vars.
+    #[arg(skip)]
+    pub ignored_env_s3: bool,
 }
 
 impl ExportArgs {
-    fn validate(&self, command: &clap::Command) -> Result<(), clap::Error> {
-        if self.skip_external_docs
-            && (self.external_docs_bucket.is_some()
+    fn validate(
+        &mut self,
+        command: &clap::Command,
+        matches: Option<&clap::ArgMatches>,
+    ) -> Result<(), clap::Error> {
+        if self.skip_external_docs {
+            let cli_s3_option = matches.is_some_and(|sub| {
+                ["external_docs_bucket", "s3_endpoint", "s3_prefix"]
+                    .into_iter()
+                    .any(|id| sub.value_source(id) == Some(ValueSource::CommandLine))
+            });
+            if cli_s3_option {
+                return Err(command.clone().error(
+                    ErrorKind::ArgumentConflict,
+                    "--skip-external-docs cannot be combined with S3 bucket, endpoint, or prefix options",
+                ));
+            }
+            if self.external_docs_bucket.is_some()
                 || self.s3_endpoint.is_some()
-                || self.s3_prefix.is_some())
-        {
-            return Err(command.clone().error(
-                ErrorKind::ArgumentConflict,
-                "--skip-external-docs cannot be combined with S3 bucket, endpoint, or prefix options",
-            ));
+                || self.s3_prefix.is_some()
+            {
+                self.ignored_env_s3 = true;
+                self.external_docs_bucket = None;
+                self.s3_endpoint = None;
+                self.s3_prefix = None;
+            }
         }
         Ok(())
     }

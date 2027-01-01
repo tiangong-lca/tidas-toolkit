@@ -34,6 +34,7 @@ path = "crates/tidas-assets/src/lib.rs"
 [[bin]]
 name = "tidas-asset-lock"
 path = "crates/tidas-assets/src/bin/asset_lock.rs"
+required-features = ["maintainer"]
 
 # The root package's manifest sits at the repository root, so its integration
 # tests are declared explicitly to keep them inside the owning crate directory
@@ -41,19 +42,31 @@ path = "crates/tidas-assets/src/bin/asset_lock.rs"
 [[test]]
 name = "spec_import"
 path = "crates/tidas-assets/tests/spec_import.rs"
+required-features = ["maintainer"]
+
+[features]
+default = ["maintainer"]
+maintainer = [
+  "dep:flate2",
+  "dep:jsonschema",
+  "dep:noyalib",
+  "dep:tar",
+  "dep:tempfile",
+  "dep:walkdir",
+]
 
 [dependencies]
-flate2.workspace = true
+flate2 = { workspace = true, optional = true }
 include_dir.workspace = true
-jsonschema.workspace = true
-noyalib.workspace = true
+jsonschema = { workspace = true, optional = true }
+noyalib = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
-tar.workspace = true
-tempfile.workspace = true
+tar = { workspace = true, optional = true }
+tempfile = { workspace = true, optional = true }
 thiserror.workspace = true
-walkdir.workspace = true
+walkdir = { workspace = true, optional = true }
 
 [lints]
 workspace = true

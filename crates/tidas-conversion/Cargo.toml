@@ -19,7 +19,7 @@ serde.workspace = true
 serde_json = { workspace = true, features = ["arbitrary_precision", "preserve_order"] }
 sha2.workspace = true
 thiserror.workspace = true
-tidas-assets = { version = "=0.3.10", path = "../.." }
+tidas-assets = { version = "=0.3.10", path = "../..", default-features = false }
 tidas-runtime = { version = "=0.3.10", path = "../tidas-runtime" }
 walkdir.workspace = true
 

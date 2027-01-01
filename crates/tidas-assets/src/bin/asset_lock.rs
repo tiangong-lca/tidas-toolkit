@@ -10,6 +10,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::fs;
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -84,12 +85,12 @@ fn main() {
 
     let action = action.unwrap_or_else(|| "check".to_owned());
     let root = Path::new(REPO_ROOT);
-    if matches!(
-        action.as_str(),
-        "check" | "write" | "spec-pin-env" | "public-rules-check"
-    ) && (archive.is_some() || source_root.is_some())
-    {
+    if archive.is_some() && !matches!(action.as_str(), "spec-check" | "spec-import") {
         eprintln!("--archive applies only to spec-check and spec-import\n{USAGE}");
+        std::process::exit(64);
+    }
+    if source_root.is_some() && action != "public-rules-sync" {
+        eprintln!("--source-root applies only to public-rules-sync\n{USAGE}");
         std::process::exit(64);
     }
     let result = match action.as_str() {
@@ -307,19 +308,15 @@ fn verified_public_inputs(root: &Path) -> Result<(Value, Value), AssetError> {
     Ok((pin, public))
 }
 
-fn run_public_rules_check(root: &Path) -> Result<(), AssetError> {
-    let (pin, public) = verified_public_inputs(root)?;
-    let profile = read_json(&root.join(PROFILE_PATH))?;
-    let public_schema = read_json(
-        &root
-            .join(PUBLIC_RULES_DIR)
-            .join("public-rules.v1.schema.json"),
-    )?;
-    let profile_schema =
-        read_json(&root.join("assets/tidas/methodologies/runtime_profiles.v1.schema.json"))?;
+fn validate_public_rules_composition(
+    public: &Value,
+    public_schema: &Value,
+    profile: &Value,
+    profile_schema: &Value,
+) -> Result<(), AssetError> {
     for (label, schema, instance, draft) in [
-        ("public rules", &public_schema, &public, 7_u8),
-        ("runtime profile", &profile_schema, &profile, 20_u8),
+        ("public rules", public_schema, public, 7_u8),
+        ("runtime profile", profile_schema, profile, 20_u8),
     ] {
         let validator = if draft == 7 {
             jsonschema::draft7::new(schema)
@@ -333,12 +330,58 @@ fn run_public_rules_check(root: &Path) -> Result<(), AssetError> {
             )));
         }
     }
-    let _ = compose_runtime(&public, &profile)?;
+    let _ = compose_runtime(public, profile)?;
+    Ok(())
+}
+
+fn run_public_rules_check(root: &Path) -> Result<(), AssetError> {
+    let (pin, public) = verified_public_inputs(root)?;
+    let profile = read_json(&root.join(PROFILE_PATH))?;
+    let public_schema = read_json(
+        &root
+            .join(PUBLIC_RULES_DIR)
+            .join("public-rules.v1.schema.json"),
+    )?;
+    let profile_schema =
+        read_json(&root.join("assets/tidas/methodologies/runtime_profiles.v1.schema.json"))?;
+    validate_public_rules_composition(&public, &public_schema, &profile, &profile_schema)?;
     println!(
         "verified public rules and toolkit profile composition at {}",
         pin["commit"].as_str().unwrap_or("<invalid>")
     );
     Ok(())
+}
+
+fn write_atomic(destination: &Path, bytes: &[u8]) -> Result<(), AssetError> {
+    let parent = destination
+        .parent()
+        .filter(|path| !path.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    fs::create_dir_all(parent)?;
+    let mut temp = tempfile::Builder::new()
+        .prefix(".public-rules-")
+        .tempfile_in(parent)?;
+    temp.write_all(bytes)?;
+    temp.as_file().sync_all()?;
+    temp.persist(destination).map_err(|error| error.error)?;
+    Ok(())
+}
+
+fn git_command(directory: &Path) -> Command {
+    let mut command = Command::new("git");
+    command.current_dir(directory);
+    for variable in [
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_INDEX_FILE",
+        "GIT_COMMON_DIR",
+        "GIT_OBJECT_DIRECTORY",
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        "GIT_PREFIX",
+    ] {
+        command.env_remove(variable);
+    }
+    command
 }
 
 fn run_public_rules_sync(root: &Path, source_root: Option<&Path>) -> Result<(), AssetError> {
@@ -347,9 +390,8 @@ fn run_public_rules_sync(root: &Path, source_root: Option<&Path>) -> Result<(), 
         std::process::exit(64);
     };
     let pin = read_json(&root.join(PUBLIC_PIN_PATH))?;
-    let output = Command::new("git")
+    let output = git_command(source_root)
         .args(["rev-parse", "HEAD"])
-        .current_dir(source_root)
         .output()?;
     if !output.status.success()
         || String::from_utf8_lossy(&output.stdout).trim() != pin["commit"].as_str().unwrap_or("")
@@ -358,22 +400,40 @@ fn run_public_rules_sync(root: &Path, source_root: Option<&Path>) -> Result<(), 
             "public-rule source checkout differs from the exact pin",
         ));
     }
-    for (name, destination) in [
-        ("index", "public-rules.v1.json"),
-        ("schema", "public-rules.v1.schema.json"),
-    ] {
-        let bytes = fs::read(source_root.join(pin_asset(&pin, name, "path")?))?;
-        if digest(&bytes) != pin_asset(&pin, name, "sha256")? {
-            return Err(public_error(format!(
-                "public-rule {name} differs from the exact pin"
-            )));
-        }
-        fs::write(root.join(PUBLIC_RULES_DIR).join(destination), bytes)?;
+    let index_bytes = fs::read(source_root.join(pin_asset(&pin, "index", "path")?))?;
+    if digest(&index_bytes) != pin_asset(&pin, "index", "sha256")? {
+        return Err(public_error("public-rule index differs from the exact pin"));
     }
-    fs::write(
-        root.join(PUBLIC_IDENTITY_PATH),
-        canonical(&expected_identity(&pin)?)?,
+    let schema_bytes = fs::read(source_root.join(pin_asset(&pin, "schema", "path")?))?;
+    if digest(&schema_bytes) != pin_asset(&pin, "schema", "sha256")? {
+        return Err(public_error(
+            "public-rule schema differs from the exact pin",
+        ));
+    }
+    let public: Value = serde_json::from_slice(&index_bytes)?;
+    if public.get("rules_version") != pin.get("rules_version") {
+        return Err(public_error(
+            "public rules version differs from the exact pin",
+        ));
+    }
+    let public_schema: Value = serde_json::from_slice(&schema_bytes)?;
+    let profile = read_json(&root.join(PROFILE_PATH))?;
+    let profile_schema =
+        read_json(&root.join("assets/tidas/methodologies/runtime_profiles.v1.schema.json"))?;
+    validate_public_rules_composition(&public, &public_schema, &profile, &profile_schema)?;
+    let identity_bytes = canonical(&expected_identity(&pin)?)?;
+
+    write_atomic(
+        &root.join(PUBLIC_RULES_DIR).join("public-rules.v1.json"),
+        &index_bytes,
     )?;
+    write_atomic(
+        &root
+            .join(PUBLIC_RULES_DIR)
+            .join("public-rules.v1.schema.json"),
+        &schema_bytes,
+    )?;
+    write_atomic(&root.join(PUBLIC_IDENTITY_PATH), &identity_bytes)?;
     run_public_rules_check(root)
 }
 
@@ -573,6 +633,95 @@ mod public_rule_tests {
                 .unwrap_err()
                 .to_string()
                 .contains("source identity differs")
+        );
+    }
+
+    #[test]
+    fn public_rules_sync_validates_all_inputs_before_mutating_destination() {
+        let source = Path::new(REPO_ROOT);
+        let root_dir = tempfile::tempdir().unwrap();
+        let fake_spec = tempfile::tempdir().unwrap();
+
+        for relative in [
+            PUBLIC_PIN_PATH,
+            PUBLIC_IDENTITY_PATH,
+            PROFILE_PATH,
+            "assets/tidas/methodologies/runtime_profiles.v1.schema.json",
+        ] {
+            let destination = root_dir.path().join(relative);
+            fs::create_dir_all(destination.parent().unwrap()).unwrap();
+            fs::copy(source.join(relative), destination).unwrap();
+        }
+        let destination_rules = root_dir.path().join(PUBLIC_RULES_DIR);
+        fs::create_dir_all(&destination_rules).unwrap();
+        let sentinel = b"{\"sentinel\":\"original-index\"}\n";
+        fs::write(destination_rules.join("public-rules.v1.json"), sentinel).unwrap();
+        fs::write(
+            destination_rules.join("public-rules.v1.schema.json"),
+            b"{\"sentinel\":\"original-schema\"}\n",
+        )
+        .unwrap();
+
+        let status = git_command(fake_spec.path())
+            .args(["init", "-q"])
+            .status()
+            .unwrap();
+        assert!(status.success());
+        fs::write(fake_spec.path().join("README"), b"fixture\n").unwrap();
+        for args in [
+            ["config", "user.email", "test@example.com"].as_slice(),
+            ["config", "user.name", "Test"].as_slice(),
+            ["add", "README"].as_slice(),
+            ["commit", "-q", "-m", "init"].as_slice(),
+        ] {
+            assert!(
+                git_command(fake_spec.path())
+                    .args(args)
+                    .status()
+                    .unwrap()
+                    .success()
+            );
+        }
+        let head = String::from_utf8(
+            git_command(fake_spec.path())
+                .args(["rev-parse", "HEAD"])
+                .output()
+                .unwrap()
+                .stdout,
+        )
+        .unwrap()
+        .trim()
+        .to_owned();
+
+        let mut pin = read_json(&root_dir.path().join(PUBLIC_PIN_PATH)).unwrap();
+        pin["commit"] = json!(head);
+        let index_rel = pin_asset(&pin, "index", "path").unwrap().to_owned();
+        let schema_rel = pin_asset(&pin, "schema", "path").unwrap().to_owned();
+        fs::write(
+            root_dir.path().join(PUBLIC_PIN_PATH),
+            canonical(&pin).unwrap(),
+        )
+        .unwrap();
+
+        let index_dest = fake_spec.path().join(&index_rel);
+        fs::create_dir_all(index_dest.parent().unwrap()).unwrap();
+        fs::copy(
+            source.join(PUBLIC_RULES_DIR).join("public-rules.v1.json"),
+            &index_dest,
+        )
+        .unwrap();
+        let schema_dest = fake_spec.path().join(&schema_rel);
+        fs::create_dir_all(schema_dest.parent().unwrap()).unwrap();
+        fs::write(&schema_dest, b"{\"corrupt\":true}\n").unwrap();
+
+        let error = run_public_rules_sync(root_dir.path(), Some(fake_spec.path()))
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("public-rule schema differs"), "{error}");
+        assert_eq!(
+            fs::read(destination_rules.join("public-rules.v1.json")).unwrap(),
+            sentinel,
+            "failed sync must not overwrite the first destination file"
         );
     }
 }

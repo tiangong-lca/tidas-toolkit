@@ -126,12 +126,15 @@ fn version_json_is_stable_parseable_and_context_complete() {
         payload["summary"]["release_report_schema"],
         "tidas.release-report.v1"
     );
+    assert!(
+        !String::from_utf8_lossy(&first.stdout).contains("#117"),
+        "stale tracking issue text should not appear in `tidas version`"
+    );
 }
 
 #[test]
 fn cli_options_override_environment_and_environment_overrides_defaults() {
     let output = tidas()
-        .env("TIDAS_CONFIG", "environment.toml")
         .env("TIDAS_LOG", "info")
         .env("TIDAS_PROGRESS", "always")
         .env("TIDAS_MEMORY_BUDGET_MIB", "256")
@@ -140,8 +143,6 @@ fn cli_options_override_environment_and_environment_overrides_defaults() {
             "version",
             "--format",
             "json",
-            "--config",
-            "command.toml",
             "--log-level",
             "debug",
             "--progress",
@@ -156,33 +157,98 @@ fn cli_options_override_environment_and_environment_overrides_defaults() {
     assert!(output.status.success());
     let payload: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     let invocation = &payload["invocation"];
-    assert_eq!(invocation["config_source"], "cli");
-    assert_eq!(invocation["config_path"], "command.toml");
+    assert_eq!(invocation["config_source"], "none");
+    assert_eq!(invocation["config_path"], serde_json::Value::Null);
     assert_eq!(invocation["log_level"], "debug");
     assert_eq!(invocation["progress_mode"], "never");
     assert_eq!(invocation["progress_enabled"], false);
     assert_eq!(invocation["memory_budget_bytes"], 384 * 1024 * 1024);
     assert_eq!(invocation["queue_capacity"], 48);
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(
+        stderr.contains("tidas info: command=version phase=started"),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains("tidas debug: command=version memory_budget_bytes="),
+        "{stderr}"
+    );
+
+    let config_override = tidas()
+        .env("TIDAS_CONFIG", "environment.toml")
+        .args(["version", "--format", "json", "--config", "command.toml"])
+        .output()
+        .unwrap();
+    assert_eq!(config_override.status.code(), Some(69));
+    assert_eq!(config_override.stderr, b"");
+    let config_payload: serde_json::Value =
+        serde_json::from_slice(&config_override.stdout).unwrap();
+    assert_eq!(config_payload["exit_class"], "unavailable");
+    assert_eq!(
+        config_payload["diagnostics"][0]["code"],
+        "config_file_unsupported"
+    );
+    assert_eq!(config_payload["invocation"]["config_source"], "cli");
+    assert_eq!(config_payload["invocation"]["config_path"], "command.toml");
 
     let (_, environment_payload) = json_output(&["version", "--format", "json"]);
     assert_eq!(environment_payload["invocation"]["config_source"], "none");
 }
 
 #[test]
-fn environment_config_is_explicitly_reported() {
+fn environment_config_fails_explicitly_with_unavailable_exit_class() {
     let output = tidas()
         .env("TIDAS_CONFIG", "environment.toml")
         .args(["version", "--format", "json"])
         .output()
         .unwrap();
-    assert!(output.status.success());
+    assert_eq!(output.status.code(), Some(69));
+    assert_eq!(output.stderr, b"");
     let payload: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(payload["exit_class"], "unavailable");
+    assert_eq!(payload["diagnostics"][0]["code"], "config_file_unsupported");
     assert_eq!(payload["invocation"]["config_source"], "environment");
     assert_eq!(payload["invocation"]["config_path"], "environment.toml");
 }
 
 #[test]
-fn report_file_keeps_stdout_clean_and_records_the_destination() {
+fn log_level_filters_stderr_diagnostics_while_keeping_stdout_pure() {
+    let baseline = tidas()
+        .args(["version", "--format", "json"])
+        .output()
+        .unwrap();
+    assert!(baseline.status.success());
+    assert_eq!(baseline.stderr, b"");
+
+    let info = tidas()
+        .env("TIDAS_LOG", "info")
+        .args(["version", "--format", "json"])
+        .output()
+        .unwrap();
+    assert!(info.status.success());
+    let info_stderr = String::from_utf8(info.stderr).unwrap();
+    assert!(info_stderr.contains("tidas info: command=version phase=started"));
+    assert!(info_stderr.contains("tidas info: command=version phase=completed"));
+    assert!(!info_stderr.contains("tidas debug:"));
+    assert!(!info_stderr.contains("tidas trace:"));
+
+    let trace = tidas()
+        .args(["version", "--format", "json", "--log-level", "trace"])
+        .output()
+        .unwrap();
+    assert!(trace.status.success());
+    let trace_stderr = String::from_utf8(trace.stderr).unwrap();
+    assert!(trace_stderr.contains("tidas info:"));
+    assert!(trace_stderr.contains("tidas debug:"));
+    assert!(trace_stderr.contains("tidas trace:"));
+
+    let info_json: serde_json::Value = serde_json::from_slice(&info.stdout).unwrap();
+    let trace_json: serde_json::Value = serde_json::from_slice(&trace.stdout).unwrap();
+    assert_eq!(info_json["summary"], trace_json["summary"]);
+}
+
+#[test]
+fn report_file_keeps_stdout_clean_and_supports_bare_relative_paths() {
     let directory = tempfile::tempdir().unwrap();
     let report_path = directory.path().join("version.json");
     let output = tidas()
@@ -205,6 +271,15 @@ fn report_file_keeps_stdout_clean_and_records_the_destination() {
     let payload: serde_json::Value =
         serde_json::from_slice(&fs::read(report_path).unwrap()).unwrap();
     assert_eq!(payload["invocation"]["report_destination"], "file");
+
+    let bare_output = tidas()
+        .current_dir(directory.path())
+        .args(["version", "--format", "json", "--report", "bare.json"])
+        .output()
+        .unwrap();
+    assert!(bare_output.status.success());
+    assert_eq!(bare_output.stdout, b"");
+    assert!(directory.path().join("bare.json").is_file());
 }
 
 #[test]
@@ -398,6 +473,76 @@ fn export_requires_database_credentials_as_an_environment_only_secret() {
         "missing_database_credentials"
     );
     assert!(!directory.path().join("fixture.zip").exists());
+}
+
+#[test]
+fn export_skip_external_docs_ignores_s3_env_vars_but_conflicts_with_cli_s3_flags() {
+    let directory = tempfile::tempdir().unwrap();
+    let output_path = directory.path().join("fixture.zip");
+
+    // Ambient TIDAS_S3_* env vars must not trigger a usage conflict when --skip-external-docs is set,
+    // and --log-level warn emits a warning while --log-level error suppresses it.
+    let warn_run = tidas()
+        .env("TIDAS_S3_BUCKET", "ambient-bucket")
+        .env("TIDAS_S3_ENDPOINT", "http://127.0.0.1:9000")
+        .env("TIDAS_S3_PREFIX", "docs/")
+        .args([
+            "export",
+            "--output",
+            output_path.to_str().unwrap(),
+            "--skip-external-docs",
+            "--format",
+            "json",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(warn_run.status.code(), Some(64));
+    let warn_payload: serde_json::Value = serde_json::from_slice(&warn_run.stdout).unwrap();
+    assert_eq!(
+        warn_payload["diagnostics"][0]["code"],
+        "missing_database_credentials"
+    );
+    assert!(
+        String::from_utf8(warn_run.stderr)
+            .unwrap()
+            .contains("tidas warn: ignoring TIDAS_S3_*")
+    );
+
+    let error_run = tidas()
+        .env("TIDAS_S3_BUCKET", "ambient-bucket")
+        .args([
+            "export",
+            "--output",
+            output_path.to_str().unwrap(),
+            "--skip-external-docs",
+            "--log-level",
+            "error",
+            "--format",
+            "json",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(error_run.status.code(), Some(64));
+    assert_eq!(error_run.stderr, b"");
+
+    // Explicit CLI S3 flags still conflict with --skip-external-docs.
+    let cli_conflict = tidas()
+        .args([
+            "export",
+            "--output",
+            output_path.to_str().unwrap(),
+            "--skip-external-docs",
+            "--external-docs-bucket",
+            "explicit-bucket",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(cli_conflict.status.code(), Some(64));
+    assert!(
+        String::from_utf8(cli_conflict.stderr)
+            .unwrap()
+            .contains("--skip-external-docs cannot be combined")
+    );
 }
 
 #[test]

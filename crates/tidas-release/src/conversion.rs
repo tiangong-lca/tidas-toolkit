@@ -68,6 +68,19 @@ pub(crate) fn convert_tidas_to_ilcd(
     })
 }
 
+pub(crate) fn sibling_or_system_tempdir(
+    near: &Path,
+    prefix: &str,
+) -> std::io::Result<tempfile::TempDir> {
+    if let Ok(canonical) = near.canonicalize()
+        && let Some(parent) = canonical.parent()
+        && let Ok(dir) = tempfile::Builder::new().prefix(prefix).tempdir_in(parent)
+    {
+        return Ok(dir);
+    }
+    tempfile::Builder::new().prefix(prefix).tempdir()
+}
+
 pub(crate) fn semantic_roundtrip(
     tidas_dir: &Path,
     ilcd_dir: &Path,
@@ -83,7 +96,7 @@ pub(crate) fn semantic_roundtrip(
     if !ilcd_data_dir.is_dir() {
         return Err(ReleaseError::InputNotDirectory(ilcd_data_dir));
     }
-    let restored_workspace = tempfile::tempdir()?;
+    let restored_workspace = sibling_or_system_tempdir(ilcd_dir, ".tidas-roundtrip-")?;
     let restored_dir = restored_workspace.path().join("restored");
     convert_directory(&ConversionRequest {
         input_dir: ilcd_data_dir,
