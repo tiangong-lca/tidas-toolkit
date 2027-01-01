@@ -9,6 +9,7 @@ use crate::model::CanonicalEntity;
 use crate::report::{ImportIssue, IssueSeverity, IssueSink};
 use crate::source::{SourceReadRequest, visit_source_entries};
 use crate::store::CanonicalStore;
+use crate::util::stable_id;
 
 pub struct IlcdAdapter;
 
@@ -753,10 +754,6 @@ fn items(value: &Value) -> Vec<&Value> {
     value
         .as_array()
         .map_or_else(|| vec![value], |items| items.iter().collect())
-}
-
-fn stable_id(seed: &str) -> String {
-    Uuid::new_v5(&Uuid::NAMESPACE_URL, seed.as_bytes()).to_string()
 }
 
 #[cfg(test)]

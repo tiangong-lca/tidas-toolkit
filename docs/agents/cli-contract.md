@@ -29,8 +29,8 @@ checkPaths:
   - README.md
   - README_CN.md
 lastReviewedAt: 2027-01-01
-lastReviewedCommit: 496be0e18c3fb195d68c678764f84da72fbf51c4
-lastReviewedNote: "Issue #371: Reviewed CLI contract after tidas-import streaming, spool I/O, detection, adapter, bundle, and writer fixes; public CLI commands, flags, exit classes, and report schemas are unchanged."
+lastReviewedCommit: 03b26a88aff2c07196cba15cf41b5b4c1e2c24f0
+lastReviewedNote: "Issue #373: Reviewed CLI contract after tidas-import internal structural refactor and dead-export cleanup; public CLI commands, flags, exit classes, and report schemas are unchanged."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml

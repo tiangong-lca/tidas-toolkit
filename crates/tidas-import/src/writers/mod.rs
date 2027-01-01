@@ -12,11 +12,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use tempfile::Builder;
 use thiserror::Error;
-use tidas_conversion::{
-    ConversionDirection, ConversionError, ConversionReportV1, ConversionRequest, convert_directory,
-};
 use tidas_runtime::{
     CancellationToken, MemoryBudget, MemoryReservation, RuntimeError, StagedDirectory,
     StagedDirectoryError, digest_hex,
@@ -65,14 +61,6 @@ pub struct TidasWriteRequest<'a> {
     pub memory_budget: &'a MemoryBudget,
 }
 
-pub struct IlcdWriteRequest<'a> {
-    pub store: &'a CanonicalStore,
-    pub output_dir: &'a Path,
-    pub cancellation: &'a CancellationToken,
-    pub memory_budget: &'a MemoryBudget,
-    pub queue_capacity: usize,
-}
-
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct PackageWriteReportV1 {
@@ -83,12 +71,6 @@ pub struct PackageWriteReportV1 {
     pub output_tree_sha256: String,
     pub asset_fingerprint: String,
     pub peak_accounted_memory_bytes: u64,
-}
-
-#[derive(Clone, Debug)]
-pub struct IlcdWriteReportV1 {
-    pub canonical_tidas: PackageWriteReportV1,
-    pub conversion: ConversionReportV1,
 }
 
 pub fn write_tidas_package(
@@ -215,35 +197,37 @@ fn write_flow_entities(
     Ok((flow_types, flow_versions, reservation))
 }
 
-pub fn write_ilcd_package(
-    request: &IlcdWriteRequest<'_>,
-) -> Result<IlcdWriteReportV1, PackageWriteError> {
-    request.cancellation.check()?;
-    let parent = tidas_runtime::parent_dir_or_current(request.output_dir);
-    fs::create_dir_all(parent)?;
-    let canonical = Builder::new()
+#[cfg(test)]
+pub(crate) fn write_ilcd_for_test(
+    store: &CanonicalStore,
+    output_dir: &Path,
+    cancellation: &CancellationToken,
+    memory_budget: &MemoryBudget,
+) -> tidas_conversion::ConversionReportV1 {
+    let parent = tidas_runtime::parent_dir_or_current(output_dir);
+    fs::create_dir_all(parent).unwrap();
+    let canonical = tempfile::Builder::new()
         .prefix(".tidas-import-canonical-")
-        .tempdir_in(parent)?;
+        .tempdir_in(parent)
+        .unwrap();
     let canonical_root = canonical.path().join("tidas");
-    let canonical_tidas = write_tidas_package(&TidasWriteRequest {
-        store: request.store,
+    write_tidas_package(&TidasWriteRequest {
+        store,
         output_dir: &canonical_root,
-        cancellation: request.cancellation,
-        memory_budget: request.memory_budget,
-    })?;
-    let conversion = convert_directory(&ConversionRequest {
-        input_dir: canonical_root,
-        output_dir: request.output_dir.to_path_buf(),
-        direction: ConversionDirection::TidasToIlcd,
-        cancellation: request.cancellation.clone(),
-        memory_budget: request.memory_budget.clone(),
-        queue_capacity: request.queue_capacity,
-        progress: None,
-    })?;
-    Ok(IlcdWriteReportV1 {
-        canonical_tidas,
-        conversion,
+        cancellation,
+        memory_budget,
     })
+    .unwrap();
+    tidas_conversion::convert_directory(&tidas_conversion::ConversionRequest {
+        input_dir: canonical_root,
+        output_dir: output_dir.to_path_buf(),
+        direction: tidas_conversion::ConversionDirection::TidasToIlcd,
+        cancellation: cancellation.clone(),
+        memory_budget: memory_budget.clone(),
+        queue_capacity: 2,
+        progress: None,
+    })
+    .unwrap()
 }
 
 fn write_versioned_entities(
@@ -727,8 +711,6 @@ pub enum PackageWriteError {
     Process(#[from] ProcessWriteError),
     #[error("asset verification failed: {0}")]
     Asset(#[from] tidas_assets::AssetError),
-    #[error("ILCD conversion failed: {0}")]
-    Conversion(#[from] ConversionError),
 }
 
 #[cfg(test)]
@@ -815,15 +797,8 @@ mod tests {
         assert!(flow_property.contains("Amount in kg"));
 
         let ilcd = directory.path().join("ilcd");
-        let ilcd_report = write_ilcd_package(&IlcdWriteRequest {
-            store: &store,
-            output_dir: &ilcd,
-            cancellation: &cancellation,
-            memory_budget: &memory_budget,
-            queue_capacity: 2,
-        })
-        .unwrap();
-        assert!(ilcd_report.conversion.converted_file_count > 0);
+        let ilcd_conversion = write_ilcd_for_test(&store, &ilcd, &cancellation, &memory_budget);
+        assert!(ilcd_conversion.converted_file_count > 0);
         assert!(ilcd.join("data/processes").is_dir());
         let ilcd_issues = directory.path().join("ilcd-issues.jsonl");
         let ilcd_validation = tidas_validation::validate_ilcd_package(&ValidationRequest {
@@ -942,14 +917,7 @@ mod tests {
         let cancellation = CancellationToken::default();
         let memory_budget = MemoryBudget::new(16 * 1024 * 1024);
         let ilcd = directory.path().join("ilcd");
-        write_ilcd_package(&IlcdWriteRequest {
-            store: &store,
-            output_dir: &ilcd,
-            cancellation: &cancellation,
-            memory_budget: &memory_budget,
-            queue_capacity: 2,
-        })
-        .unwrap();
+        write_ilcd_for_test(&store, &ilcd, &cancellation, &memory_budget);
         let mut round_trip_store = CanonicalStore::create(Some(directory.path())).unwrap();
         let mut issues = IssueSpool::new(Vec::new(), 64 * 1024);
         crate::adapters::IlcdAdapter

@@ -58,7 +58,7 @@ pub fn lifecycle_model(entity: &CanonicalEntity) -> Value {
         ("common:generalComment".to_owned(), localized(description)),
     ]);
     if let Some(trace) = entity.raw.get("sourceTrace") {
-        dataset_information.insert("common:other".to_owned(), import_trace(trace));
+        dataset_information.insert("common:other".to_owned(), import_trace(trace.clone()));
     }
     let administrative = administrative_for_entity("lifecyclemodels", entity, true);
     json!({
@@ -205,7 +205,7 @@ fn process_instance(
     }
     instance.insert(
         "common:other".to_owned(),
-        import_trace(&json!({
+        import_trace(json!({
             "sourceProcessType": process.get("processType").cloned().unwrap_or(Value::Null),
             "sourceProcessId": process_id,
         })),

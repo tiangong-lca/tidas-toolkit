@@ -16,6 +16,7 @@ use crate::model::CanonicalEntity;
 use crate::report::{ImportIssue, IssueSeverity, IssueSink};
 use crate::source::{SourceReadRequest, visit_source_entries};
 use crate::store::CanonicalStore;
+use crate::util::stable_id;
 
 const MAX_XLSX_COLUMNS: usize = 16_384;
 const READ_CHUNK_BYTES: usize = 16 * 1024;
@@ -775,10 +776,6 @@ fn truthy(value: &str) -> bool {
         value.trim().to_ascii_lowercase().as_str(),
         "true" | "yes" | "y" | "1" | "x"
     )
-}
-
-fn stable_id(seed: &str) -> String {
-    Uuid::new_v5(&Uuid::NAMESPACE_URL, seed.as_bytes()).to_string()
 }
 
 fn xml_node_io(error: impl std::fmt::Display) -> AdapterError {

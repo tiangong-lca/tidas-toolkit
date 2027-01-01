@@ -215,7 +215,7 @@ fn apply_rich_process_information(
             document,
             "/processDataSet/processInformation/dataSetInformation",
             "common:other",
-            import_trace(trace),
+            import_trace(trace.clone()),
         );
     }
     if let Some(year) = value_year(entity.raw.get("dataSetValidUntil")) {
@@ -396,7 +396,7 @@ fn data_sources(entity: &CanonicalEntity, format_id: &str) -> Value {
     if let Some(original) = raw.get("ilcdReferenceToDataSource") {
         section.insert(
             "common:other".to_owned(),
-            import_trace(&json!({"originalIlcdReferences": original})),
+            import_trace(json!({"originalIlcdReferences": original})),
         );
     }
     section.insert(
@@ -793,17 +793,7 @@ fn percentage(value: &Value) -> Option<String> {
     if rounded < zero || rounded > hundred {
         return None;
     }
-    let text = rounded.to_plain_string();
-    let trimmed = if text.contains('.') {
-        text.trim_end_matches('0').trim_end_matches('.')
-    } else {
-        text.as_str()
-    };
-    Some(if trimmed.is_empty() || trimmed == "-0" {
-        "0".to_owned()
-    } else {
-        trimmed.to_owned()
-    })
+    Some(crate::util::plain_decimal_text(&rounded))
 }
 
 pub fn functional_unit(exchange: &Map<String, Value>) -> String {

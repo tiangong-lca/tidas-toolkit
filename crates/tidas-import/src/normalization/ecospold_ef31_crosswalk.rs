@@ -56,6 +56,30 @@ enum Compartment {
 }
 
 impl Compartment {
+    fn from_code(code: &str) -> Option<Self> {
+        match code {
+            "AU" => Some(Self::AirUnspecified),
+            "AUR" => Some(Self::AirUrban),
+            "ANU" => Some(Self::AirNonUrban),
+            "AS" => Some(Self::AirStratosphere),
+            "AL" => Some(Self::AirLongTerm),
+            "AI" => Some(Self::AirIndoor),
+            "WF" => Some(Self::WaterFresh),
+            "WS" => Some(Self::WaterSea),
+            "WU" => Some(Self::WaterUnspecified),
+            "WL" => Some(Self::WaterLongTerm),
+            "SA" => Some(Self::SoilAgricultural),
+            "SNA" => Some(Self::SoilNonAgricultural),
+            "SU" => Some(Self::SoilUnspecified),
+            "RG" => Some(Self::ResourceGround),
+            "RW" => Some(Self::ResourceWater),
+            "RA" => Some(Self::ResourceAir),
+            "LO" => Some(Self::LandOccupation),
+            "LT" => Some(Self::LandTransformation),
+            _ => None,
+        }
+    }
+
     fn from_leaf(leaf: &str, is_input: bool) -> Option<Self> {
         if is_input {
             return match leaf {
@@ -2845,13 +2869,13 @@ mod tests {
 
     #[test]
     fn extended_tables_are_strictly_sorted_and_valid() {
-        for window in extended::RECOGNIZED_EXTENDED_CAS.windows(2) {
+        for window in extended::recognized_extended_cas().windows(2) {
             assert!(
                 window[0] < window[1],
                 "RECOGNIZED_EXTENDED_CAS not strictly sorted at {window:?}"
             );
         }
-        for (index, entry) in extended::EXTENDED_BY_CAS.iter().enumerate() {
+        for (index, entry) in extended::extended_by_cas().iter().enumerate() {
             assert!(
                 Uuid::parse_str(entry.target.ef31_uuid).is_ok(),
                 "invalid extended CAS UUID at {index}"
@@ -2863,7 +2887,7 @@ mod tests {
                 entry.target.target_unit
             );
         }
-        for window in extended::EXTENDED_BY_CAS.windows(2) {
+        for window in extended::extended_by_cas().windows(2) {
             let left = (window[0].cas, window[0].compartment);
             let right = (window[1].cas, window[1].compartment);
             assert!(
@@ -2871,7 +2895,7 @@ mod tests {
                 "EXTENDED_BY_CAS not strictly sorted at {left:?} vs {right:?}"
             );
         }
-        for (index, entry) in extended::EXTENDED_BY_NAME.iter().enumerate() {
+        for (index, entry) in extended::extended_by_name().iter().enumerate() {
             assert!(
                 Uuid::parse_str(entry.target.ef31_uuid).is_ok(),
                 "invalid extended name UUID at {index}"
@@ -2883,7 +2907,7 @@ mod tests {
                 entry.target.target_unit
             );
         }
-        for window in extended::EXTENDED_BY_NAME.windows(2) {
+        for window in extended::extended_by_name().windows(2) {
             let left = (window[0].name_key, window[0].compartment);
             let right = (window[1].name_key, window[1].compartment);
             assert!(
@@ -2895,7 +2919,7 @@ mod tests {
 
     #[test]
     fn extended_conflict_and_blocked_tables_are_sorted_and_exhaustive() {
-        for window in extended::CONFLICT_ONLY_NAME_CAS.windows(2) {
+        for window in extended::conflict_only_name_cas().windows(2) {
             assert!(
                 window[0].0 < window[1].0,
                 "CONFLICT_ONLY_NAME_CAS not strictly sorted at {:?} vs {:?}",
@@ -2903,7 +2927,7 @@ mod tests {
                 window[1].0
             );
         }
-        for window in extended::MULTI_CAS_CONFLICT_NAMES.windows(2) {
+        for window in extended::multi_cas_conflict_names().windows(2) {
             assert!(
                 window[0].0 < window[1].0,
                 "MULTI_CAS_CONFLICT_NAMES not strictly sorted at {:?} vs {:?}",
@@ -2911,19 +2935,20 @@ mod tests {
                 window[1].0
             );
         }
-        for &(name_key, cas_list) in extended::MULTI_CAS_CONFLICT_NAMES {
+        for (name_key, cas_list) in extended::multi_cas_conflict_names() {
+            let name_key = *name_key;
             assert!(
                 !cas_list.is_empty(),
                 "empty MULTI_CAS_CONFLICT_NAMES for {name_key:?}"
             );
             assert!(
-                extended::CONFLICT_ONLY_NAME_CAS
+                extended::conflict_only_name_cas()
                     .binary_search_by_key(&name_key, |&(k, _)| k)
                     .is_err(),
                 "MULTI_CAS_CONFLICT_NAMES key {name_key:?} duplicates CONFLICT_ONLY_NAME_CAS"
             );
             assert!(
-                extended::EXTENDED_BY_NAME
+                extended::extended_by_name()
                     .binary_search_by_key(&name_key, |e| e.name_key)
                     .is_err(),
                 "MULTI_CAS_CONFLICT_NAMES key {name_key:?} duplicates EXTENDED_BY_NAME"
@@ -2936,7 +2961,7 @@ mod tests {
                 );
             }
         }
-        for &(name_key, maybe_cas) in extended::CONFLICT_ONLY_NAME_CAS {
+        for &(name_key, maybe_cas) in extended::conflict_only_name_cas() {
             if let Some(cas) = maybe_cas {
                 assert!(
                     extended::is_recognized_extended_cas(cas)
@@ -2945,7 +2970,7 @@ mod tests {
                 );
             }
         }
-        for window in extended::BLOCKED_CAS_FALLBACK_NAMES.windows(2) {
+        for window in extended::blocked_cas_fallback_names().windows(2) {
             assert!(
                 window[0] < window[1],
                 "BLOCKED_CAS_FALLBACK_NAMES not strictly sorted at {window:?}"
@@ -2953,7 +2978,7 @@ mod tests {
         }
         // Exhaustive invariant: every blocked CAS-fallback name must remain conflict-recognized
         // so unrelated CAS pairings emit `Conflict` instead of silently falling to `Unmatched`.
-        for &blocked_name in extended::BLOCKED_CAS_FALLBACK_NAMES {
+        for &blocked_name in extended::blocked_cas_fallback_names() {
             assert_ne!(
                 extended::recognize_extended_name(blocked_name),
                 extended::ExtendedNameRecognition::Unknown,
@@ -2962,7 +2987,7 @@ mod tests {
         }
         // Exhaustive invariant (P2-3): every embedded canonical `ef31_name` in EXTENDED_BY_CAS
         // and EXTENDED_BY_NAME must be recognized for conflict detection.
-        for entry in extended::EXTENDED_BY_CAS {
+        for entry in extended::extended_by_cas() {
             let norm = normalize_name(entry.target.ef31_name);
             assert_ne!(
                 extended::recognize_extended_name(&norm),
@@ -2971,7 +2996,7 @@ mod tests {
                 entry.target.ef31_name
             );
         }
-        for entry in extended::EXTENDED_BY_NAME {
+        for entry in extended::extended_by_name() {
             let norm = normalize_name(entry.target.ef31_name);
             assert_ne!(
                 extended::recognize_extended_name(&norm),
@@ -3075,7 +3100,7 @@ mod tests {
     #[test]
     fn extended_name_table_maintains_cross_compartment_cas_and_by_cas_invariants() {
         let mut cas_by_name = std::collections::BTreeMap::<&str, Option<&str>>::new();
-        for entry in extended::EXTENDED_BY_NAME {
+        for entry in extended::extended_by_name() {
             if let Some(&prev_cas) = cas_by_name.get(entry.name_key) {
                 assert_eq!(
                     prev_cas, entry.canonical_cas,

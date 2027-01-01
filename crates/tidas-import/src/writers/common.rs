@@ -1,17 +1,13 @@
 use serde_json::{Value, json};
-use uuid::Uuid;
 
 use crate::model::CanonicalEntity;
+pub(crate) use crate::util::stable_id;
 
 pub const DEFAULT_VERSION: &str = "00.00.001";
 pub const PLACEHOLDER_TIMESTAMP: &str = "1900-01-01T00:00:00Z";
 pub const CONTACT_NAME: &str = "TianGong LCA import tooling";
 pub const FORMAT_SOURCE_NAME: &str = "ILCD format";
 pub const COMPLIANCE_SOURCE_NAME: &str = "External LCA source compliance context";
-
-pub fn stable_id(seed: &str) -> String {
-    Uuid::new_v5(&Uuid::NAMESPACE_URL, seed.as_bytes()).to_string()
-}
 
 pub fn contact_id() -> String {
     stable_id("tidas-tools/import/contact")
@@ -230,8 +226,7 @@ pub fn name_parts(name: &str, location: &str) -> Value {
     })
 }
 
-pub fn import_trace(payload: &Value) -> Value {
-    let mut payload = payload.clone();
+pub fn import_trace(mut payload: Value) -> Value {
     prune_empty(&mut payload);
     json!({
         "@xmlns:tidasimport": "https://tiangong.earth/tidas/import-trace/1.0",

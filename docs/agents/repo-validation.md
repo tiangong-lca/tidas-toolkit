@@ -31,8 +31,8 @@ checkPaths:
   - .githooks/pre-push
   - scripts/**
 lastReviewedAt: 2027-01-01
-lastReviewedCommit: 496be0e18c3fb195d68c678764f84da72fbf51c4
-lastReviewedNote: "Issue #371: Reviewed validation guide after adding tidas-import regressions covering multi-xmlns/large-JSON detection, portable spool keys, 2,000-process/5,000-flow tight-budget streaming, EcoSpold 2 exchange flow UUIDs & compartments, bundle traversal/dependency completeness, SimaPro CSV, openLCA XLSX/JSON-LD, and percentage/CJK/version formatting."
+lastReviewedCommit: 03b26a88aff2c07196cba15cf41b5b4c1e2c24f0
+lastReviewedNote: "Issue #373: Reviewed validation guide after verifying byte-identical crosswalk invariant/oracle/parity/BAFU tests, unchanged asset-lock fingerprint, and isolated-target crates.io packaging of tidas-import with embedded TSV data."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
