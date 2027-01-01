@@ -12,7 +12,7 @@ use std::fmt::Write as _;
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 use flate2::Compression;
 use flate2::GzBuilder;
@@ -174,7 +174,10 @@ pub fn package(request: &PackageRequest<'_>) -> Result<DistributionArtifactV1, D
     let bytes = fs::metadata(&archive)?.len();
     let sha256 = sha256_file(&archive)?;
     let checksum_file = request.output_dir.join(format!("{archive_name}.sha256"));
-    fs::write(&checksum_file, format!("{sha256}  {archive_name}\n"))?;
+    write_atomic(
+        &checksum_file,
+        format!("{sha256}  {archive_name}\n").as_bytes(),
+    )?;
 
     Ok(DistributionArtifactV1 {
         schema_version: "tidas.distribution-artifact.v1".to_owned(),
@@ -413,8 +416,10 @@ fn collect_files(root: &Path) -> Result<Vec<(String, PathBuf, u32)>, DistError> 
 }
 
 fn write_zip(root: &Path, output: &Path) -> Result<(), DistError> {
-    let file = File::create(output)?;
-    let mut writer = zip::ZipWriter::new(file);
+    let mut temp = tempfile::Builder::new()
+        .prefix(".tidas-dist-")
+        .tempfile_in(parent_dir_or_current(output))?;
+    let mut writer = zip::ZipWriter::new(temp.as_file_mut());
     let files = collect_files(root)?;
     let mut buffer = vec![0_u8; COPY_BUFFER_BYTES];
     for (name, path, mode) in files {
@@ -427,14 +432,19 @@ fn write_zip(root: &Path, output: &Path) -> Result<(), DistError> {
         writer.start_file(name, options)?;
         copy_file(&path, &mut writer, &mut buffer)?;
     }
-    let finished = writer.finish()?;
-    finished.sync_all()?;
+    writer.finish()?;
+    temp.as_file().sync_all()?;
+    temp.persist(output).map_err(|error| error.error)?;
     Ok(())
 }
 
 fn write_tar_gz(root: &Path, output: &Path) -> Result<(), DistError> {
-    let file = File::create(output)?;
-    let gzip = GzBuilder::new().mtime(0).write(file, Compression::best());
+    let mut temp = tempfile::Builder::new()
+        .prefix(".tidas-dist-")
+        .tempfile_in(parent_dir_or_current(output))?;
+    let gzip = GzBuilder::new()
+        .mtime(0)
+        .write(temp.as_file_mut(), Compression::best());
     let mut writer = tar::Builder::new(gzip);
     writer.mode(tar::HeaderMode::Deterministic);
     let files = collect_files(root)?;
@@ -451,9 +461,98 @@ fn write_tar_gz(root: &Path, output: &Path) -> Result<(), DistError> {
         writer.append_data(&mut header, name, &mut source)?;
     }
     let gzip = writer.into_inner()?;
-    let finished = gzip.finish()?;
-    finished.sync_all()?;
+    gzip.finish()?;
+    temp.as_file().sync_all()?;
+    temp.persist(output).map_err(|error| error.error)?;
     Ok(())
+}
+
+fn write_atomic(output: &Path, bytes: &[u8]) -> Result<(), DistError> {
+    let mut temp = tempfile::Builder::new()
+        .prefix(".tidas-dist-")
+        .tempfile_in(parent_dir_or_current(output))?;
+    temp.write_all(bytes)?;
+    temp.as_file().sync_all()?;
+    temp.persist(output).map_err(|error| error.error)?;
+    Ok(())
+}
+
+pub(crate) fn parent_dir_or_current(path: &Path) -> &Path {
+    path.parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."))
+}
+
+pub(crate) fn triplet(target: &str) -> Result<&'static str, DistError> {
+    match target {
+        "x86_64-unknown-linux-gnu" => Ok("x64-linux"),
+        "aarch64-unknown-linux-gnu" => Ok("arm64-linux"),
+        "aarch64-apple-darwin" => Ok("arm64-osx"),
+        WINDOWS_TARGET => Ok("x64-windows-static"),
+        _ => Err(DistError::UnsupportedTarget(target.to_owned())),
+    }
+}
+
+pub(crate) fn hex_id(value: &str, size: usize) -> bool {
+    value.len() == size
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+}
+
+pub(crate) fn read_bounded(path: &Path, maximum: u64) -> Result<Vec<u8>, DistError> {
+    let metadata = fs::symlink_metadata(path)?;
+    if !metadata.is_file() || metadata.file_type().is_symlink() || metadata.len() > maximum {
+        return Err(DistError::Notice(
+            "notice input must be a bounded regular file".to_owned(),
+        ));
+    }
+    let mut bytes = Vec::new();
+    File::open(path)?
+        .take(maximum + 1)
+        .read_to_end(&mut bytes)?;
+    if bytes.len() as u64 != metadata.len() || bytes.len() as u64 > maximum {
+        return Err(DistError::Notice(
+            "notice input changed while reading".to_owned(),
+        ));
+    }
+    Ok(bytes)
+}
+
+pub(crate) fn command_output_bytes(
+    command: &mut Command,
+    maximum: u64,
+) -> Result<Vec<u8>, DistError> {
+    let mut child = command
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .stdout(Stdio::piped())
+        .spawn()?;
+    let mut bytes = Vec::new();
+    let result = child
+        .stdout
+        .take()
+        .ok_or_else(|| DistError::Notice("build tool output unavailable".to_owned()))?
+        .take(maximum + 1)
+        .read_to_end(&mut bytes);
+    if result.is_err() || bytes.len() as u64 > maximum {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err(DistError::Notice(
+            "build tool output failed or exceeded its bound".to_owned(),
+        ));
+    }
+    if !child.wait()?.success() {
+        return Err(DistError::Notice(
+            "build source inspection failed".to_owned(),
+        ));
+    }
+    Ok(bytes)
+}
+
+pub(crate) fn command_output(command: &mut Command, maximum: u64) -> Result<String, DistError> {
+    String::from_utf8(command_output_bytes(command, maximum)?)
+        .map_err(|_| DistError::Notice("build source output is not UTF-8".to_owned()))
 }
 
 fn copy_file<W: Write>(path: &Path, writer: &mut W, buffer: &mut [u8]) -> Result<(), DistError> {
@@ -516,7 +615,7 @@ fn verify_checksum(archive: &Path, checksum_file: &Path) -> Result<(), DistError
         .trim()
         .split_once("  ")
         .ok_or_else(|| DistError::InvalidChecksum(line.clone()))?;
-    if listed_name != file_name || expected.len() != 64 {
+    if listed_name != file_name || !hex_id(expected, 64) {
         return Err(DistError::InvalidChecksum(line));
     }
     let found = sha256_file(archive)?;
@@ -666,7 +765,7 @@ fn release_checksums(
             .trim()
             .split_once("  ")
             .ok_or_else(|| DistError::InvalidChecksum(line.clone()))?;
-        if listed_name != archive || sha256.len() != 64 {
+        if listed_name != archive || !hex_id(sha256, 64) {
             return Err(DistError::InvalidChecksum(line));
         }
         checksums.insert(target.to_owned(), sha256.to_owned());
@@ -1075,5 +1174,43 @@ mod tests {
                 "$schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json"
             )
         );
+    }
+
+    #[test]
+    fn checksum_parsers_reject_non_hex_64_char_digests_and_bare_parents_resolve() {
+        assert_eq!(parent_dir_or_current(Path::new("notices")), Path::new("."));
+        assert_eq!(
+            parent_dir_or_current(Path::new("dist/notices")),
+            Path::new("dist")
+        );
+
+        let temporary = tempfile::tempdir().unwrap();
+        let archive = archive_name("0.1.0", WINDOWS_TARGET);
+        let archive_path = temporary.path().join(&archive);
+        let checksum_path = temporary.path().join(format!("{archive}.sha256"));
+        fs::write(&archive_path, b"fixture").unwrap();
+        fs::write(&checksum_path, format!("{}  {archive}\n", "z".repeat(64))).unwrap();
+        assert!(matches!(
+            verify_checksum(&archive_path, &checksum_path),
+            Err(DistError::InvalidChecksum(_))
+        ));
+
+        for target in REQUIRED_TARGETS {
+            let name = archive_name("0.1.0", target);
+            let digest = if target == WINDOWS_TARGET {
+                "g".repeat(64)
+            } else {
+                "0".repeat(64)
+            };
+            fs::write(
+                temporary.path().join(format!("{name}.sha256")),
+                format!("{digest}  {name}\n"),
+            )
+            .unwrap();
+        }
+        assert!(matches!(
+            release_checksums("0.1.0", temporary.path()),
+            Err(DistError::InvalidChecksum(_))
+        ));
     }
 }

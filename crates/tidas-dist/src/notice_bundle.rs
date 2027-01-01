@@ -3,15 +3,16 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::io::Read;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Command;
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::notices::{CargoNoticePackage, NativeNoticePackage, NoticeText};
-use crate::{DistError, notices};
+use crate::{
+    DistError, command_output, hex_id, notices, parent_dir_or_current, read_bounded, triplet,
+};
 
 pub const MANIFEST: &str = "notice-manifest.json";
 pub const SCHEMA: &str = "tidas.native-notice-bundle.v1";
@@ -80,8 +81,12 @@ pub fn collect(request: &CollectRequest<'_>) -> Result<NoticeBundleManifestV1, D
     }
     let triplet = triplet(request.target)?;
     let installed = vcpkg_root.join("installed");
-    let version_output = command_output(Command::new("rustc").args(["--version", "--verbose"]))?;
-    let sysroot_output = command_output(Command::new("rustc").args(["--print", "sysroot"]))?;
+    let version_output = command_output(
+        Command::new("rustc").args(["--version", "--verbose"]),
+        MAX_FILE,
+    )?;
+    let sysroot_output =
+        command_output(Command::new("rustc").args(["--print", "sysroot"]), MAX_FILE)?;
     let sysroot = Path::new(sysroot_output.trim()).canonicalize()?;
     let (cargo, lock) = notices::collect_current_cargo_notice_inputs(request.target)?;
     let native = notices::collect_vcpkg_notice_inputs(&installed, triplet)?;
@@ -102,30 +107,12 @@ pub fn collect(request: &CollectRequest<'_>) -> Result<NoticeBundleManifestV1, D
             insert_file(&mut contents, format!("texts/{hash}.txt"), bytes)?;
         }
     }
-    insert_file(
+    insert_source_evidence(
         &mut contents,
-        "evidence/Cargo.lock".to_owned(),
-        lock.clone(),
-    )?;
-    insert_file(
-        &mut contents,
-        "evidence/vcpkg-status.txt".to_owned(),
+        &lock,
         status,
-    )?;
-    insert_file(
-        &mut contents,
-        "evidence/vcpkg-manifest.json".to_owned(),
         vcpkg_manifest,
-    )?;
-    insert_file(
-        &mut contents,
-        "evidence/rustc-version.txt".to_owned(),
-        version_output.as_bytes().to_vec(),
-    )?;
-    insert_file(
-        &mut contents,
-        "README.txt".to_owned(),
-        bundle_explanation().as_bytes().to_vec(),
+        &version_output,
     )?;
     let manifest = NoticeBundleManifestV1 {
         schema_version: SCHEMA.to_owned(),
@@ -162,15 +149,38 @@ pub fn collect(request: &CollectRequest<'_>) -> Result<NoticeBundleManifestV1, D
     Ok(manifest)
 }
 
+fn insert_source_evidence(
+    contents: &mut BTreeMap<String, Vec<u8>>,
+    lock: &[u8],
+    status: Vec<u8>,
+    vcpkg_manifest: Vec<u8>,
+    version_output: &str,
+) -> Result<(), DistError> {
+    insert_file(contents, "evidence/Cargo.lock".to_owned(), lock.to_vec())?;
+    insert_file(contents, "evidence/vcpkg-status.txt".to_owned(), status)?;
+    insert_file(
+        contents,
+        "evidence/vcpkg-manifest.json".to_owned(),
+        vcpkg_manifest,
+    )?;
+    insert_file(
+        contents,
+        "evidence/rustc-version.txt".to_owned(),
+        version_output.as_bytes().to_vec(),
+    )?;
+    insert_file(
+        contents,
+        "README.txt".to_owned(),
+        bundle_explanation().as_bytes().to_vec(),
+    )
+}
+
 fn write_bundle(
     request: &CollectRequest<'_>,
     manifest: &NoticeBundleManifestV1,
     contents: &BTreeMap<String, Vec<u8>>,
 ) -> Result<(), DistError> {
-    let parent = request
-        .output_dir
-        .parent()
-        .ok_or_else(|| invalid("notice output has no parent"))?;
+    let parent = parent_dir_or_current(request.output_dir);
     fs::create_dir_all(parent)?;
     let stage = tempfile::tempdir_in(parent)?;
     for (path, bytes) in contents {
@@ -667,51 +677,15 @@ fn insert_file(
     Ok(())
 }
 
-fn read_bounded(path: &Path, maximum: u64) -> Result<Vec<u8>, DistError> {
-    let metadata = fs::symlink_metadata(path)?;
-    if !metadata.is_file() || metadata.file_type().is_symlink() || metadata.len() > maximum {
-        return Err(invalid("notice evidence is not a bounded regular file"));
-    }
-    let mut bytes = Vec::new();
-    fs::File::open(path)?
-        .take(maximum + 1)
-        .read_to_end(&mut bytes)?;
-    if bytes.len() as u64 != metadata.len() {
-        return Err(invalid("notice evidence changed while reading"));
-    }
-    Ok(bytes)
-}
-
-fn command_output(command: &mut Command) -> Result<String, DistError> {
-    let mut child = command
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .stdout(Stdio::piped())
-        .spawn()?;
-    let mut bytes = Vec::new();
-    let result = child
-        .stdout
-        .take()
-        .ok_or_else(|| invalid("build tool output unavailable"))?
-        .take(MAX_FILE + 1)
-        .read_to_end(&mut bytes);
-    if result.is_err() || bytes.len() as u64 > MAX_FILE {
-        let _ = child.kill();
-        let _ = child.wait();
-        return Err(invalid("build tool output failed or exceeded its bound"));
-    }
-    if !child.wait()?.success() {
-        return Err(invalid("build source inspection failed"));
-    }
-    String::from_utf8(bytes).map_err(|_| invalid("build source output is not UTF-8"))
-}
-
 fn clean_source(root: &Path) -> Result<(), DistError> {
-    if !command_output(Command::new("git").current_dir(root).args([
-        "status",
-        "--porcelain",
-        "--untracked-files=normal",
-    ]))?
+    if !command_output(
+        Command::new("git").current_dir(root).args([
+            "status",
+            "--porcelain",
+            "--untracked-files=normal",
+        ]),
+        MAX_FILE,
+    )?
     .trim()
     .is_empty()
     {
@@ -727,6 +701,7 @@ fn git_head(root: &Path) -> Result<String, DistError> {
         Command::new("git")
             .current_dir(root)
             .args(["rev-parse", "HEAD"]),
+        MAX_FILE,
     )?;
     let value = value.trim();
     if !hex_id(value, 40) {
@@ -741,23 +716,6 @@ fn rustc_field<'a>(output: &'a str, key: &str) -> Result<&'a str, DistError> {
         .filter_map(|line| line.split_once(": "))
         .find_map(|(name, value)| (name == key && !value.is_empty()).then_some(value))
         .ok_or_else(|| invalid("Rust toolchain identity is incomplete"))
-}
-
-fn hex_id(value: &str, size: usize) -> bool {
-    value.len() == size
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-}
-
-pub(crate) fn triplet(target: &str) -> Result<&'static str, DistError> {
-    match target {
-        "x86_64-unknown-linux-gnu" => Ok("x64-linux"),
-        "aarch64-unknown-linux-gnu" => Ok("arm64-linux"),
-        "aarch64-apple-darwin" => Ok("arm64-osx"),
-        "x86_64-pc-windows-msvc" => Ok("x64-windows-static"),
-        _ => Err(DistError::UnsupportedTarget(target.to_owned())),
-    }
 }
 
 fn validate_native_build_inputs(vcpkg_root: &Path, target: &str) -> Result<(), DistError> {

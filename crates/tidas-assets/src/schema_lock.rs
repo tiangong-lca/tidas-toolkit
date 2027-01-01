@@ -5,7 +5,7 @@ use std::path::{Component, Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{AssetError, sha256_hex};
+use crate::{AssetError, normalize_line_endings, sha256_hex};
 
 pub const SCHEMA_LOCK_PATH: &str = "assets/tidas/schema.lock.json";
 const SCHEMA_ROOT: &str = "assets/tidas";
@@ -239,28 +239,28 @@ fn validate_local_refs(
             let (file_part, pointer) = reference
                 .split_once('#')
                 .map_or((reference, ""), |(file, pointer)| (file, pointer));
+            if file_part.contains('\\') {
+                return Err(AssetError::SchemaLock(format!(
+                    "{language}:{current_name}: unsupported local reference `{reference}`"
+                )));
+            }
             let target = if file_part.is_empty() {
                 Path::new(current_name)
             } else {
                 Path::new(file_part)
             };
-            if target.is_absolute()
-                || target
-                    .components()
-                    .any(|component| component == Component::ParentDir)
-            {
-                return Err(AssetError::SchemaLock(format!(
-                    "{language}:{current_name}: unsupported local reference `{reference}`"
-                )));
+            let components: Vec<_> = target.components().collect();
+            let target_name = match components.as_slice() {
+                [Component::Normal(name)] | [Component::CurDir, Component::Normal(name)] => {
+                    name.to_str()
+                }
+                _ => None,
             }
-            let target_name = target
-                .file_name()
-                .and_then(|value| value.to_str())
-                .ok_or_else(|| {
-                    AssetError::SchemaLock(format!(
-                        "{language}:{current_name}: invalid local reference `{reference}`"
-                    ))
-                })?;
+            .ok_or_else(|| {
+                AssetError::SchemaLock(format!(
+                    "{language}:{current_name}: unsupported local reference `{reference}`"
+                ))
+            })?;
             let target_document = documents.get(target_name).ok_or_else(|| {
                 AssetError::SchemaLock(format!(
                     "{language}:{current_name}: missing local reference target `{target_name}`"
@@ -417,24 +417,40 @@ fn sha256_json(value: &impl Serialize) -> Result<String, AssetError> {
     Ok(sha256_hex(&serde_json::to_vec(value)?))
 }
 
-fn normalize_line_endings(bytes: &[u8]) -> Vec<u8> {
-    let mut normalized = Vec::with_capacity(bytes.len());
-    let mut index = 0;
-    while index < bytes.len() {
-        if bytes[index] == b'\r' && bytes.get(index + 1) == Some(&b'\n') {
-            normalized.push(b'\n');
-            index += 2;
-        } else {
-            normalized.push(bytes[index]);
-            index += 1;
-        }
-    }
-    normalized
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn local_refs_reject_directory_prefixes_and_accept_sibling_files() {
+        let mut documents = BTreeMap::new();
+        documents.insert(
+            "a.json".to_owned(),
+            serde_json::json!({"$ref": "b.json#/definitions/item"}),
+        );
+        documents.insert(
+            "b.json".to_owned(),
+            serde_json::json!({"definitions": {"item": {"type": "string"}}}),
+        );
+        validate_local_refs(&documents, "en").unwrap();
+
+        documents.insert(
+            "a.json".to_owned(),
+            serde_json::json!({"$ref": "./b.json#/definitions/item"}),
+        );
+        validate_local_refs(&documents, "en").unwrap();
+
+        for bad in ["nested/b.json", "nested\\b.json", "../b.json", "/b.json"] {
+            documents.insert("a.json".to_owned(), serde_json::json!({"$ref": bad}));
+            let error = validate_local_refs(&documents, "en")
+                .unwrap_err()
+                .to_string();
+            assert!(
+                error.contains("unsupported local reference"),
+                "expected rejection for {bad}, got: {error}"
+            );
+        }
+    }
 
     #[test]
     fn json_pointer_supports_objects_arrays_and_escapes() {

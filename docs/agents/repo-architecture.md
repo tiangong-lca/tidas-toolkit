@@ -30,8 +30,8 @@ checkPaths:
   - .githooks/pre-push
   - scripts/**
 lastReviewedAt: 2027-01-01
-lastReviewedCommit: 03b26a88aff2c07196cba15cf41b5b4c1e2c24f0
-lastReviewedNote: "Issue #373: Reviewed architecture notes after moving the extended EcoSpold1-to-EF3.1 crosswalk into crates/tidas-import/data/bafu-ecospold1-ef31-extended.v2.tsv (outside assets/asset-lock.v1.json), splitting ecospold and openlca_jsonld submodules, consolidating util.rs, and removing zero-caller tidas-import exports."
+lastReviewedCommit: 01d70c40925ca977effc49039a543e4eca87f0ce
+lastReviewedNote: "Issue #375: Updated architecture notes for tidas-assets maintainer feature decoupling and OnceLock caching, tidas-cli cmd/* split with compatibility validation moved to tidas-release, tidas-dist atomic writes/shared helpers, and retirement of the one-off v0.3.3 published-windows-archive workflow."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
@@ -190,10 +190,13 @@ credentials.
 
 Validation resolves only embedded assets. Draft 7 schema resources and ILCD
 XSD contexts are compiled offline and reused. Native TIDAS schema/semantic
-validation remains independent of conversion; the CLI's default complete
-TIDAS validation composes it with actual eILCD projection, XSD validation, and
-semantic recovery. This keeps dependency direction acyclic while making a
-successful user-facing validation a convertibility guarantee. Issue details stream or are
+validation remains independent of conversion; complete TIDAS compatibility
+validation (`tidas-release::validate_tidas_eilcd_compatibility`, invoked by the
+thin `tidas-cli` `cmd/*` dispatcher) composes native validation with actual
+eILCD projection, XSD validation, and semantic recovery in a sibling temporary
+workspace on the input's filesystem when writable. This keeps dependency
+direction acyclic while making a successful user-facing validation a
+convertibility guarantee. Issue details stream or are
 discarded; batch evidence preflights content hashes and publishes a final
 logical stream hash only after drift-free completion. Schema diagnostics
 describe rejected instances through bounded summaries and content hashes
@@ -237,7 +240,11 @@ must resolve inside its language catalog.
 `assets/asset-lock.v1.json` records every executable asset path, kind, length,
 and SHA-256. `cargo run -p tidas-assets --bin tidas-asset-lock -- write`
 regenerates the paired lock first and the full lock second; `check` validates
-both.
+both. Root package `tidas-assets` gates maintainer-only tooling (`tidas-asset-lock`,
+`schema_lock`, `spec_import`, `spec_pin`, and their six optional dependencies)
+behind its default `maintainer` feature, while workspace runtime crates depend
+on `tidas-assets` with `default-features = false` and reuse `OnceLock`-cached
+embedded verification and direct single-asset lookups.
 
 The public subset of that tree — 36 schemas, the two shared methodology
 documents, and the paired `schema.lock.json` — is a generated copy of the
@@ -355,13 +362,6 @@ and dispatches `rust-release.yml` at that tag. The tag run builds each native
 archive twice, compares bytes, verifies checksums, executes packaged probes,
 publishes the qualified crates, generates SBOM/attestation evidence, and then
 creates the immutable GitHub Release.
-
-
-The separate read-only published-Windows qualification workflow can then
-download the exact public archive, verify its tag/source/checksum identity and
-replay a synthetic high-volume Process issue spool at short and deep Unicode
-paths. It uploads only test evidence; it never rebuilds or republishes the
-immutable archive and is not a data-production route.
 
 Homebrew and Winget metadata derive from the same checksum set. External
 package-manager submissions are separate approvals and do not rebuild.

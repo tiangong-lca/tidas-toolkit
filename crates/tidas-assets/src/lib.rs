@@ -1,20 +1,27 @@
 //! Offline executable-asset catalog and deterministic integrity lock.
 
+#[cfg(feature = "maintainer")]
 mod schema_lock;
+#[cfg(feature = "maintainer")]
 pub mod spec_import;
+#[cfg(feature = "maintainer")]
 pub mod spec_pin;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
+#[cfg(feature = "maintainer")]
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use include_dir::{Dir, include_dir};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use thiserror::Error;
+#[cfg(feature = "maintainer")]
 use walkdir::WalkDir;
 
+#[cfg(feature = "maintainer")]
 pub use schema_lock::{
     SCHEMA_LOCK_PATH, check_filesystem_schema_lock, schema_lock_from_filesystem, write_schema_lock,
 };
@@ -78,6 +85,9 @@ pub struct BundledAsset {
     pub bytes: &'static [u8],
 }
 
+static VERIFIED_EMBEDDED_LOCK: OnceLock<AssetLockV1> = OnceLock::new();
+static ASSET_FINGERPRINT: OnceLock<String> = OnceLock::new();
+
 #[must_use]
 pub fn bundled_assets() -> Vec<BundledAsset> {
     let mut assets = Vec::new();
@@ -94,9 +104,29 @@ pub fn bundled_assets() -> Vec<BundledAsset> {
 
 #[must_use]
 pub fn bundled_asset(path: &str) -> Option<BundledAsset> {
-    bundled_assets()
-        .into_iter()
-        .find(|asset| asset.path == path)
+    let bytes = if let Some(relative) = path.strip_prefix("assets/tidas/") {
+        let file = TIDAS_ASSETS.get_file(relative)?;
+        if file.path().to_string_lossy().replace('\\', "/") != relative {
+            return None;
+        }
+        file.contents()
+    } else if let Some(relative) = path.strip_prefix("assets/eilcd/") {
+        let file = EILCD_ASSETS.get_file(relative)?;
+        if file.path().to_string_lossy().replace('\\', "/") != relative {
+            return None;
+        }
+        file.contents()
+    } else if path == "assets/validation_indexes/product_flow_category_index.json" {
+        PRODUCT_FLOW_CATEGORY_INDEX
+    } else {
+        return None;
+    };
+    let kind = classify(path).ok()?;
+    Some(BundledAsset {
+        path: path.to_owned(),
+        kind,
+        bytes,
+    })
 }
 
 fn collect_embedded(dir: &Dir<'static>, prefix: &str, output: &mut Vec<BundledAsset>) {
@@ -119,6 +149,15 @@ pub fn embedded_lock() -> Result<AssetLockV1, AssetError> {
 }
 
 pub fn verify_embedded_assets() -> Result<AssetLockV1, AssetError> {
+    if let Some(lock) = VERIFIED_EMBEDDED_LOCK.get() {
+        return Ok(lock.clone());
+    }
+    let lock = verify_embedded_assets_uncached()?;
+    let _ = VERIFIED_EMBEDDED_LOCK.set(lock.clone());
+    Ok(lock)
+}
+
+fn verify_embedded_assets_uncached() -> Result<AssetLockV1, AssetError> {
     let lock = embedded_lock()?;
     validate_lock_shape(&lock)?;
     let expected: BTreeMap<&str, &AssetEntryV1> = lock
@@ -152,6 +191,7 @@ pub fn verify_embedded_assets() -> Result<AssetLockV1, AssetError> {
     Ok(lock)
 }
 
+#[cfg(feature = "maintainer")]
 pub fn lock_from_filesystem(repo_root: &Path) -> Result<AssetLockV1, AssetError> {
     let mut entries = Vec::new();
     for source_root in SOURCE_ROOTS {
@@ -185,6 +225,7 @@ pub fn lock_from_filesystem(repo_root: &Path) -> Result<AssetLockV1, AssetError>
     Ok(lock)
 }
 
+#[cfg(feature = "maintainer")]
 pub fn write_lock(repo_root: &Path) -> Result<PathBuf, AssetError> {
     let lock = lock_from_filesystem(repo_root)?;
     let output_path = repo_root.join(ASSET_LOCK_PATH);
@@ -194,6 +235,7 @@ pub fn write_lock(repo_root: &Path) -> Result<PathBuf, AssetError> {
     Ok(output_path)
 }
 
+#[cfg(feature = "maintainer")]
 pub fn check_filesystem_lock(repo_root: &Path) -> Result<(), AssetError> {
     let expected = lock_from_filesystem(repo_root)?;
     let lock_bytes = fs::read(repo_root.join(ASSET_LOCK_PATH))?;
@@ -207,11 +249,33 @@ pub fn check_filesystem_lock(repo_root: &Path) -> Result<(), AssetError> {
 }
 
 pub fn asset_fingerprint() -> Result<String, AssetError> {
+    if let Some(fingerprint) = ASSET_FINGERPRINT.get() {
+        return Ok(fingerprint.clone());
+    }
     let lock = verify_embedded_assets()?;
     let canonical = serde_json::to_vec(&lock)?;
-    Ok(sha256_hex(&canonical))
+    let fingerprint = sha256_hex(&canonical);
+    let _ = ASSET_FINGERPRINT.set(fingerprint.clone());
+    Ok(fingerprint)
 }
 
+#[cfg(feature = "maintainer")]
+pub(crate) fn normalize_line_endings(bytes: &[u8]) -> Vec<u8> {
+    let mut normalized = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index] == b'\r' && bytes.get(index + 1) == Some(&b'\n') {
+            normalized.push(b'\n');
+            index += 2;
+        } else {
+            normalized.push(bytes[index]);
+            index += 1;
+        }
+    }
+    normalized
+}
+
+#[cfg(feature = "maintainer")]
 fn entry_for_bytes(path: String, bytes: &[u8]) -> Result<AssetEntryV1, AssetError> {
     Ok(AssetEntryV1 {
         kind: classify(&path)?,
@@ -331,6 +395,7 @@ pub enum AssetError {
     Io(#[from] std::io::Error),
     #[error("failed to encode or decode the asset lock: {0}")]
     Json(#[from] serde_json::Error),
+    #[cfg(feature = "maintainer")]
     #[error("failed to walk an asset tree: {0}")]
     Walk(#[from] walkdir::Error),
     #[error("TIDAS paired-schema lock violation: {0}")]
@@ -376,6 +441,16 @@ mod tests {
         assert_eq!(asset.kind, AssetKind::JsonSchema);
         assert!(asset.bytes.starts_with(b"{"));
         assert!(bundled_asset("assets/tidas/schemas/missing.json").is_none());
+        assert!(bundled_asset("assets/tidas/./schemas/tidas_sources.json").is_none());
+        let index =
+            bundled_asset("assets/validation_indexes/product_flow_category_index.json").unwrap();
+        assert_eq!(index.kind, AssetKind::ValidationIndex);
+        assert!(index.bytes.starts_with(b"{"));
+        for asset in bundled_assets() {
+            let direct = bundled_asset(&asset.path).expect("every bundled asset resolves directly");
+            assert_eq!(direct.kind, asset.kind);
+            assert_eq!(direct.bytes, asset.bytes);
+        }
     }
 
     #[test]

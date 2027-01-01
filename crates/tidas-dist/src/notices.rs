@@ -4,14 +4,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::Read;
 use std::path::{Component, Path};
-use std::process::{Command, Stdio};
+use std::process::Command;
 
 use flate2::read::GzDecoder;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-use crate::DistError;
+use crate::{DistError, command_output_bytes, parent_dir_or_current, read_bounded, triplet};
 
 const REGISTRY: &str = "registry+https://github.com/rust-lang/crates.io-index";
 const MAX_TEXT: u64 = 2 * 1024 * 1024;
@@ -493,13 +493,7 @@ pub fn write_native_notice_inputs(
     output: &Path,
 ) -> Result<usize, DistError> {
     crate::validate_target(target)?;
-    let triplet = match target {
-        "x86_64-unknown-linux-gnu" => "x64-linux",
-        "aarch64-unknown-linux-gnu" => "arm64-linux",
-        "aarch64-apple-darwin" => "arm64-osx",
-        "x86_64-pc-windows-msvc" => "x64-windows-static",
-        _ => return Err(DistError::UnsupportedTarget(target.to_owned())),
-    };
+    let triplet = triplet(target)?;
     let native = collect_vcpkg_notice_inputs(installed, triplet)?;
     let rust = collect_rust_library_notice_inputs(sysroot)?;
     let status = read_contained_file(&installed.canonicalize()?, "vcpkg/status", 16 * 1024 * 1024)?;
@@ -567,43 +561,21 @@ pub(crate) fn collect_current_cargo_notice_inputs(
     let lock_bytes = read_file(&workspace.join("Cargo.lock"), 16 * 1024 * 1024)?;
     let lock = std::str::from_utf8(&lock_bytes).map_err(|_| invalid("Cargo lock is not UTF-8"))?;
     lock_checksums(lock)?;
-    let mut child = Command::new(env!("CARGO"))
-        .args([
-            "metadata",
-            "--locked",
-            "--format-version",
-            "1",
-            "--filter-platform",
-            target,
-            "--manifest-path",
-        ])
-        .arg(workspace.join("crates/tidas-cli/Cargo.toml"))
-        .current_dir(&workspace)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()?;
-    let mut metadata_bytes = Vec::new();
-    let maximum = 16 * 1024 * 1024;
-    let read = child
-        .stdout
-        .take()
-        .ok_or_else(|| invalid("Cargo metadata stdout unavailable"))?
-        .take(maximum + 1)
-        .read_to_end(&mut metadata_bytes);
-    if let Err(error) = read {
-        let _ = child.kill();
-        let _ = child.wait();
-        return Err(DistError::Io(error));
-    }
-    if metadata_bytes.len() as u64 > maximum {
-        let _ = child.kill();
-        let _ = child.wait();
-        return Err(invalid("Cargo metadata exceeds its byte bound"));
-    }
-    if !child.wait()?.success() {
-        return Err(invalid("locked Cargo metadata command failed"));
-    }
+    let metadata_bytes = command_output_bytes(
+        Command::new(env!("CARGO"))
+            .args([
+                "metadata",
+                "--locked",
+                "--format-version",
+                "1",
+                "--filter-platform",
+                target,
+                "--manifest-path",
+            ])
+            .arg(workspace.join("crates/tidas-cli/Cargo.toml"))
+            .current_dir(&workspace),
+        16 * 1024 * 1024,
+    )?;
     let metadata: Value = serde_json::from_slice(&metadata_bytes)?;
     let collected = collect_cargo_notice_inputs(
         &workspace,
@@ -626,9 +598,7 @@ fn write_notice_inputs(
     if output.exists() {
         return Err(invalid("notice input output already exists"));
     }
-    let parent = output
-        .parent()
-        .ok_or_else(|| invalid("notice output has no parent"))?;
+    let parent = parent_dir_or_current(output);
     fs::create_dir_all(parent)?;
     let staging = tempfile::tempdir_in(parent)?;
     fs::create_dir(staging.path().join("texts"))?;
@@ -670,18 +640,7 @@ fn hash(bytes: &[u8]) -> String {
 }
 
 fn read_file(path: &Path, maximum: u64) -> Result<Vec<u8>, DistError> {
-    let metadata = fs::symlink_metadata(path)?;
-    if !metadata.is_file() || metadata.file_type().is_symlink() || metadata.len() > maximum {
-        return Err(invalid("notice input must be a bounded regular file"));
-    }
-    let mut bytes = Vec::new();
-    fs::File::open(path)?
-        .take(maximum + 1)
-        .read_to_end(&mut bytes)?;
-    if bytes.len() as u64 != metadata.len() || bytes.len() as u64 > maximum {
-        return Err(invalid("notice input changed while reading"));
-    }
-    Ok(bytes)
+    read_bounded(path, maximum)
 }
 
 fn read_contained_file(root: &Path, path: &str, maximum: u64) -> Result<Vec<u8>, DistError> {

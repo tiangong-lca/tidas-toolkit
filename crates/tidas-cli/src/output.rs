@@ -1,9 +1,9 @@
 use std::fmt::Write as _;
-use std::fs;
 use std::io::{self, Write};
 use std::path::Path;
 
 use tidas_contracts::OperationReportV1;
+use tidas_runtime::parent_dir_or_current;
 
 use crate::args::{Cli, OutputFormat};
 
@@ -93,15 +93,20 @@ fn human_value(value: &serde_json::Value) -> String {
 }
 
 fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let file_name = path
-        .file_name()
-        .and_then(|name| name.to_str())
-        .ok_or_else(|| {
-            io::Error::new(io::ErrorKind::InvalidInput, "report path needs a file name")
-        })?;
-    let temporary = path.with_file_name(format!(".{file_name}.tmp"));
-    fs::write(&temporary, bytes)?;
-    fs::rename(temporary, path)
+    if path.file_name().is_none() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "report path needs a file name",
+        ));
+    }
+    let parent = parent_dir_or_current(path);
+    let mut temp = tempfile::Builder::new()
+        .prefix(".tidas-report-")
+        .tempfile_in(parent)?;
+    temp.write_all(bytes)?;
+    temp.as_file().sync_all()?;
+    temp.persist(path).map_err(|error| error.error)?;
+    Ok(())
 }
 
 #[cfg(test)]

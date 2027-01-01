@@ -1001,7 +1001,7 @@ pub fn validate_candidate(
                 file.path, file.sha256
             )));
         }
-        let normalized = normalize_line_endings(bytes);
+        let normalized = crate::normalize_line_endings(bytes);
         let content_digest = sha256_hex(&normalized);
         if content_digest != file.content_sha256 {
             return Err(AssetError::SpecInvalid(format!(
@@ -1054,44 +1054,6 @@ pub fn validate_candidate(
         archive_sha256: None,
         public_assets_sha256: String::new(),
     })
-}
-
-/// CRLF to LF normalization used by the candidate's content digests.
-fn normalize_line_endings(bytes: &[u8]) -> Vec<u8> {
-    let mut normalized = Vec::with_capacity(bytes.len());
-    let mut index = 0;
-    while index < bytes.len() {
-        if bytes[index] == b'\r' && bytes.get(index + 1) == Some(&b'\n') {
-            normalized.push(b'\n');
-            index += 2;
-        } else {
-            normalized.push(bytes[index]);
-            index += 1;
-        }
-    }
-    normalized
-}
-
-/// Describe the drift between the pinned manifest and the repository copy.
-pub fn detect_drift(
-    root: &Path,
-    manifest: &SpecManifest,
-    imported: &BTreeSet<String>,
-) -> Result<Vec<String>, AssetError> {
-    let mut drift = Vec::new();
-    for file in &manifest.files {
-        if !imported.contains(&file.path) {
-            continue;
-        }
-        let absolute = root.join(&file.path);
-        let bytes = read_regular_file(&absolute)?;
-        let digest = sha256_hex(&bytes);
-        if digest != file.sha256 {
-            drift.push(format!("{}: {digest}", file.path));
-        }
-    }
-    drift.sort();
-    Ok(drift)
 }
 
 /// Confirm the repository holds the pinned public copy and nothing else moved.

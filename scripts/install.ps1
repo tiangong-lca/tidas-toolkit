@@ -9,6 +9,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 $Version = $Version.TrimStart("v")
 if ([string]::IsNullOrWhiteSpace($Version)) {
     throw "Version must be an explicit immutable release version."

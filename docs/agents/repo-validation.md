@@ -31,8 +31,8 @@ checkPaths:
   - .githooks/pre-push
   - scripts/**
 lastReviewedAt: 2027-01-01
-lastReviewedCommit: 03b26a88aff2c07196cba15cf41b5b4c1e2c24f0
-lastReviewedNote: "Issue #373: Reviewed validation guide after verifying byte-identical crosswalk invariant/oracle/parity/BAFU tests, unchanged asset-lock fingerprint, and isolated-target crates.io packaging of tidas-import with embedded TSV data."
+lastReviewedCommit: 01d70c40925ca977effc49039a543e4eca87f0ce
+lastReviewedNote: "Issue #375: Reviewed validation guide after adding tidas-assets --no-default-features verification, CLI --config/--log-level/--skip-external-docs/report contract tests, tidas-dist checksum/atomic tests, and retiring the obsolete v0.3.3 published-windows-archive workflow."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
@@ -183,17 +183,10 @@ toolchain and source-bound specification assets retain manual exact qualificatio
 | release request or final migration marker | shell syntax; tamper/append-only validation; actionlint; strict Docpact | simulate modification/multiple-file/target/tag/ancestry conflicts and confirm exact-tag workflow dispatch |
 | governed docs only | strict Docpact config validation and enforced lint | one focused route rendering for the changed intent |
 
-The read-only `published-windows-archive.yml` PR/manual qualification downloads
-the immutable `v0.3.3` Windows x64 archive and checksum sidecar, verifies the
-exact lightweight tag/source and independently recorded archive digest, then
-runs **the archive executable**. Its Toolkit-owned synthetic Process fixture
-expands to 400 indexed schema findings; short and task-contained deep Unicode
-paths must produce identical issue-spool bytes/hash and the same data-issues
-class. A real blocked spool destination must retain native exit 74 and
-`validation_io_failed`. The workflow uploads the input, reports and proof but
-cannot tag, publish or change the data #33 Process. Source-built Windows CI and
-package smoke remain separate evidence, not substitutes for this installed
-archive replay.
+The one-off `v0.3.3` `published-windows-archive.yml` workflow and
+`scripts/verify-published-windows.ps1` script have been retired; Windows x64
+real-binary short/deep Unicode task-path parity for `--issues` and `--events`
+runs continuously in the four-platform `Rust CI` matrix.
 
 ### Selecting scale proof
 

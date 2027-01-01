@@ -235,6 +235,73 @@ pub struct ReleaseBuildReportV1 {
     pub artifact_set_sha256: String,
 }
 
+pub struct CompatibilityValidationRequest {
+    pub input_dir: PathBuf,
+    pub projection_issue_spool: Option<PathBuf>,
+    pub runtime: ReleaseRuntime,
+    pub conversion_progress: Option<tidas_conversion::ConversionProgressReporter>,
+    pub validation_progress: Option<tidas_validation::ValidationProgressReporter>,
+}
+
+#[derive(Debug)]
+pub struct CompatibilityValidationOutput {
+    pub conversion: tidas_conversion::ConversionReportV1,
+    pub projection: tidas_validation::ValidationOutput,
+    pub roundtrip: Option<SemanticRoundtripReportV1>,
+}
+
+/// Project a validated TIDAS directory to eILCD, validate the projection with
+/// native XSD, and verify normalized semantic round-trip recovery.
+///
+/// The temporary workspace prefers a sibling directory next to `input_dir` on
+/// the same filesystem so large packages do not exhaust small `/tmp` mounts,
+/// falling back to the system temporary directory if the parent is not writable.
+pub fn validate_tidas_eilcd_compatibility(
+    request: &CompatibilityValidationRequest,
+) -> Result<CompatibilityValidationOutput, ReleaseError> {
+    request.runtime.cancellation.check()?;
+    if request.runtime.queue_capacity == 0 {
+        return Err(ReleaseError::ZeroQueueCapacity);
+    }
+    if !request.input_dir.is_dir() {
+        return Err(ReleaseError::InputNotDirectory(request.input_dir.clone()));
+    }
+    let workspace = conversion::sibling_or_system_tempdir(&request.input_dir, ".tidas-compat-")?;
+    let ilcd = workspace.path().join("ilcd");
+    let conversion = tidas_conversion::convert_directory(&tidas_conversion::ConversionRequest {
+        input_dir: request.input_dir.clone(),
+        output_dir: ilcd.clone(),
+        direction: tidas_conversion::ConversionDirection::TidasToIlcd,
+        cancellation: request.runtime.cancellation.clone(),
+        memory_budget: request.runtime.memory_budget.clone(),
+        queue_capacity: request.runtime.queue_capacity,
+        progress: request.conversion_progress.clone(),
+    })?;
+    let projection =
+        tidas_validation::validate_ilcd_package(&tidas_validation::ValidationRequest {
+            input_dir: ilcd.join("data"),
+            issue_spool: request.projection_issue_spool.clone(),
+            cancellation: request.runtime.cancellation.clone(),
+            memory_budget: request.runtime.memory_budget.clone(),
+            queue_capacity: request.runtime.queue_capacity,
+            progress: request.validation_progress.clone(),
+        })?;
+    let roundtrip = if projection.summary.ok {
+        Some(conversion::semantic_roundtrip(
+            &request.input_dir,
+            &ilcd,
+            &request.runtime,
+        )?)
+    } else {
+        None
+    };
+    Ok(CompatibilityValidationOutput {
+        conversion,
+        projection,
+        roundtrip,
+    })
+}
+
 pub fn run_release(
     request: &ReleaseRequest,
     runtime: &ReleaseRuntime,
@@ -642,5 +709,42 @@ mod contract_tests {
         let value =
             serde_json::to_value(ReleaseReportV1::new(ReleaseAction::ValidateTidas)).unwrap();
         assert!(validator.is_valid(&value));
+    }
+
+    #[test]
+    fn compatibility_validation_honors_cancellation_and_handles_empty_packages() {
+        let directory = tempfile::tempdir().unwrap();
+        let cancelled = CancellationToken::default();
+        cancelled.cancel();
+        let result = validate_tidas_eilcd_compatibility(&CompatibilityValidationRequest {
+            input_dir: directory.path().to_path_buf(),
+            projection_issue_spool: None,
+            runtime: ReleaseRuntime {
+                cancellation: cancelled,
+                memory_budget: MemoryBudget::new(64 * 1024 * 1024),
+                queue_capacity: 16,
+            },
+            conversion_progress: None,
+            validation_progress: None,
+        });
+        assert!(matches!(
+            result,
+            Err(ReleaseError::Runtime(RuntimeError::Cancelled))
+        ));
+
+        let ok = validate_tidas_eilcd_compatibility(&CompatibilityValidationRequest {
+            input_dir: directory.path().to_path_buf(),
+            projection_issue_spool: None,
+            runtime: ReleaseRuntime {
+                cancellation: CancellationToken::default(),
+                memory_budget: MemoryBudget::new(64 * 1024 * 1024),
+                queue_capacity: 16,
+            },
+            conversion_progress: None,
+            validation_progress: None,
+        })
+        .unwrap();
+        assert!(ok.projection.summary.ok);
+        assert!(ok.roundtrip.unwrap().ok);
     }
 }

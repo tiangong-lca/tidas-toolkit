@@ -29,8 +29,8 @@ checkPaths:
   - README.md
   - README_CN.md
 lastReviewedAt: 2027-01-01
-lastReviewedCommit: 03b26a88aff2c07196cba15cf41b5b4c1e2c24f0
-lastReviewedNote: "Issue #373: Reviewed CLI contract after tidas-import internal structural refactor and dead-export cleanup; public CLI commands, flags, exit classes, and report schemas are unchanged."
+lastReviewedCommit: 01d70c40925ca977effc49039a543e4eca87f0ce
+lastReviewedNote: "Issue #375: Updated CLI contract for explicit ExitClass::Unavailable (69) on --config/TIDAS_CONFIG, real stderr diagnostic filtering on --log-level/TIDAS_LOG, CLI-only --skip-external-docs S3 conflict handling, cmd/* modularization, and tidas-release compatibility validation."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
@@ -102,12 +102,22 @@ The deterministic precedence order is:
 3. documented built-in default
 
 The runtime never searches the current directory or a home directory for an
-implicit configuration file. `--config <PATH>` overrides `TIDAS_CONFIG`.
-Configuration selection is recorded in `tidas.invocation-context.v1`.
+implicit configuration file. `--config <PATH>` overrides `TIDAS_CONFIG`, and
+configuration selection is recorded in `tidas.invocation-context.v1`. Because
+configuration file loading is not yet implemented, supplying `--config` or
+`TIDAS_CONFIG` fails explicitly with `unavailable` (69,
+`config_file_unsupported`) rather than silently ignoring the path.
+
+`--log-level <LEVEL>` / `TIDAS_LOG` filters structured `tidas <level>:`
+diagnostics on stderr without contaminating stdout (`error` allows only fatal
+unreportable process errors; `warn`, the default, adds process warnings such as
+ignored ambient `TIDAS_S3_*` variables under `--skip-external-docs` while
+keeping ordinary command runs silent on stderr; `info`, `debug`, and `trace`
+emit command lifecycle and runtime diagnostics on stderr).
 
 | Option | Environment | Default |
 | --- | --- | --- |
-| `--config <PATH>` | `TIDAS_CONFIG` | none |
+| `--config <PATH>` | `TIDAS_CONFIG` | none (fails with exit 69 if set) |
 | `--log-level <LEVEL>` | `TIDAS_LOG` | `warn` |
 | `--progress <MODE>` | `TIDAS_PROGRESS` | `auto` |
 | `--memory-budget-mib <MIB>` | `TIDAS_MEMORY_BUDGET_MIB` | `512` |
@@ -122,6 +132,11 @@ Export additionally uses:
 | `--s3-region <REGION>` | `TIDAS_S3_REGION` | `us-east-1` |
 | `--s3-endpoint <URL>` | `TIDAS_S3_ENDPOINT` | none |
 | `--s3-prefix <PREFIX>` | `TIDAS_S3_PREFIX` | none |
+
+`--skip-external-docs` conflicts only with explicit CLI S3 options
+(`--external-docs-bucket`, `--s3-endpoint`, `--s3-prefix`). Ambient
+`TIDAS_S3_*` environment variables are ignored cleanly when
+`--skip-external-docs` is passed, with a `warn`-level stderr note.
 
 Database and object-storage secrets are environment-only. The S3 access key,
 secret key, and optional session token use `TIDAS_S3_ACCESS_KEY_ID`,
