@@ -18,14 +18,12 @@ use tidas_conversion::{
     ConversionDirection, ConversionError, ConversionReportV1, ConversionRequest, convert_directory,
 };
 use tidas_runtime::{
-    CancellationToken, MemoryBudget, RuntimeError, StagedDirectory, StagedDirectoryError,
-    digest_hex,
+    CancellationToken, MemoryBudget, MemoryReservation, RuntimeError, StagedDirectory,
+    StagedDirectoryError, digest_hex,
 };
 use walkdir::WalkDir;
 
-use crate::normalization::{
-    CanonicalFlow, FlowDatasetType, FlowNormalizationError, normalize_flow,
-};
+use crate::normalization::{FlowDatasetType, FlowNormalizationError, normalize_flow};
 use crate::store::{CanonicalStore, StoreError};
 
 use self::process::ProcessWriteError;
@@ -98,7 +96,6 @@ pub fn write_tidas_package(
 ) -> Result<PackageWriteReportV1, PackageWriteError> {
     request.cancellation.check()?;
     reject_unsupported_entities(request.store)?;
-    let flows = preflight_flows(request.store, request.cancellation)?;
     let staging = StagedDirectory::new(
         request.output_dir,
         ".tidas-import-output-",
@@ -122,41 +119,28 @@ pub fn write_tidas_package(
     write_entities(request, staging.path(), "sources", &mut counts, |entity| {
         Ok(contact_source::canonical_source(entity))
     })?;
-    let unit_group_versions = write_versioned_entities(
+    let (unit_group_versions, ug_reservation) = write_versioned_entities(
         request,
         staging.path(),
         "unitgroups",
         &mut counts,
         |entity| Ok(unit_flow::unit_group(entity)),
     )?;
-    let flow_property_versions = write_versioned_entities(
+    let (flow_property_versions, fp_reservation) = write_versioned_entities(
         request,
         staging.path(),
         "flowproperties",
         &mut counts,
         |entity| Ok(unit_flow::flow_property(entity, &unit_group_versions)),
     )?;
-    write_flow_entities(
+    drop((unit_group_versions, ug_reservation));
+    let (flow_types, flow_versions, flow_index_reservation) = write_flow_entities(
         request,
         staging.path(),
-        &flows,
         &flow_property_versions,
         &mut counts,
     )?;
-    let flow_types: BTreeMap<&str, FlowDatasetType> = flows
-        .iter()
-        .map(|flow| (flow.id.as_str(), flow.dataset_type))
-        .collect();
-    let flow_versions: BTreeMap<&str, &str> = flows
-        .iter()
-        .filter_map(|flow| {
-            flow.version
-                .as_deref()
-                .map(str::trim)
-                .filter(|value| !value.is_empty())
-                .map(|version| (flow.id.as_str(), version))
-        })
-        .collect();
+    drop((flow_property_versions, fp_reservation));
     write_process_entities(
         request,
         staging.path(),
@@ -164,6 +148,7 @@ pub fn write_tidas_package(
         &flow_versions,
         &mut counts,
     )?;
+    drop((flow_types, flow_versions, flow_index_reservation));
     write_entities(
         request,
         staging.path(),
@@ -186,33 +171,48 @@ pub fn write_tidas_package(
     Ok(report)
 }
 
-fn preflight_flows(
-    store: &CanonicalStore,
-    cancellation: &CancellationToken,
-) -> Result<Vec<CanonicalFlow>, PackageWriteError> {
-    store
-        .iter_type("flows")?
-        .map(|entity| {
-            cancellation.check()?;
-            Ok(normalize_flow(&entity?)?)
-        })
-        .collect()
-}
+type FlowIndexResult = (
+    BTreeMap<String, FlowDatasetType>,
+    BTreeMap<String, String>,
+    MemoryReservation,
+);
 
 fn write_flow_entities(
     request: &TidasWriteRequest<'_>,
     root: &Path,
-    flows: &[CanonicalFlow],
     flow_property_versions: &BTreeMap<String, String>,
     counts: &mut BTreeMap<String, u64>,
-) -> Result<(), PackageWriteError> {
-    for flow in flows {
+) -> Result<FlowIndexResult, PackageWriteError> {
+    let mut flow_types = BTreeMap::new();
+    let mut flow_versions = BTreeMap::new();
+    let mut reservation = request.memory_budget.reserve(0)?;
+    for entity in request.store.iter_type("flows")? {
         request.cancellation.check()?;
-        let dataset = unit_flow::flow(flow, flow_property_versions);
+        let entity = entity?;
+        let flow = normalize_flow(&entity)?;
+        let dataset = unit_flow::flow(&flow, flow_property_versions);
         write_dataset(root, "flows", &flow.id, &dataset, request)?;
         *counts.entry("flows".to_owned()).or_default() += 1;
+        let mut entry_bytes = u64::try_from(flow.id.len().saturating_add(64))
+            .map_err(|_| PackageWriteError::SizeOverflow)?;
+        if let Some(version) = common::normalize_version(flow.version.as_deref()) {
+            entry_bytes = entry_bytes
+                .checked_add(
+                    u64::try_from(
+                        flow.id
+                            .len()
+                            .saturating_add(version.len())
+                            .saturating_add(64),
+                    )
+                    .map_err(|_| PackageWriteError::SizeOverflow)?,
+                )
+                .ok_or(PackageWriteError::SizeOverflow)?;
+            flow_versions.insert(flow.id.clone(), version);
+        }
+        reservation.reserve_additional(entry_bytes)?;
+        flow_types.insert(flow.id, flow.dataset_type);
     }
-    Ok(())
+    Ok((flow_types, flow_versions, reservation))
 }
 
 pub fn write_ilcd_package(
@@ -252,25 +252,31 @@ fn write_versioned_entities(
     category: &str,
     counts: &mut BTreeMap<String, u64>,
     build: impl Fn(&crate::model::CanonicalEntity) -> Result<Value, PackageWriteError>,
-) -> Result<BTreeMap<String, String>, PackageWriteError> {
+) -> Result<(BTreeMap<String, String>, MemoryReservation), PackageWriteError> {
     let mut versions = BTreeMap::new();
+    let mut reservation = request.memory_budget.reserve(0)?;
     for entity in request.store.iter_type(category)? {
         request.cancellation.check()?;
         let entity = entity?;
-        if let Some(version) = entity
-            .raw
-            .get("version")
-            .and_then(Value::as_str)
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
+        if let Some(version) =
+            common::normalize_version(entity.raw.get("version").and_then(Value::as_str))
         {
-            versions.insert(entity.internal_id.clone(), version.to_owned());
+            let entry_bytes = u64::try_from(
+                entity
+                    .internal_id
+                    .len()
+                    .saturating_add(version.len())
+                    .saturating_add(64),
+            )
+            .map_err(|_| PackageWriteError::SizeOverflow)?;
+            reservation.reserve_additional(entry_bytes)?;
+            versions.insert(entity.internal_id.clone(), version);
         }
         let dataset = build(&entity)?;
         write_dataset(root, category, &entity.internal_id, &dataset, request)?;
         *counts.entry(category.to_owned()).or_default() += 1;
     }
-    Ok(versions)
+    Ok((versions, reservation))
 }
 
 fn write_entities(
@@ -293,8 +299,8 @@ fn write_entities(
 fn write_process_entities(
     request: &TidasWriteRequest<'_>,
     root: &Path,
-    flow_types: &BTreeMap<&str, FlowDatasetType>,
-    flow_versions: &BTreeMap<&str, &str>,
+    flow_types: &BTreeMap<String, FlowDatasetType>,
+    flow_versions: &BTreeMap<String, String>,
     counts: &mut BTreeMap<String, u64>,
 ) -> Result<(), PackageWriteError> {
     for entity in request.store.iter_type("processes")? {
@@ -523,8 +529,8 @@ fn write_process_dataset(
     base: &Value,
     request: &TidasWriteRequest<'_>,
     preserve_ilcd_ids: bool,
-    flow_types: &BTreeMap<&str, FlowDatasetType>,
-    flow_versions: &BTreeMap<&str, &str>,
+    flow_types: &BTreeMap<String, FlowDatasetType>,
+    flow_versions: &BTreeMap<String, String>,
 ) -> Result<(), PackageWriteError> {
     let dataset = base
         .get("processDataSet")
@@ -552,7 +558,8 @@ fn write_process_dataset(
         let internal_id = process_exchange_id(&exchange, index, preserve_ilcd_ids);
         let flow_ref_id = exchange.get("flowRefId").and_then(Value::as_str);
         let store_flow_type = flow_ref_id.and_then(|id| flow_types.get(id).copied());
-        let store_flow_version = flow_ref_id.and_then(|id| flow_versions.get(id).copied());
+        let store_flow_version =
+            flow_ref_id.and_then(|id| flow_versions.get(id).map(String::as_str));
         let item =
             process::exchange_item(&exchange, &internal_id, store_flow_type, store_flow_version)?;
         let bytes = serde_json::to_vec(&item)?;
@@ -1076,5 +1083,85 @@ mod tests {
         assert_eq!(exchanges[1]["meanAmount"], "-5.5");
         assert_eq!(exchanges[2]["exchangeDirection"], "Input");
         assert_eq!(exchanges[2]["meanAmount"], "1");
+    }
+
+    #[test]
+    fn streaming_write_handles_2000_processes_and_5000_flows_within_tight_memory_budget() {
+        let directory = tempdir().unwrap();
+        let mut store = CanonicalStore::create(Some(directory.path())).unwrap();
+        let mut flow_ids = Vec::with_capacity(5_000);
+        for index in 0..5_000_usize {
+            let flow_id = common::stable_id(&format!("stress/flow/{index}"));
+            let entity = crate::model::CanonicalEntity {
+                entity_type: "flows".to_owned(),
+                internal_id: flow_id.clone(),
+                external_id: None,
+                name: Some(format!("Flow {index}")),
+                category_path: Vec::new(),
+                raw: serde_json::Map::from_iter([
+                    ("flowType".to_owned(), json!("PRODUCT_FLOW")),
+                    ("unitName".to_owned(), json!("kg")),
+                    (
+                        "flowName".to_owned(),
+                        json!({
+                            "treatmentStandardsRoutes": "production route",
+                            "mixAndLocationTypes": "GLO"
+                        }),
+                    ),
+                ]),
+            };
+            crate::adapters::generated_units::add_for_flow(&mut store, &entity).unwrap();
+            store.add(&entity).unwrap();
+            flow_ids.push(flow_id);
+        }
+        assert_eq!(store.counts()["unitgroups"], 1);
+        assert_eq!(store.counts()["flowproperties"], 1);
+        for index in 0..2_000_usize {
+            let process_id = common::stable_id(&format!("stress/process/{index}"));
+            let flow_id = &flow_ids[index % flow_ids.len()];
+            let mut ex_writer = store.open_process_exchange_writer(&process_id).unwrap();
+            ex_writer
+                .push(
+                    json!({
+                        "internalId": 1,
+                        "flowRefId": flow_id,
+                        "flowName": format!("Flow {index}"),
+                        "isInput": false,
+                        "amount": "1",
+                        "unitName": "kg"
+                    })
+                    .as_object()
+                    .unwrap(),
+                )
+                .unwrap();
+            ex_writer.finish().unwrap();
+            store
+                .add(&crate::model::CanonicalEntity {
+                    entity_type: "processes".to_owned(),
+                    internal_id: process_id,
+                    external_id: None,
+                    name: Some(format!("Process {index}")),
+                    category_path: Vec::new(),
+                    raw: serde_json::Map::new(),
+                })
+                .unwrap();
+        }
+        let cancellation = CancellationToken::default();
+        // 8 MiB budget: would fail if all 5,000 CanonicalFlows were materialized in RAM alongside hashing.
+        let memory_budget = MemoryBudget::new(8 * 1024 * 1024);
+        let output = directory.path().join("tidas-stress");
+        let report = write_tidas_package(&TidasWriteRequest {
+            store: &store,
+            output_dir: &output,
+            cancellation: &cancellation,
+            memory_budget: &memory_budget,
+        })
+        .unwrap();
+        assert_eq!(report.object_counts["flows"], 5_000);
+        assert_eq!(report.object_counts["processes"], 2_000);
+        assert_eq!(report.object_counts["unitgroups"], 1);
+        assert_eq!(report.object_counts["flowproperties"], 1);
+        assert_eq!(memory_budget.used(), 0);
+        assert!(report.peak_accounted_memory_bytes <= 8 * 1024 * 1024);
     }
 }

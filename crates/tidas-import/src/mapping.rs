@@ -8,7 +8,9 @@ use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 use tempfile::Builder;
 use thiserror::Error;
-use tidas_runtime::{CancellationToken, MemoryBudget, RuntimeError, digest_hex};
+use tidas_runtime::{
+    CancellationToken, MemoryBudget, RuntimeError, StagedDirectoryError, digest_hex,
+};
 
 use crate::store::{CanonicalStore, StoreError};
 
@@ -174,6 +176,7 @@ fn write_mapping_rows(
                     write_exchange_row(
                         writer,
                         request.source_format,
+                        external_id,
                         &entity.internal_id,
                         name,
                         &target_file,
@@ -391,7 +394,8 @@ fn write_detail_row(
 fn write_exchange_row(
     writer: &mut impl Write,
     source_format: &str,
-    process_id: &str,
+    source_process_id: &str,
+    target_process_id: &str,
     process_name: &str,
     target_file: &str,
     row_id: u64,
@@ -426,14 +430,14 @@ fn write_exchange_row(
             source_format,
             "",
             "processes",
-            process_id,
+            source_process_id,
             process_name,
             &source_exchange_id,
             "exchanges.amount",
             "amount",
             source_amount,
             "processes",
-            process_id,
+            target_process_id,
             process_name,
             target_file,
             "exchange",
@@ -499,30 +503,20 @@ fn scalar_text(value: Option<&Value>) -> Option<String> {
 }
 
 fn replace_file(source: &Path, target: &Path) -> Result<(), MappingCsvError> {
-    if !target.exists() {
-        fs::rename(source, target)?;
-        return Ok(());
-    }
-    let parent = tidas_runtime::parent_dir_or_current(target);
-    let backup = Builder::new()
-        .prefix(".tidas-mapping-backup-")
-        .tempdir_in(parent)?;
-    let previous = backup.path().join("previous");
-    fs::rename(target, &previous)?;
-    if let Err(source_error) = fs::rename(source, target) {
-        let restore = fs::rename(&previous, target);
-        return match restore {
-            Ok(()) => Err(MappingCsvError::Io(source_error)),
-            Err(restore_error) => {
-                let _preserved_backup = backup.keep();
-                Err(MappingCsvError::CommitRollback {
-                    source: source_error,
-                    restore: restore_error,
-                })
+    tidas_runtime::replace_file(source, target, ".tidas-mapping-backup-").map_err(|error| {
+        match error {
+            StagedDirectoryError::Io(source) => MappingCsvError::Io(source),
+            StagedDirectoryError::CommitRollback {
+                source, restore, ..
+            } => MappingCsvError::CommitRollback { source, restore },
+            StagedDirectoryError::OutputNotDirectory(path) => {
+                MappingCsvError::Io(std::io::Error::new(
+                    std::io::ErrorKind::AlreadyExists,
+                    format!("target path is not replaceable: {}", path.display()),
+                ))
             }
-        };
-    }
-    Ok(())
+        }
+    })
 }
 
 fn hash_file(
@@ -673,6 +667,7 @@ mod tests {
             .unwrap();
         assert_eq!(csv.lines().count(), 10_003);
         assert!(csv.contains("\"Process, quoted \"\"name\"\"\""));
+        assert!(csv.contains(",processes,external-process,\"Process, quoted \"\"name\"\"\",0,exchanges.amount,amount,1.25,processes,process,"));
         assert_eq!(memory_budget.used(), 0);
     }
 

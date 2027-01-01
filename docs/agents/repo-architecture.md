@@ -30,8 +30,8 @@ checkPaths:
   - .githooks/pre-push
   - scripts/**
 lastReviewedAt: 2027-01-01
-lastReviewedCommit: 35d937d137cc61d28ae0d77555d709bf241630ef
-lastReviewedNote: "Issue #369: Updated XML/XSD portability notes after removing libxslt; recorded precompiled schema ordering, field-level projection recovery, OnceLock-cached schema/ruleset/XSD catalogs, unified validation helper, and atomic tidas-runtime StagedDirectory/replace_file hardening."
+lastReviewedCommit: 496be0e18c3fb195d68c678764f84da72fbf51c4
+lastReviewedNote: "Issue #371: Reviewed architecture notes after making tidas-import flow writes streaming, adding buffered ProcessExchangeWriter and single-pass dirty-tracked openLCA normalization, and bounding provider-graph and XLSX streaming memory; crate boundaries and ownership are unchanged."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml

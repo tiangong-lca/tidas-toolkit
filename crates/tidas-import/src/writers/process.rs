@@ -617,12 +617,9 @@ pub fn exchange_item(
         source_is_input
     };
     let direction = if is_input { "Input" } else { "Output" };
-    let flow_version = exchange
-        .get("flowRefVersion")
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .or(store_flow_version);
+    let explicit_flow_version =
+        super::common::normalize_version(exchange.get("flowRefVersion").and_then(Value::as_str));
+    let flow_version = explicit_flow_version.as_deref().or(store_flow_version);
     let mut reference =
         dataset_ref_version("flow data set", flow_id, flow_name, "flows", flow_version);
     if let Some(description) = exchange.get("ilcdFlowShortDescription") {
@@ -777,31 +774,36 @@ fn exchange_comment(exchange: &Map<String, Value>, internal_id: &str) -> String 
 }
 
 fn percentage(value: &Value) -> Option<String> {
-    let mut text = match value {
+    use std::str::FromStr as _;
+
+    use bigdecimal::{BigDecimal, RoundingMode};
+
+    let raw = match value {
         Value::String(value) => value.trim().to_owned(),
         Value::Number(value) => value.to_string(),
         _ => return None,
     };
-    if text.contains('.') {
-        text = text.trim_end_matches('0').trim_end_matches('.').to_owned();
-    }
-    let unsigned = text
-        .strip_prefix('+')
-        .or_else(|| text.strip_prefix('-'))
-        .unwrap_or(&text);
-    let mut parts = unsigned.split('.');
-    let integer = parts.next()?;
-    let fraction = parts.next().unwrap_or_default();
-    if parts.next().is_some()
-        || integer.is_empty()
-        || !integer.bytes().all(|byte| byte.is_ascii_digit())
-        || !fraction.bytes().all(|byte| byte.is_ascii_digit())
-        || fraction.len() > 3
-        || integer.len().saturating_add(fraction.len()) > 5
-    {
+    let parsed = BigDecimal::from_str(&raw).ok()?;
+    let zero = BigDecimal::from(0);
+    let hundred = BigDecimal::from(100);
+    if parsed < zero || parsed > hundred {
         return None;
     }
-    Some(text)
+    let rounded = parsed.with_scale_round(3, RoundingMode::HalfEven);
+    if rounded < zero || rounded > hundred {
+        return None;
+    }
+    let text = rounded.to_plain_string();
+    let trimmed = if text.contains('.') {
+        text.trim_end_matches('0').trim_end_matches('.')
+    } else {
+        text.as_str()
+    };
+    Some(if trimmed.is_empty() || trimmed == "-0" {
+        "0".to_owned()
+    } else {
+        trimmed.to_owned()
+    })
 }
 
 pub fn functional_unit(exchange: &Map<String, Value>) -> String {
@@ -1034,5 +1036,17 @@ mod tests {
         assert_eq!(meta["avoidedProductApplied"], true);
         assert_eq!(meta["sourceAmount"], "7.5");
         assert_eq!(meta["sourceIsInput"], false);
+    }
+
+    #[test]
+    fn percentage_rounds_four_decimals_and_parses_scientific_notation() {
+        assert_eq!(percentage(&json!("0.1234")), Some("0.123".to_owned()));
+        assert_eq!(percentage(&json!("0.1236")), Some("0.124".to_owned()));
+        assert_eq!(percentage(&json!("1e-2")), Some("0.01".to_owned()));
+        assert_eq!(percentage(&json!(100)), Some("100".to_owned()));
+        assert_eq!(percentage(&json!("0.0001")), Some("0".to_owned()));
+        assert_eq!(percentage(&json!("100.1")), None);
+        assert_eq!(percentage(&json!("-0.5")), None);
+        assert_eq!(percentage(&json!("NaN")), None);
     }
 }

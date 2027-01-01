@@ -29,8 +29,8 @@ checkPaths:
   - README.md
   - README_CN.md
 lastReviewedAt: 2027-01-01
-lastReviewedCommit: 35d937d137cc61d28ae0d77555d709bf241630ef
-lastReviewedNote: "Issue #369: Reviewed CLI contract after updating XmlEngineDecisionV1 (xslt_engine=none, quick-xml-0.42), ValidationDescribeV1 engine metadata, canonical JSON object-key sorting in OperationReportV1, and ValidationError symlink/source-changed IO classification; public CLI commands and exit classes are unchanged."
+lastReviewedCommit: 496be0e18c3fb195d68c678764f84da72fbf51c4
+lastReviewedNote: "Issue #371: Reviewed CLI contract after tidas-import streaming, spool I/O, detection, adapter, bundle, and writer fixes; public CLI commands, flags, exit classes, and report schemas are unchanged."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml

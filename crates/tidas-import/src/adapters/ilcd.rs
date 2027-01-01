@@ -63,7 +63,8 @@ impl SourceAdapter for IlcdAdapter {
                 return Ok::<(), AdapterError>(());
             };
             if entity.entity_type == "processes" {
-                store.begin_process_exchanges(&entity.internal_id)?;
+                let mut exchange_writer =
+                    store.open_process_exchange_writer(&entity.internal_id)?;
                 if let Some(exchanges) = entity
                     .raw
                     .remove("exchanges")
@@ -73,9 +74,11 @@ impl SourceAdapter for IlcdAdapter {
                         .into_iter()
                         .filter_map(|value| value.as_object().cloned())
                     {
-                        store.add_process_exchange(&entity.internal_id, &exchange)?;
+                        context.cancellation.check()?;
+                        exchange_writer.push(&exchange)?;
                     }
                 }
+                exchange_writer.finish()?;
             }
             store.add(&entity)?;
             count = count.saturating_add(1);
@@ -137,10 +140,10 @@ fn entity_from_document(document: &Value, label: &str) -> Option<CanonicalEntity
     };
     let information = value_at(dataset, information_path)?;
     let id = field_text_value(information, "common:UUID")
-        .filter(|value| Uuid::parse_str(value).is_ok())
+        .and_then(|value| Uuid::parse_str(value).ok())
         .map_or_else(
             || stable_id(&format!("ilcd/{entity_type}/{label}")),
-            ToOwned::to_owned,
+            |uuid| uuid.to_string(),
         );
     let raw = match entity_type {
         "unitgroups" => unit_group_raw(dataset),

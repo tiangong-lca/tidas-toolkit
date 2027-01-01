@@ -7,7 +7,8 @@ use crate::normalization::{CanonicalClassification, CanonicalFlow, FlowDatasetTy
 
 use super::common::{
     DEFAULT_VERSION, administrative_for_entity, administrative_version, compliance_declarations,
-    dataset_ref_version, import_trace, localized, localized_from_source, stable_id,
+    dataset_ref_version, import_trace, localized, localized_from_source, normalize_version,
+    stable_id,
 };
 
 pub fn unit_group(entity: &CanonicalEntity) -> Value {
@@ -15,6 +16,7 @@ pub fn unit_group(entity: &CanonicalEntity) -> Value {
         .raw
         .get("units")
         .and_then(Value::as_array)
+        .filter(|items| !items.is_empty())
         .cloned()
         .unwrap_or_else(|| {
             vec![json!({
@@ -103,12 +105,14 @@ pub fn flow_property(
             || stable_id("tidas-tools/import/default-unit-group"),
             ToOwned::to_owned,
         );
-    let unit_group_version = entity
-        .raw
-        .get("unitGroupRefVersion")
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
+    let explicit_version = normalize_version(
+        entity
+            .raw
+            .get("unitGroupRefVersion")
+            .and_then(Value::as_str),
+    );
+    let unit_group_version = explicit_version
+        .as_deref()
         .or_else(|| unit_group_versions.get(&unit_group_id).map(String::as_str));
     let unit_group_name = entity
         .raw
@@ -166,16 +170,12 @@ pub fn flow(flow: &CanonicalFlow, flow_property_versions: &BTreeMap<String, Stri
         .iter()
         .enumerate()
         .map(|(index, property)| {
-            let prop_version = property
-                .version
-                .as_deref()
-                .map(str::trim)
-                .filter(|value| !value.is_empty())
-                .or_else(|| {
-                    flow_property_versions
-                        .get(&property.flow_property_uuid)
-                        .map(String::as_str)
-                });
+            let explicit_version = normalize_version(property.version.as_deref());
+            let prop_version = explicit_version.as_deref().or_else(|| {
+                flow_property_versions
+                    .get(&property.flow_property_uuid)
+                    .map(String::as_str)
+            });
             json!({
                 "@dataSetInternalID": index.saturating_add(1).to_string(),
                 "referenceToFlowPropertyDataSet": dataset_ref_version(
@@ -222,7 +222,9 @@ pub fn flow(flow: &CanonicalFlow, flow_property_versions: &BTreeMap<String, Stri
                 "flows",
                 &flow.id,
                 false,
-                flow.version.as_deref().unwrap_or(DEFAULT_VERSION),
+                normalize_version(flow.version.as_deref())
+                    .as_deref()
+                    .unwrap_or(DEFAULT_VERSION),
             ),
             "flowProperties": {
                 "flowProperty": properties
@@ -444,5 +446,34 @@ mod tests {
             ["common:elementaryFlowCategorization"]["common:category"];
         assert_eq!(categories[2]["@catId"], "1.1.1");
         assert_eq!(categories[2]["#text"], "Emissions to fresh water");
+    }
+
+    #[test]
+    fn empty_units_array_falls_back_to_default_unit_and_cjk_uses_zh_lang() {
+        let entity = CanonicalEntity {
+            entity_type: "unitgroups".to_owned(),
+            internal_id: "11111111-1111-4111-8111-111111111111".to_owned(),
+            external_id: None,
+            name: Some("质量单位".to_owned()),
+            category_path: Vec::new(),
+            raw: Map::from_iter([
+                ("units".to_owned(), Value::Array(Vec::new())),
+                ("version".to_owned(), Value::String("1.2.3".to_owned())),
+            ]),
+        };
+        let value = unit_group(&entity);
+        let units = value["unitGroupDataSet"]["units"]["unit"]
+            .as_array()
+            .unwrap();
+        assert_eq!(units.len(), 1);
+        assert_eq!(
+            value["unitGroupDataSet"]["unitGroupInformation"]["dataSetInformation"]["common:name"]
+                ["@xml:lang"],
+            "zh"
+        );
+        assert_eq!(
+            value["unitGroupDataSet"]["administrativeInformation"]["publicationAndOwnership"]["common:dataSetVersion"],
+            "01.02.003"
+        );
     }
 }

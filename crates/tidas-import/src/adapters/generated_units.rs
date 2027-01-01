@@ -19,31 +19,35 @@ pub fn add_for_flow(store: &mut CanonicalStore, flow: &CanonicalEntity) -> Resul
     };
     let unit_group_id = stable_id(&format!("tidas-tools/import/unitgroup/{unit_name}"));
     let flow_property_id = stable_id(&format!("tidas-tools/import/flowproperty/{unit_name}"));
-    store.add(&CanonicalEntity {
-        entity_type: "unitgroups".to_owned(),
-        internal_id: unit_group_id.clone(),
-        external_id: None,
-        name: Some(format!("Units of {unit_name}")),
-        category_path: Vec::new(),
-        raw: Map::from_iter([(
-            "units".to_owned(),
-            json!([{"name": unit_name, "conversionFactor": 1.0}]),
-        )]),
-    })?;
-    store.add(&CanonicalEntity {
-        entity_type: "flowproperties".to_owned(),
-        internal_id: flow_property_id,
-        external_id: None,
-        name: Some(format!("Amount in {unit_name}")),
-        category_path: Vec::new(),
-        raw: Map::from_iter([
-            ("unitGroupRefId".to_owned(), Value::String(unit_group_id)),
-            (
-                "unitGroupName".to_owned(),
-                Value::String(format!("Units of {unit_name}")),
-            ),
-        ]),
-    })?;
+    if !store.contains("unitgroups", &unit_group_id)? {
+        store.add(&CanonicalEntity {
+            entity_type: "unitgroups".to_owned(),
+            internal_id: unit_group_id.clone(),
+            external_id: None,
+            name: Some(format!("Units of {unit_name}")),
+            category_path: Vec::new(),
+            raw: Map::from_iter([(
+                "units".to_owned(),
+                json!([{"name": unit_name, "conversionFactor": 1.0}]),
+            )]),
+        })?;
+    }
+    if !store.contains("flowproperties", &flow_property_id)? {
+        store.add(&CanonicalEntity {
+            entity_type: "flowproperties".to_owned(),
+            internal_id: flow_property_id,
+            external_id: None,
+            name: Some(format!("Amount in {unit_name}")),
+            category_path: Vec::new(),
+            raw: Map::from_iter([
+                ("unitGroupRefId".to_owned(), Value::String(unit_group_id)),
+                (
+                    "unitGroupName".to_owned(),
+                    Value::String(format!("Units of {unit_name}")),
+                ),
+            ]),
+        })?;
+    }
     Ok(())
 }
 

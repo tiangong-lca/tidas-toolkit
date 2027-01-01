@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use tempfile::TempDir;
 use thiserror::Error;
-use tidas_runtime::sha256_hex;
+use tidas_runtime::{StagedDirectoryError, is_portable_component, sha256_hex};
 
 use crate::model::CanonicalEntity;
 
@@ -69,6 +69,12 @@ impl CanonicalStore {
             *self.counts.entry(entity.entity_type.clone()).or_default() += 1;
         }
         Ok(())
+    }
+
+    pub fn contains(&self, entity_type: &str, internal_id: &str) -> Result<bool, StoreError> {
+        validate_file_key("entity_type", entity_type)?;
+        validate_file_key("internal_id", internal_id)?;
+        Ok(self.entity_path(entity_type, internal_id).is_file())
     }
 
     pub fn get(
@@ -158,13 +164,21 @@ impl CanonicalStore {
     }
 
     pub fn begin_process_exchanges(&self, process_id: &str) -> Result<(), StoreError> {
+        self.open_process_exchange_writer(process_id)?.finish()
+    }
+
+    pub fn open_process_exchange_writer(
+        &self,
+        process_id: &str,
+    ) -> Result<ProcessExchangeWriter, StoreError> {
         validate_file_key("process_id", process_id)?;
         let path = self.exchange_path(process_id);
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent)?;
         }
-        BufWriter::new(File::create(path)?).flush()?;
-        Ok(())
+        Ok(ProcessExchangeWriter {
+            writer: BufWriter::new(File::create(path)?),
+        })
     }
 
     pub fn add_process_exchange(
@@ -195,29 +209,61 @@ impl CanonicalStore {
     where
         E: From<StoreError>,
     {
+        self.rewrite_process_exchanges_if_modified(process_id, |exchange| {
+            transform(exchange)?;
+            Ok(true)
+        })
+    }
+
+    pub fn rewrite_process_exchanges_if_modified<E>(
+        &self,
+        process_id: &str,
+        mut transform: impl FnMut(&mut Map<String, Value>) -> Result<bool, E>,
+    ) -> Result<(), E>
+    where
+        E: From<StoreError>,
+    {
         validate_file_key("process_id", process_id).map_err(E::from)?;
         let path = self.exchange_path(process_id);
+        if !path.is_file() {
+            return Ok(());
+        }
         let temporary = path.with_extension("jsonl.tmp");
         let mut writer = BufWriter::new(
             File::create(&temporary)
                 .map_err(StoreError::from)
                 .map_err(E::from)?,
         );
-        for exchange in self.iter_process_exchanges(process_id).map_err(E::from)? {
-            let mut exchange = exchange.map_err(E::from)?;
-            transform(&mut exchange)?;
-            serde_json::to_writer(&mut writer, &exchange)
-                .map_err(StoreError::from)
-                .map_err(E::from)?;
-            writer
-                .write_all(b"\n")
-                .map_err(StoreError::from)
-                .map_err(E::from)?;
+        let mut modified = false;
+        let result = (|| -> Result<(), E> {
+            for exchange in self.iter_process_exchanges(process_id).map_err(E::from)? {
+                let mut exchange = exchange.map_err(E::from)?;
+                if transform(&mut exchange)? {
+                    modified = true;
+                }
+                serde_json::to_writer(&mut writer, &exchange)
+                    .map_err(StoreError::from)
+                    .map_err(E::from)?;
+                writer
+                    .write_all(b"\n")
+                    .map_err(StoreError::from)
+                    .map_err(E::from)?;
+            }
+            writer.flush().map_err(StoreError::from).map_err(E::from)?;
+            Ok(())
+        })();
+        drop(writer);
+        if let Err(error) = result {
+            let _ = fs::remove_file(&temporary);
+            return Err(error);
         }
-        writer.flush().map_err(StoreError::from).map_err(E::from)?;
-        replace_file(&temporary, &path)
-            .map_err(StoreError::from)
-            .map_err(E::from)?;
+        if modified {
+            replace_file(&temporary, &path)
+                .map_err(StoreError::from)
+                .map_err(E::from)?;
+        } else {
+            let _ = fs::remove_file(&temporary);
+        }
         Ok(())
     }
 
@@ -249,6 +295,23 @@ impl CanonicalStore {
             .path()
             .join("exchanges")
             .join(format!("{}.jsonl", key_hash(process_id)))
+    }
+}
+
+pub struct ProcessExchangeWriter {
+    writer: BufWriter<File>,
+}
+
+impl ProcessExchangeWriter {
+    pub fn push(&mut self, exchange: &Map<String, Value>) -> Result<(), StoreError> {
+        serde_json::to_writer(&mut self.writer, exchange)?;
+        self.writer.write_all(b"\n")?;
+        Ok(())
+    }
+
+    pub fn finish(mut self) -> Result<(), StoreError> {
+        self.writer.flush()?;
+        Ok(())
     }
 }
 
@@ -320,11 +383,7 @@ fn validate_key(label: &'static str, value: &str) -> Result<(), StoreError> {
 
 fn validate_file_key(label: &'static str, value: &str) -> Result<(), StoreError> {
     validate_key(label, value)?;
-    if matches!(value, "." | "..")
-        || value
-            .chars()
-            .any(|character| matches!(character, '/' | '\\'))
-    {
+    if !is_portable_component(value) {
         return Err(StoreError::InvalidKey {
             label,
             value: value.to_owned(),
@@ -352,31 +411,12 @@ fn write_json_atomic<T: Serialize>(path: &Path, value: &T) -> Result<(), StoreEr
 }
 
 fn replace_file(source: &Path, target: &Path) -> std::io::Result<()> {
-    if !target.exists() {
-        return fs::rename(source, target);
-    }
-
-    let parent = target.parent().ok_or_else(|| {
-        std::io::Error::new(
-            std::io::ErrorKind::InvalidInput,
-            "canonical store target has no parent",
-        )
-    })?;
-    let backup = tempfile::Builder::new()
-        .prefix(".tidas-import-store-backup-")
-        .tempdir_in(parent)?;
-    let previous = backup.path().join("previous");
-    fs::rename(target, &previous)?;
-    if let Err(commit_error) = fs::rename(source, target) {
-        return match fs::rename(&previous, target) {
-            Ok(()) => Err(commit_error),
-            Err(restore_error) => Err(std::io::Error::other(format!(
-                "failed to replace canonical store file and restore the previous file: \
-                 commit={commit_error}; restore={restore_error}"
-            ))),
-        };
-    }
-    Ok(())
+    tidas_runtime::replace_file(source, target, ".tidas-import-store-backup-").map_err(|error| {
+        match error {
+            StagedDirectoryError::Io(source) => source,
+            other => std::io::Error::other(other.to_string()),
+        }
+    })
 }
 
 fn append_json_line<T: Serialize>(path: &Path, value: &T) -> Result<(), StoreError> {
@@ -600,5 +640,41 @@ mod tests {
             .map(|item| item.unwrap().name.unwrap())
             .collect::<Vec<_>>();
         assert_eq!(names, ["Updated first", "Updated second"]);
+    }
+
+    #[test]
+    fn portable_file_keys_buffered_writer_and_contains_work() {
+        let mut store = CanonicalStore::create(None).unwrap();
+        for bad in ["CON", "a:b", "trailing."] {
+            let invalid = entity(bad, None);
+            assert!(matches!(
+                store.add(&invalid),
+                Err(StoreError::InvalidKey {
+                    label: "internal_id",
+                    ..
+                })
+            ));
+        }
+        assert!(!store.contains("flows", "ok").unwrap());
+        store.add(&entity("ok", None)).unwrap();
+        assert!(store.contains("flows", "ok").unwrap());
+
+        let mut writer = store.open_process_exchange_writer("proc").unwrap();
+        writer
+            .push(&Map::from_iter([("id".to_owned(), Value::from(1))]))
+            .unwrap();
+        writer
+            .push(&Map::from_iter([("id".to_owned(), Value::from(2))]))
+            .unwrap();
+        writer.finish().unwrap();
+        store
+            .rewrite_process_exchanges_if_modified::<StoreError>("proc", |_| Ok(false))
+            .unwrap();
+        let ids = store
+            .iter_process_exchanges("proc")
+            .unwrap()
+            .map(|item| item.unwrap()["id"].as_i64().unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(ids, [1, 2]);
     }
 }

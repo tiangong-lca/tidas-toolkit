@@ -5,7 +5,9 @@ use thiserror::Error;
 use tidas_runtime::{CancellationToken, MemoryBudget, RuntimeError};
 
 use crate::adapters::{AdapterContext, AdapterError, adapter_for};
-use crate::detect::{DetectionError, DetectionRequest, SourceFormat, detect_format};
+use crate::detect::{
+    DetectionError, DetectionRequest, SourceFormat, detect_format_with_cancellation,
+};
 use crate::normalization::normalize_flow;
 use crate::report::{
     ImportIssue, ImportReportV1, IssueSeverity, IssueSink, IssueSinkError, IssueSpool,
@@ -38,9 +40,16 @@ pub fn parse_external_source<W: Write>(
     if request.max_issue_bytes == 0 {
         return Err(ImportCoreError::ZeroIssueLimit);
     }
-    let detected = detect_format(&DetectionRequest {
-        source: request.source.to_path_buf(),
-        requested_format: request.requested_format,
+    let detected = detect_format_with_cancellation(
+        &DetectionRequest {
+            source: request.source.to_path_buf(),
+            requested_format: request.requested_format,
+        },
+        request.cancellation,
+    )
+    .map_err(|error| match error {
+        DetectionError::Runtime(runtime) => ImportCoreError::Runtime(runtime),
+        other => ImportCoreError::Detection(other),
     })?;
     match detected.format {
         SourceFormat::UnsupportedZolca => {
@@ -65,7 +74,7 @@ pub fn parse_external_source<W: Write>(
         &mut store,
         &mut issues,
     )?;
-    record_elementary_taxonomy_fallbacks(&store, &mut issues)?;
+    record_elementary_taxonomy_fallbacks(&store, request.cancellation, &mut issues)?;
     record_annual_gaps(&store, request.cancellation, &mut issues)?;
     let (issue_writer, issue_spool) = issues.finish()?;
     let mut report = ImportReportV1::new(
@@ -115,9 +124,11 @@ fn record_annual_gaps<W: Write>(
 
 fn record_elementary_taxonomy_fallbacks<W: Write>(
     store: &CanonicalStore,
+    cancellation: &CancellationToken,
     issues: &mut IssueSpool<W>,
 ) -> Result<(), ImportCoreError> {
     for flow in store.iter_type("flows")? {
+        cancellation.check()?;
         let flow = flow?;
         let Ok(normalized) = normalize_flow(&flow) else {
             continue;

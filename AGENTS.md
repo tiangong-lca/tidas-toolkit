@@ -34,8 +34,8 @@ checkPaths:
   - .github/actions/native-xml/**
   - .githooks/pre-push
 lastReviewedAt: 2027-01-01
-lastReviewedCommit: 35d937d137cc61d28ae0d77555d709bf241630ef
-lastReviewedNote: "Issue #369: Removed unused libxslt native dependency across Cargo, vcpkg, tidas-xml, tidas-dist, CI/release workflows, and docs while keeping bundled eILCD stylesheets; hardened tidas-conversion, tidas-validation, tidas-rulesets, tidas-contracts, and tidas-runtime."
+lastReviewedCommit: 496be0e18c3fb195d68c678764f84da72fbf51c4
+lastReviewedNote: "Issue #371: Hardened tidas-import format detection, 512 MiB streaming flow writes, buffered spool I/O, EcoSpold 2 flow UUID/compartment parsing, bundle traversal/dependency completeness, SimaPro CSV/openLCA XLSX/JSON-LD adapters, and writer CJK/version/percentage handling."
 related:
   - .docpact/config.yaml
   - docs/agents/repo-architecture.md

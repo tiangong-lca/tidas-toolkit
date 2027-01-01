@@ -1,8 +1,9 @@
 use std::collections::BTreeMap;
 use std::str::FromStr;
 
-use bigdecimal::BigDecimal;
+use bigdecimal::{BigDecimal, RoundingMode};
 use serde_json::{Map, Value, json};
+use tidas_runtime::MemoryReservation;
 
 use super::{AdapterContext, AdapterError};
 use crate::normalization::{
@@ -11,6 +12,8 @@ use crate::normalization::{
 };
 use crate::report::{ImportIssue, IssueSeverity, IssueSink};
 use crate::store::CanonicalStore;
+
+const DIVISION_PRECISION_DIGITS: u64 = 34;
 
 #[derive(Clone)]
 struct UnitRecord {
@@ -32,6 +35,11 @@ struct FlowRecord {
     reference_property_name: Option<String>,
 }
 
+struct FlowDirectionInfo {
+    flow_type: FlowDatasetType,
+    elementary_root: Option<String>,
+}
+
 #[derive(Default)]
 struct Indexes {
     units: BTreeMap<String, UnitRecord>,
@@ -39,6 +47,7 @@ struct Indexes {
     property_groups: BTreeMap<String, String>,
     group_properties: BTreeMap<String, Vec<String>>,
     flows: BTreeMap<String, FlowRecord>,
+    flow_directions: BTreeMap<String, FlowDirectionInfo>,
 }
 
 #[derive(Default)]
@@ -52,63 +61,6 @@ struct Stats {
     unresolved_samples: Vec<Value>,
 }
 
-pub(super) fn normalize_exchange_amounts(
-    context: &AdapterContext<'_>,
-    store: &CanonicalStore,
-    issues: &mut dyn IssueSink,
-) -> Result<(), AdapterError> {
-    let indexes = build_indexes(context, store)?;
-    let mut stats = Stats::default();
-    for process_id in store.iter_type_ids("processes")? {
-        context.cancellation.check()?;
-        let process_id = process_id?;
-        store.rewrite_process_exchanges::<AdapterError>(&process_id, |exchange| {
-            context.cancellation.check()?;
-            stats.scanned = stats.scanned.saturating_add(1);
-            match normalize_exchange(exchange, &indexes) {
-                Outcome::NoUnitInfo => {
-                    stats.no_unit_info = stats.no_unit_info.saturating_add(1);
-                }
-                Outcome::AlreadyReference => {
-                    stats.already_reference = stats.already_reference.saturating_add(1);
-                }
-                Outcome::Normalized {
-                    cross_property: true,
-                } => {
-                    stats.normalized_cross_property =
-                        stats.normalized_cross_property.saturating_add(1);
-                }
-                Outcome::Normalized {
-                    cross_property: false,
-                } => {
-                    stats.normalized_same_property =
-                        stats.normalized_same_property.saturating_add(1);
-                }
-                Outcome::Unresolved(reason) => {
-                    *stats.unresolved.entry(reason.to_owned()).or_default() += 1;
-                    if stats.unresolved_samples.len() < 20 {
-                        stats.unresolved_samples.push(json!({
-                            "process_id": process_id,
-                            "internalId": exchange.get("internalId").cloned().unwrap_or(Value::Null),
-                            "unitId": exchange.get("unitId").cloned().unwrap_or(Value::Null),
-                            "unitName": exchange.get("unitName").cloned().unwrap_or(Value::Null),
-                            "reason": reason,
-                        }));
-                    }
-                }
-            }
-            Ok(())
-        })?;
-    }
-    emit_issues(&stats, issues)?;
-    Ok(())
-}
-
-struct FlowDirectionInfo {
-    flow_type: FlowDatasetType,
-    elementary_root: Option<String>,
-}
-
 #[derive(Default)]
 struct DirectionAvoidedStats {
     avoided_normalized: u64,
@@ -119,50 +71,70 @@ struct DirectionAvoidedStats {
     elementary_samples: Vec<Value>,
 }
 
-pub(super) fn normalize_exchange_directions_and_avoided(
+pub(super) fn normalize_exchanges(
     context: &AdapterContext<'_>,
     store: &CanonicalStore,
     issues: &mut dyn IssueSink,
 ) -> Result<(), AdapterError> {
-    let flow_info = build_flow_direction_index(context, store)?;
-    let mut stats = DirectionAvoidedStats::default();
+    let (indexes, _reservation) = build_indexes(context, store)?;
+    let mut amount_stats = Stats::default();
+    let mut direction_stats = DirectionAvoidedStats::default();
     for process_id in store.iter_type_ids("processes")? {
         context.cancellation.check()?;
         let process_id = process_id?;
-        store.rewrite_process_exchanges::<AdapterError>(&process_id, |exchange| {
+        store.rewrite_process_exchanges_if_modified::<AdapterError>(&process_id, |exchange| {
             context.cancellation.check()?;
-            normalize_exchange_direction_and_avoided(&process_id, exchange, &flow_info, &mut stats);
-            Ok(())
+            amount_stats.scanned = amount_stats.scanned.saturating_add(1);
+            let amount_changed = match normalize_exchange(exchange, &indexes) {
+                Outcome::NoUnitInfo => {
+                    amount_stats.no_unit_info = amount_stats.no_unit_info.saturating_add(1);
+                    false
+                }
+                Outcome::AlreadyReference => {
+                    amount_stats.already_reference =
+                        amount_stats.already_reference.saturating_add(1);
+                    false
+                }
+                Outcome::Normalized {
+                    cross_property: true,
+                } => {
+                    amount_stats.normalized_cross_property =
+                        amount_stats.normalized_cross_property.saturating_add(1);
+                    true
+                }
+                Outcome::Normalized {
+                    cross_property: false,
+                } => {
+                    amount_stats.normalized_same_property =
+                        amount_stats.normalized_same_property.saturating_add(1);
+                    true
+                }
+                Outcome::Unresolved(reason) => {
+                    *amount_stats.unresolved.entry(reason.to_owned()).or_default() += 1;
+                    if amount_stats.unresolved_samples.len() < 20 {
+                        amount_stats.unresolved_samples.push(json!({
+                            "process_id": process_id,
+                            "internalId": exchange.get("internalId").cloned().unwrap_or(Value::Null),
+                            "unitId": exchange.get("unitId").cloned().unwrap_or(Value::Null),
+                            "unitName": exchange.get("unitName").cloned().unwrap_or(Value::Null),
+                            "reason": reason,
+                        }));
+                    }
+                    false
+                }
+            };
+            let direction_changed = normalize_exchange_direction_and_avoided(
+                &process_id,
+                exchange,
+                &indexes.flow_directions,
+                &mut direction_stats,
+            );
+            Ok(amount_changed || direction_changed)
         })?;
     }
-    emit_direction_and_avoided_issues(&stats, issues)?;
+    emit_issues(&amount_stats, issues)?;
+    emit_direction_and_avoided_issues(&direction_stats, issues)?;
     Ok(())
-}
-
-fn build_flow_direction_index(
-    context: &AdapterContext<'_>,
-    store: &CanonicalStore,
-) -> Result<BTreeMap<String, FlowDirectionInfo>, AdapterError> {
-    let mut index = BTreeMap::new();
-    for flow in store.iter_type("flows")? {
-        context.cancellation.check()?;
-        let flow = flow?;
-        let flow_type =
-            FlowDatasetType::from_source(flow.raw.get("flowType").and_then(Value::as_str));
-        let elementary_root = if flow_type == FlowDatasetType::Elementary {
-            elementary_root_category(&flow)
-        } else {
-            None
-        };
-        index.insert(
-            flow.internal_id,
-            FlowDirectionInfo {
-                flow_type,
-                elementary_root,
-            },
-        );
-    }
-    Ok(index)
 }
 
 fn normalize_exchange_direction_and_avoided(
@@ -170,7 +142,7 @@ fn normalize_exchange_direction_and_avoided(
     exchange: &mut Map<String, Value>,
     flow_info: &BTreeMap<String, FlowDirectionInfo>,
     stats: &mut DirectionAvoidedStats,
-) {
+) -> bool {
     let flow_record = string(exchange.get("flowRefId")).and_then(|id| flow_info.get(id));
     let flow_type = flow_record.map_or_else(
         || {
@@ -189,17 +161,17 @@ fn normalize_exchange_direction_and_avoided(
         .and_then(Value::as_bool)
         .unwrap_or(false);
     if is_avoided && flow_type != FlowDatasetType::Elementary {
-        apply_avoided_normalization(process_id, exchange, flow_type, stats);
-        return;
+        return apply_avoided_normalization(process_id, exchange, flow_type, stats);
     }
     if flow_type == FlowDatasetType::Elementary {
         let root_id = flow_record
             .and_then(|info| info.elementary_root.clone())
             .or_else(|| inline_elementary_root(exchange));
         if let Some(root_id) = root_id {
-            apply_elementary_direction_normalization(process_id, exchange, &root_id, stats);
+            return apply_elementary_direction_normalization(process_id, exchange, &root_id, stats);
         }
     }
+    false
 }
 
 fn inline_elementary_root(exchange: &Map<String, Value>) -> Option<String> {
@@ -217,21 +189,21 @@ fn apply_avoided_normalization(
     exchange: &mut Map<String, Value>,
     flow_type: FlowDatasetType,
     stats: &mut DirectionAvoidedStats,
-) {
+) -> bool {
     if exchange
         .get("avoidedProductApplied")
         .and_then(Value::as_bool)
         .unwrap_or(false)
     {
-        return;
+        return false;
     }
     let Some(raw_amount) = amount_string(exchange.get("amount")) else {
         stats.avoided_unresolved = stats.avoided_unresolved.saturating_add(1);
-        return;
+        return false;
     };
     let Some(negated) = negate_decimal_text(&raw_amount) else {
         stats.avoided_unresolved = stats.avoided_unresolved.saturating_add(1);
-        return;
+        return false;
     };
     let source_is_input = exchange
         .get("isInput")
@@ -264,6 +236,7 @@ fn apply_avoided_normalization(
             "canonicalDirection": direction_label(canonical_is_input),
         }));
     }
+    true
 }
 
 fn apply_elementary_direction_normalization(
@@ -271,28 +244,28 @@ fn apply_elementary_direction_normalization(
     exchange: &mut Map<String, Value>,
     root_id: &str,
     stats: &mut DirectionAvoidedStats,
-) {
+) -> bool {
     let canonical_is_input = match root_id {
         "1" => false,
         "2" => true,
-        _ => return,
+        _ => return false,
     };
     let source_is_input = exchange
         .get("isInput")
         .and_then(Value::as_bool)
         .unwrap_or(false);
     if source_is_input == canonical_is_input {
-        return;
+        return false;
     }
     let Some(raw_amount) = amount_string(exchange.get("amount")) else {
         stats.elementary_direction_unresolved =
             stats.elementary_direction_unresolved.saturating_add(1);
-        return;
+        return false;
     };
     let Some(negated) = negate_decimal_text(&raw_amount) else {
         stats.elementary_direction_unresolved =
             stats.elementary_direction_unresolved.saturating_add(1);
-        return;
+        return false;
     };
     if !exchange.contains_key("sourceAmount") {
         exchange.insert("sourceAmount".to_owned(), Value::String(raw_amount));
@@ -320,6 +293,7 @@ fn apply_elementary_direction_normalization(
             "canonicalDirection": direction_label(canonical_is_input),
         }));
     }
+    true
 }
 
 fn emit_direction_and_avoided_issues(
@@ -472,7 +446,8 @@ fn normalize_exchange(exchange: &mut Map<String, Value>, indexes: &Indexes) -> O
     let Some(target) = indexes.group_references.get(target_group_id) else {
         return Outcome::Unresolved("missing_reference_unit");
     };
-    let factor = (&unit.factor * reference_factor) / property_factor;
+    let factor =
+        ((&unit.factor * reference_factor) / property_factor).with_prec(DIVISION_PRECISION_DIGITS);
     if factor == 1 {
         return Outcome::AlreadyReference;
     }
@@ -487,7 +462,9 @@ fn normalize_exchange(exchange: &mut Map<String, Value>, indexes: &Indexes) -> O
     preserve(exchange, "flowPropertyName", "sourceFlowPropertyName");
     exchange.insert(
         "amount".to_owned(),
-        Value::String(decimal_text(&(amount * &factor))),
+        Value::String(decimal_text(
+            &(amount * &factor).with_prec(DIVISION_PRECISION_DIGITS),
+        )),
     );
     match &target.unit_id {
         Some(id) => {
@@ -515,14 +492,7 @@ fn normalize_exchange(exchange: &mut Map<String, Value>, indexes: &Indexes) -> O
             }
         }
     }
-    for key in ["minimumAmount", "maximumAmount"] {
-        if let Some(bound) = decimal(exchange.get(key)) {
-            exchange.insert(
-                key.to_owned(),
-                Value::String(decimal_text(&(bound * &factor))),
-            );
-        }
-    }
+    rescale_exchange_bounds_and_uncertainty(exchange, &factor);
     exchange.insert(
         "amountNormalization".to_owned(),
         json!({
@@ -534,6 +504,40 @@ fn normalize_exchange(exchange: &mut Map<String, Value>, indexes: &Indexes) -> O
         }),
     );
     Outcome::Normalized { cross_property }
+}
+
+fn rescale_exchange_bounds_and_uncertainty(exchange: &mut Map<String, Value>, factor: &BigDecimal) {
+    for key in ["minimumAmount", "maximumAmount"] {
+        if let Some(bound) = decimal(exchange.get(key)) {
+            exchange.insert(
+                key.to_owned(),
+                Value::String(decimal_text(
+                    &(bound * factor).with_prec(DIVISION_PRECISION_DIGITS),
+                )),
+            );
+        }
+    }
+    if exchange
+        .get("uncertaintyDistributionType")
+        .and_then(Value::as_str)
+        == Some("normal")
+        && let Some(dispersion) = decimal(exchange.get("relativeStandardDeviation95In"))
+    {
+        preserve(
+            exchange,
+            "relativeStandardDeviation95In",
+            "sourceRelativeStandardDeviation95In",
+        );
+        let scaled = (dispersion * factor.abs()).with_scale_round(3, RoundingMode::HalfEven);
+        if (BigDecimal::from(0)..=BigDecimal::from(100)).contains(&scaled) {
+            exchange.insert(
+                "relativeStandardDeviation95In".to_owned(),
+                Value::String(plain_decimal_text(&scaled)),
+            );
+        } else {
+            exchange.remove("relativeStandardDeviation95In");
+        }
+    }
 }
 
 fn exchange_property<'a>(
@@ -560,18 +564,20 @@ fn exchange_property<'a>(
 fn build_indexes(
     context: &AdapterContext<'_>,
     store: &CanonicalStore,
-) -> Result<Indexes, AdapterError> {
+) -> Result<(Indexes, MemoryReservation), AdapterError> {
     let mut indexes = Indexes::default();
-    add_unit_indexes(context, store, &mut indexes)?;
-    add_property_indexes(context, store, &mut indexes)?;
-    add_flow_indexes(context, store, &mut indexes)?;
-    Ok(indexes)
+    let mut reservation = context.memory_budget.reserve(0)?;
+    add_unit_indexes(context, store, &mut indexes, &mut reservation)?;
+    add_property_indexes(context, store, &mut indexes, &mut reservation)?;
+    add_flow_indexes(context, store, &mut indexes, &mut reservation)?;
+    Ok((indexes, reservation))
 }
 
 fn add_unit_indexes(
     context: &AdapterContext<'_>,
     store: &CanonicalStore,
     indexes: &mut Indexes,
+    reservation: &mut MemoryReservation,
 ) -> Result<(), AdapterError> {
     for group in store.iter_type("unitgroups")? {
         context.cancellation.check()?;
@@ -596,6 +602,16 @@ fn add_unit_indexes(
         if let Some(reference) = reference
             && let Some(name) = object_name(reference)
         {
+            reservation.reserve_additional(
+                u64::try_from(
+                    group
+                        .internal_id
+                        .len()
+                        .saturating_add(name.len())
+                        .saturating_add(96),
+                )
+                .unwrap_or(u64::MAX),
+            )?;
             indexes.group_references.insert(
                 group.internal_id.clone(),
                 GroupReference {
@@ -611,6 +627,14 @@ fn add_unit_indexes(
             let Some(factor) = decimal(unit.get("conversionFactor")) else {
                 continue;
             };
+            reservation.reserve_additional(
+                u64::try_from(
+                    id.len()
+                        .saturating_add(group.internal_id.len())
+                        .saturating_add(128),
+                )
+                .unwrap_or(u64::MAX),
+            )?;
             indexes.units.insert(
                 id.to_owned(),
                 UnitRecord {
@@ -628,6 +652,7 @@ fn add_property_indexes(
     context: &AdapterContext<'_>,
     store: &CanonicalStore,
     indexes: &mut Indexes,
+    reservation: &mut MemoryReservation,
 ) -> Result<(), AdapterError> {
     for property in store.iter_type("flowproperties")? {
         context.cancellation.check()?;
@@ -635,6 +660,17 @@ fn add_property_indexes(
         let Some(group_id) = string(property.raw.get("unitGroupRefId")) else {
             continue;
         };
+        reservation.reserve_additional(
+            u64::try_from(
+                property
+                    .internal_id
+                    .len()
+                    .saturating_mul(2)
+                    .saturating_add(group_id.len())
+                    .saturating_add(96),
+            )
+            .unwrap_or(u64::MAX),
+        )?;
         indexes
             .property_groups
             .insert(property.internal_id.clone(), group_id.to_owned());
@@ -651,10 +687,28 @@ fn add_flow_indexes(
     context: &AdapterContext<'_>,
     store: &CanonicalStore,
     indexes: &mut Indexes,
+    reservation: &mut MemoryReservation,
 ) -> Result<(), AdapterError> {
     for flow in store.iter_type("flows")? {
         context.cancellation.check()?;
         let flow = flow?;
+        let flow_type =
+            FlowDatasetType::from_source(flow.raw.get("flowType").and_then(Value::as_str));
+        let elementary_root = if flow_type == FlowDatasetType::Elementary {
+            elementary_root_category(&flow)
+        } else {
+            None
+        };
+        reservation.reserve_additional(
+            u64::try_from(flow.internal_id.len().saturating_add(64)).unwrap_or(u64::MAX),
+        )?;
+        indexes.flow_directions.insert(
+            flow.internal_id.clone(),
+            FlowDirectionInfo {
+                flow_type,
+                elementary_root,
+            },
+        );
         let Some(entries) = flow.raw.get("flowProperties").and_then(Value::as_array) else {
             continue;
         };
@@ -688,6 +742,16 @@ fn add_flow_indexes(
         let Some((reference_property_id, reference_property_name)) = reference.or(first) else {
             continue;
         };
+        reservation.reserve_additional(
+            u64::try_from(
+                flow.internal_id
+                    .len()
+                    .saturating_add(reference_property_id.len())
+                    .saturating_add(factors.len().saturating_mul(96))
+                    .saturating_add(96),
+            )
+            .unwrap_or(u64::MAX),
+        )?;
         indexes.flows.insert(
             flow.internal_id,
             FlowRecord {
@@ -716,6 +780,20 @@ fn decimal(value: Option<&Value>) -> Option<BigDecimal> {
 
 fn decimal_text(value: &BigDecimal) -> String {
     value.normalized().to_string()
+}
+
+fn plain_decimal_text(value: &BigDecimal) -> String {
+    let text = value.to_plain_string();
+    let trimmed = if text.contains('.') {
+        text.trim_end_matches('0').trim_end_matches('.')
+    } else {
+        text.as_str()
+    };
+    if trimmed.is_empty() || trimmed == "-0" {
+        "0".to_owned()
+    } else {
+        trimmed.to_owned()
+    }
 }
 
 fn string(value: Option<&Value>) -> Option<&str> {
@@ -768,7 +846,7 @@ mod tests {
             max_entry_bytes: 1024,
         };
         let mut issues = IssueSpool::new(Vec::new(), 64 * 1024);
-        normalize_exchange_amounts(&context, &store, &mut issues).unwrap();
+        normalize_exchanges(&context, &store, &mut issues).unwrap();
         let (issue_bytes, summary) = issues.finish().unwrap();
         let values = store
             .iter_process_exchanges(PROCESS)
@@ -777,6 +855,7 @@ mod tests {
             .unwrap();
 
         assert_normalized_values(&values);
+        assert_eq!(memory_budget.used(), 0);
         assert_eq!(summary.warning_count, 2);
         let issue_text = String::from_utf8(issue_bytes).unwrap();
         assert!(issue_text.contains("exchange_amounts_normalized_to_reference_units"));
@@ -815,7 +894,7 @@ mod tests {
             max_entry_bytes: 1024,
         };
         let mut issues = IssueSpool::new(Vec::new(), 64 * 1024);
-        let error = normalize_exchange_amounts(&context, &store, &mut issues).unwrap_err();
+        let error = normalize_exchanges(&context, &store, &mut issues).unwrap_err();
         assert!(matches!(
             error,
             AdapterError::Runtime(tidas_runtime::RuntimeError::Cancelled)
@@ -830,10 +909,36 @@ mod tests {
     }
 
     #[test]
-    fn direction_and_avoided_normalization_aborts_cleanly_when_cancelled() {
-        let store = normalization_fixture();
+    fn normal_uncertainty_rescales_linearly_and_repeating_division_is_precision_bounded() {
+        let mut store = normalization_fixture();
+        // Add a flow with property factor 3 so 1/3 triggers repeating division.
+        let third_flow = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+        add_flow(
+            &mut store,
+            third_flow,
+            vec![
+                (MASS_PROPERTY, "Mass", "1", true),
+                (ENERGY_PROPERTY, "Energy", "3", false),
+            ],
+        );
+        let mut writer = store.open_process_exchange_writer(PROCESS).unwrap();
+        let mut normal_ex = exchange(1, STEEL, "500", GRAM, "g", MASS_PROPERTY);
+        normal_ex.insert("uncertaintyDistributionType".to_owned(), json!("normal"));
+        normal_ex.insert("relativeStandardDeviation95In".to_owned(), json!("20.000"));
+        writer.push(&normal_ex).unwrap();
+        let mut lognorm_ex = exchange(2, STEEL, "500", GRAM, "g", MASS_PROPERTY);
+        lognorm_ex.insert(
+            "uncertaintyDistributionType".to_owned(),
+            json!("log-normal"),
+        );
+        lognorm_ex.insert("relativeStandardDeviation95In".to_owned(), json!("1.25"));
+        writer.push(&lognorm_ex).unwrap();
+        writer
+            .push(&exchange(3, third_flow, "1", MJ, "MJ", ENERGY_PROPERTY))
+            .unwrap();
+        writer.finish().unwrap();
+
         let cancellation = CancellationToken::default();
-        cancellation.cancel();
         let memory_budget = MemoryBudget::new(4 * 1024 * 1024);
         let context = AdapterContext {
             source: Path::new("fixture"),
@@ -842,12 +947,22 @@ mod tests {
             max_entry_bytes: 1024,
         };
         let mut issues = IssueSpool::new(Vec::new(), 64 * 1024);
-        let error =
-            normalize_exchange_directions_and_avoided(&context, &store, &mut issues).unwrap_err();
-        assert!(matches!(
-            error,
-            AdapterError::Runtime(tidas_runtime::RuntimeError::Cancelled)
-        ));
+        normalize_exchanges(&context, &store, &mut issues).unwrap();
+        let values = store
+            .iter_process_exchanges(PROCESS)
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+        assert_eq!(values[0]["relativeStandardDeviation95In"], "0.02");
+        assert_eq!(values[0]["sourceRelativeStandardDeviation95In"], "20.000");
+        assert_eq!(values[1]["relativeStandardDeviation95In"], "1.25");
+        let third_amount = values[2]["amount"].as_str().unwrap();
+        assert!(third_amount.starts_with("0.3333333333"));
+        assert!(
+            third_amount.len() <= 40,
+            "unbounded precision: {third_amount}"
+        );
+        assert_eq!(memory_budget.used(), 0);
     }
 
     fn normalization_fixture() -> CanonicalStore {

@@ -31,8 +31,8 @@ checkPaths:
   - .githooks/pre-push
   - scripts/**
 lastReviewedAt: 2027-01-01
-lastReviewedCommit: 35d937d137cc61d28ae0d77555d709bf241630ef
-lastReviewedNote: "Issue #369: Updated Windows vcpkg notes for libxml2-only toolchain and verified XML depth/order, field-level recovery, empty/whitespace/attribute roundtrip, CAS check digit, DOCTYPE/CDATA CAS, array classifications, root spool rejection, and native-cache regressions with full workspace tests and crates.io qualification."
+lastReviewedCommit: 496be0e18c3fb195d68c678764f84da72fbf51c4
+lastReviewedNote: "Issue #371: Reviewed validation guide after adding tidas-import regressions covering multi-xmlns/large-JSON detection, portable spool keys, 2,000-process/5,000-flow tight-budget streaming, EcoSpold 2 exchange flow UUIDs & compartments, bundle traversal/dependency completeness, SimaPro CSV, openLCA XLSX/JSON-LD, and percentage/CJK/version formatting."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
