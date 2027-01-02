@@ -206,21 +206,75 @@ fn decimal_parts(value: Option<&Value>) -> Option<DecimalParts> {
     })
 }
 
+fn format_ecma_f64(value: f64) -> String {
+    if !value.is_finite() {
+        return value.to_string();
+    }
+    if value == 0.0 {
+        return "0".to_owned();
+    }
+    let negative = value.is_sign_negative();
+    let abs = value.abs();
+    let raw = serde_json::to_string(&abs).expect("finite f64 JSON serialization");
+    let (mantissa, raw_exp) = match raw.split_once(['e', 'E']) {
+        Some((m, e)) => (m, e.parse::<i32>().expect("exponent")),
+        None => (raw.as_str(), 0),
+    };
+    let (int_part, frac_part) = match mantissa.split_once('.') {
+        Some((i, f)) => (i, f),
+        None => (mantissa, ""),
+    };
+    let combined = format!("{int_part}{frac_part}");
+    let trimmed_leading = combined.trim_start_matches('0');
+    let leading_zeros =
+        i32::try_from(combined.len() - trimmed_leading.len()).expect("finite float length");
+    let digits = trimmed_leading.trim_end_matches('0');
+    let k = i32::try_from(digits.len()).expect("finite float digits");
+    let int_len = i32::try_from(int_part.len()).expect("finite float int length");
+    let n = raw_exp + int_len - leading_zeros;
+    let mut out = String::new();
+    if negative {
+        out.push('-');
+    }
+    if k <= n && n <= 21 {
+        out.push_str(digits);
+        for _ in 0..(n - k) {
+            out.push('0');
+        }
+    } else if 0 < n && n <= 21 {
+        let split = usize::try_from(n).expect("positive decimal point position");
+        out.push_str(&digits[..split]);
+        out.push('.');
+        out.push_str(&digits[split..]);
+    } else if -6 < n && n <= 0 {
+        out.push_str("0.");
+        for _ in 0..(-n) {
+            out.push('0');
+        }
+        out.push_str(digits);
+    } else {
+        let e = n - 1;
+        if k == 1 {
+            out.push_str(digits);
+        } else {
+            out.push_str(&digits[..1]);
+            out.push('.');
+            out.push_str(&digits[1..]);
+        }
+        out.push('e');
+        if e >= 0 {
+            out.push('+');
+            out.push_str(&e.to_string());
+        } else {
+            out.push_str(&e.to_string());
+        }
+    }
+    out
+}
+
 fn js_number_string(n: &serde_json::Number) -> String {
-    if let Some(i) = n.as_i64() {
-        return i.to_string();
-    }
-    if let Some(u) = n.as_u64() {
-        return u.to_string();
-    }
     if let Some(f) = n.as_f64() {
-        if f == 0.0 {
-            return "0".to_owned();
-        }
-        if f.fract() == 0.0 && f.abs() < 1e21 {
-            return format!("{f:.0}");
-        }
-        return f.to_string();
+        return format_ecma_f64(f);
     }
     n.to_string()
 }

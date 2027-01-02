@@ -246,6 +246,20 @@ impl TidasValidator {
                 );
                 add_truncation_context("required_property", &bounded, &mut issue.context);
             }
+            if let ValidationErrorKind::Type { kind } = error.kind() {
+                let expected = match kind {
+                    jsonschema::error::TypeKind::Single(ty) => ty.to_string(),
+                    jsonschema::error::TypeKind::Multiple(tys) => {
+                        let mut parts: Vec<String> =
+                            tys.into_iter().map(|t| t.to_string()).collect();
+                        parts.sort();
+                        parts.join(" | ")
+                    }
+                };
+                issue
+                    .context
+                    .insert("expected_type".to_owned(), Value::String(expected));
+            }
             add_instance_context(error.instance(), &mut issue.context);
             add_truncation_context("location", &bounded_location, &mut issue.context);
             add_truncation_context("diagnostic", &bounded_message, &mut issue.context);

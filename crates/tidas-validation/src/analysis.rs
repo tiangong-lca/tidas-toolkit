@@ -59,9 +59,6 @@ fn collect_duplicate_language_issues(
     match value {
         Value::Object(map) => {
             for (key, child) in map {
-                if key == "functionalUnitOrOther" {
-                    continue;
-                }
                 path.push(Value::String(key.clone()));
                 collect_duplicate_language_issues(child, path, issues, duplicate_array_paths);
                 path.pop();
@@ -188,12 +185,41 @@ fn validate_single_schema(category: TidasCategory, document: &Value) -> Result<V
         if let Some(req) = raw_issue.context.get("required_property") {
             params.insert("requiredProperty".to_owned(), req.clone());
         }
-        issues.push(json!({
-            "code": raw_issue.issue_code,
-            "path": path,
-            "message": raw_issue.message,
-            "params": Value::Object(params),
-        }));
+        let mut issue_obj = Map::new();
+        match keyword {
+            "type" => {
+                issue_obj.insert("code".to_owned(), Value::String("invalid_type".to_owned()));
+                let expected = raw_issue
+                    .context
+                    .get("expected_type")
+                    .and_then(Value::as_str);
+                let received = raw_issue
+                    .context
+                    .get("instance_type")
+                    .and_then(Value::as_str);
+                if let Some(exp) = expected {
+                    issue_obj.insert("expected".to_owned(), Value::String(exp.to_owned()));
+                }
+                let message = match (expected, received) {
+                    (Some(exp), Some(rec)) => {
+                        format!("Invalid input: expected {exp}, received {rec}")
+                    }
+                    _ => raw_issue.message.clone(),
+                };
+                issue_obj.insert("message".to_owned(), Value::String(message));
+            }
+            "enum" => {
+                issue_obj.insert("code".to_owned(), Value::String("invalid_value".to_owned()));
+                issue_obj.insert("message".to_owned(), Value::String(raw_issue.message));
+            }
+            _ => {
+                issue_obj.insert("code".to_owned(), Value::String(raw_issue.issue_code));
+                issue_obj.insert("message".to_owned(), Value::String(raw_issue.message));
+            }
+        }
+        issue_obj.insert("path".to_owned(), Value::Array(path));
+        issue_obj.insert("params".to_owned(), Value::Object(params));
+        issues.push(Value::Object(issue_obj));
     }
 
     if category == TidasCategory::Processes {
@@ -520,33 +546,49 @@ fn run_validate_document_bundle_op(request: &Map<String, Value>) -> Result<Value
             "schema".to_owned(),
             validate_single_schema(category, document)?,
         );
-        if obj
-            .get("runProcessSemantics")
-            .and_then(Value::as_bool)
-            .unwrap_or(false)
-            && category == TidasCategory::Processes
-        {
+        let run_semantics = match obj.get("runProcessSemantics") {
+            None => false,
+            Some(Value::Bool(b)) => *b,
+            Some(_) => {
+                return Err(format!(
+                    "items[{idx}].runProcessSemantics must be a boolean"
+                ));
+            }
+        };
+        if run_semantics && category == TidasCategory::Processes {
             let sem = analyze_process_semantics_indexed(document, &flow_index);
             entry.insert(
                 "processSemantics".to_owned(),
                 serde_json::to_value(sem).map_err(|err| err.to_string())?,
             );
         }
-        if obj
-            .get("runProcessFlowReferences")
-            .and_then(Value::as_bool)
-            .unwrap_or(false)
-            && category == TidasCategory::Processes
-        {
+        let run_flow_refs = match obj.get("runProcessFlowReferences") {
+            None => false,
+            Some(Value::Bool(b)) => *b,
+            Some(_) => {
+                return Err(format!(
+                    "items[{idx}].runProcessFlowReferences must be a boolean"
+                ));
+            }
+        };
+        if run_flow_refs && category == TidasCategory::Processes {
             let refs = analyze_process_flow_references(document, &flow_name_evidence);
             entry.insert(
                 "processFlowReferences".to_owned(),
                 serde_json::to_value(refs).map_err(|err| err.to_string())?,
             );
         }
-        if let Some(triage_spec) = obj.get("inventoryTriage").and_then(Value::as_object) {
-            let triage_val = run_bundle_triage(idx, triage_spec, document, shared_refs)?;
-            entry.insert("inventoryTriage".to_owned(), triage_val);
+        match obj.get("inventoryTriage") {
+            None | Some(Value::Null) => {}
+            Some(Value::Object(triage_spec)) => {
+                let triage_val = run_bundle_triage(idx, triage_spec, document, shared_refs)?;
+                entry.insert("inventoryTriage".to_owned(), triage_val);
+            }
+            Some(_) => {
+                return Err(format!(
+                    "items[{idx}].inventoryTriage must be a JSON object"
+                ));
+            }
         }
         results.push(Value::Object(entry));
     }

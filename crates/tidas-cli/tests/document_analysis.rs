@@ -119,15 +119,65 @@ fn contract_pack_and_schema_validation_work_over_stdin() {
                     "@xml:lang"
                 ])
     }));
-    assert!(!issues.iter().any(|i| {
+    assert!(issues.iter().any(|i| {
         i["code"] == "duplicate_language_entry"
-            && i["path"].to_string().contains("functionalUnitOrOther")
+            && i["path"]
+                == json!([
+                    "processDataSet",
+                    "processInformation",
+                    "quantitativeReference",
+                    "functionalUnitOrOther",
+                    1,
+                    "@xml:lang"
+                ])
     }));
     assert!(
         issues
             .iter()
             .any(|i| i["code"] == "process_exchange_amount_conflict")
     );
+}
+
+#[test]
+fn schema_type_error_and_mistyped_bundle_options_are_handled() {
+    // Schema type error emits Zod-compatible `invalid_type` with `expected`.
+    let bad_type = json!({
+        "processDataSet": {
+            "exchanges": {
+                "exchange": [{
+                    "@dataSetInternalID": "0",
+                    "meanAmount": 2
+                }]
+            }
+        }
+    });
+    let (code, type_rep) = run_stdin(&json!({
+        "operation": "validate_schema",
+        "items": [{"category": "processes", "document": bad_type}],
+    }));
+    assert_eq!(code, 0);
+    let type_issues = type_rep["summary"]["analysis"]["results"][0]["issues"]
+        .as_array()
+        .unwrap();
+    assert!(type_issues.iter().any(|i| {
+        i["code"] == "invalid_type"
+            && i["expected"] == "string"
+            && i["path"] == json!(["processDataSet", "exchanges", "exchange", 0, "meanAmount"])
+    }));
+
+    // Mistyped bundle options are rejected instead of silently ignored.
+    let (code, err_rep) = run_stdin(&json!({
+        "operation": "validate_document_bundle",
+        "items": [{"category": "processes", "document": {}, "runProcessSemantics": "true"}],
+    }));
+    assert_eq!(code, 2);
+    assert_eq!(err_rep["status"], "failed");
+    let (code, err_rep) = run_stdin(&json!({
+        "operation": "validate_document_bundle",
+        "items": [{"category": "processes", "document": {}, "inventoryTriage": true}],
+    }));
+    assert_eq!(code, 2);
+    assert_eq!(err_rep["status"], "failed");
 }
 
 fn sample_process_and_flow() -> (Value, Value) {
