@@ -28,9 +28,9 @@ checkPaths:
   - contracts/**
   - README.md
   - README_CN.md
-lastReviewedAt: 2027-01-01
-lastReviewedCommit: 01d70c40925ca977effc49039a543e4eca87f0ce
-lastReviewedNote: "Issue #375: Updated CLI contract for explicit ExitClass::Unavailable (69) on --config/TIDAS_CONFIG, real stderr diagnostic filtering on --log-level/TIDAS_LOG, CLI-only --skip-external-docs S3 conflict handling, cmd/* modularization, and tidas-release compatibility validation."
+lastReviewedAt: 2027-01-02
+lastReviewedCommit: 7b53f5e2947e608fe15f09c10ca9cf27b2873ed5
+lastReviewedNote: "Issue #377: Documented validate --protocol document-analysis.v1 (file or '-' stdin bounded by --memory-budget-mib) while keeping the seven top-level commands and --describe handshake unchanged."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
@@ -533,6 +533,26 @@ logical issue-stream hash, and validation fingerprints. Unsafe paths,
 symlinks, missing files, hash drift, or malformed protocol input fail without
 a final event. `tidas validate --describe --format json` returns the supported
 protocol/profile and engine/asset handshake.
+
+Single-spawn JSON document analysis uses:
+
+```bash
+tidas validate <REQUEST_JSON_OR_DASH> \
+  --protocol document-analysis.v1 \
+  --format json
+```
+
+`<REQUEST_JSON_OR_DASH>` may be a file path or `-` for stdin; input size is
+bounded by `--memory-budget-mib`. The protocol does not accept
+`--input-manifest`, `--events`, `--issues`, `--schema-only`, or non-JSON
+`--input-format` (usage exit 64). On success (exit 0), `summary.analysis`
+contains the deterministic `document-analysis.v1` response for
+`validate_schema`, `process_semantics`, `process_flow_references`,
+`inventory_triage` (`normalized`, `tidas`, `apply`), `contract_pack`, or
+`validate_document_bundle`. Malformed JSON or invalid analysis requests return
+`data-issues` (exit 2); missing or unreadable input files return `io` (exit
+74). The seven top-level commands and `tidas validate --describe` contract
+remain unchanged.
 
 Schema issue diagnostics never serialize the complete rejected JSON instance.
 Their human message is capped at 16 KiB and uses an instance placeholder;

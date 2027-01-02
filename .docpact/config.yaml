@@ -1,9 +1,9 @@
 version: 1
 layout: repo
 # Review note, 2026-09-07: #187 adds the immutable v0.3.0 request for exact bbccee6; source, runtime, platform and ownership invariants are unchanged.
-lastReviewedAt: "2027-01-01"
-lastReviewedCommit: "01d70c40925ca977effc49039a543e4eca87f0ce"
-lastReviewedNote: "Issue #375: Reviewed governance config after tidas-assets maintainer feature decoupling, tidas-cli modular split and contract updates, tidas-dist/scripts hardening, and retirement of obsolete v0.3.3 published-windows-archive workflow."
+lastReviewedAt: "2027-01-02"
+lastReviewedCommit: "7b53f5e2947e608fe15f09c10ca9cf27b2873ed5"
+lastReviewedNote: "Issue #377: Reviewed governance config for tidas-validation flow_reference_name, inventory_triage, and validate --protocol document-analysis.v1; ownership, routing, and coverage remain unchanged."
 # Reviewed for Issue #177: macOS Intel is retired from the required native
 # matrix; Linux x86_64/ARM64, macOS Apple Silicon, and Windows x86_64 remain,
 # and ownership/routing/validation governance is otherwise unchanged.

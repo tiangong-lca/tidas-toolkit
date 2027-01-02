@@ -15,7 +15,9 @@ publish = ["crates-io"]
 
 [dependencies]
 jsonschema.workspace = true
+num-bigint.workspace = true
 quick-xml.workspace = true
+regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
@@ -25,6 +27,7 @@ tidas-assets = { version = "=0.3.10", path = "../..", default-features = false }
 tidas-runtime = { version = "=0.3.10", path = "../tidas-runtime" }
 tidas-rulesets = { version = "=0.3.10", path = "../tidas-rulesets" }
 tidas-xml = { version = "=0.3.10", path = "../tidas-xml" }
+unicode-normalization.workspace = true
 walkdir.workspace = true
 
 [lints]

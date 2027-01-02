@@ -30,9 +30,9 @@ checkPaths:
   - .github/actions/native-xml/**
   - .githooks/pre-push
   - scripts/**
-lastReviewedAt: 2027-01-01
-lastReviewedCommit: 01d70c40925ca977effc49039a543e4eca87f0ce
-lastReviewedNote: "Issue #375: Reviewed validation guide after adding tidas-assets --no-default-features verification, CLI --config/--log-level/--skip-external-docs/report contract tests, tidas-dist checksum/atomic tests, and retiring the obsolete v0.3.3 published-windows-archive workflow."
+lastReviewedAt: 2027-01-02
+lastReviewedCommit: 7b53f5e2947e608fe15f09c10ca9cf27b2873ed5
+lastReviewedNote: "Issue #377: Documented flow_reference_name, inventory_triage, and document_analysis regression proofs."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
@@ -467,3 +467,16 @@ cargo test --locked -p tidas-release --test native_release \
 The probe builds both archives twice and compares their artifact-set hash. It
 qualifies this fixture size only; record wall time and peak RSS outside Cargo
 when measuring runtime resources.
+
+## Flow reference name, inventory triage, and document-analysis proofs
+
+Run `cargo test --locked -p tidas-validation --test flow_reference_name --test
+inventory_triage` and `cargo test --locked -p tidas --test document_analysis`
+alongside the canonical workspace gates whenever changing
+`flow_reference_name`, `inventory_triage`, `analysis`, or
+`tidas validate --protocol document-analysis.v1`. The `flow_reference_name`
+suite verifies the shared SDK conformance fixture and exact decimal exchange
+amount comparisons; the `inventory_triage` suite verifies all 12 triage rules,
+exact decimal arithmetic, raw TIDAS reference resolution, and atomic two-pass
+preimage application; the `document_analysis` CLI suite verifies stdin and
+file-path execution, all six operations, and usage/data-issue/IO error paths.

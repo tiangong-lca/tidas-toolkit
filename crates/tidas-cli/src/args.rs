@@ -608,6 +608,8 @@ pub enum ValidationProtocol {
     Package,
     #[value(name = "document-validation-batch.v1")]
     DocumentValidationBatchV1,
+    #[value(name = "document-analysis.v1")]
+    DocumentAnalysisV1,
 }
 
 impl ValidateArgs {
@@ -663,6 +665,22 @@ impl ValidateArgs {
                 if self.schema_only {
                     return Err(invalid(
                         "--schema-only is not part of document-validation-batch.v1",
+                    ));
+                }
+            }
+            ValidationProtocol::DocumentAnalysisV1 => {
+                if self.input_format != ValidationInputFormat::TidasJson {
+                    return Err(invalid(
+                        "document-analysis.v1 supports --input-format tidas-json only",
+                    ));
+                }
+                if self.input_manifest.is_some()
+                    || self.events.is_some()
+                    || self.issues.is_some()
+                    || self.schema_only
+                {
+                    return Err(invalid(
+                        "document-analysis.v1 does not accept --input-manifest, --events, --issues, or --schema-only",
                     ));
                 }
             }

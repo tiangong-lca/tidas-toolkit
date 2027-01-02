@@ -2648,7 +2648,9 @@ name = "tidas-validation"
 version = "0.3.10"
 dependencies = [
  "jsonschema",
+ "num-bigint",
  "quick-xml 0.42.0",
+ "regex",
  "serde",
  "serde_json",
  "sha2",
@@ -2658,6 +2660,7 @@ dependencies = [
  "tidas-rulesets",
  "tidas-runtime",
  "tidas-xml",
+ "unicode-normalization",
  "walkdir",
 ]
 

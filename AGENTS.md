@@ -33,9 +33,9 @@ checkPaths:
   - .github/workflows/**
   - .github/actions/native-xml/**
   - .githooks/pre-push
-lastReviewedAt: 2027-01-01
-lastReviewedCommit: 01d70c40925ca977effc49039a543e4eca87f0ce
-lastReviewedNote: "Issue #375: Decoupled tidas-assets maintainer dependencies behind the default maintainer feature, split and hardened tidas-cli (--config exit 69, real --log-level stderr filtering, CLI-only --skip-external-docs conflict, atomic --report, compatibility validation in tidas-release), tightened tidas-dist/scripts, and retired the obsolete v0.3.3 published-windows-archive workflow."
+lastReviewedAt: 2027-01-02
+lastReviewedCommit: 7b53f5e2947e608fe15f09c10ca9cf27b2873ed5
+lastReviewedNote: "Issue #377: Reviewed repo contract for tidas-validation flow_reference_name, inventory_triage, and validate --protocol document-analysis.v1; seven top-level commands, asset locks, and release architecture remain unchanged."
 related:
   - .docpact/config.yaml
   - docs/agents/repo-architecture.md
@@ -64,7 +64,7 @@ Repository-owned behavior belongs in the corresponding crate:
 | `crates/tidas-conversion` | deterministic TIDAS/eILCD conversion with schema-ordered ILCD output and atomic publication |
 | `crates/tidas-import` | bounded external-format import and canonical publication |
 | `crates/tidas-export` | repeatable-read database export, S3-compatible streaming, and deterministic ZIP output |
-| `crates/tidas-validation` | offline JSON Schema and ILCD/XSD validation |
+| `crates/tidas-validation` | offline JSON Schema, ILCD/XSD, Process semantics, Flow reference name, inventory triage, and `document-analysis.v1` validation |
 | `crates/tidas-release` | deterministic closure validation and release-package construction |
 | `crates/tidas-rulesets` | methodology/ruleset catalog validation and selection |
 | `crates/tidas-references` | pure reference extraction |

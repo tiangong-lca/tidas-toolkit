@@ -29,9 +29,9 @@ checkPaths:
   - .github/actions/native-xml/**
   - .githooks/pre-push
   - scripts/**
-lastReviewedAt: 2027-01-01
-lastReviewedCommit: 01d70c40925ca977effc49039a543e4eca87f0ce
-lastReviewedNote: "Issue #375: Updated architecture notes for tidas-assets maintainer feature decoupling and OnceLock caching, tidas-cli cmd/* split with compatibility validation moved to tidas-release, tidas-dist atomic writes/shared helpers, and retirement of the one-off v0.3.3 published-windows-archive workflow."
+lastReviewedAt: 2027-01-02
+lastReviewedCommit: 7b53f5e2947e608fe15f09c10ca9cf27b2873ed5
+lastReviewedNote: "Issue #377: Documented tidas-validation flow_reference_name, inventory_triage, and document-analysis.v1 protocol modules."
 related:
   - ../../AGENTS.md
   - ../../.docpact/config.yaml
@@ -57,7 +57,7 @@ alternate executable or runtime fallback is part of the product.
 | `crates/tidas-conversion` | bidirectional TIDAS JSON/eILCD XML transformation with schema-ordered ILCD output and atomic publication |
 | `crates/tidas-import` | format detection, disk-backed canonicalization, TIDAS/ILCD publication, bundles, mapping |
 | `crates/tidas-export` | repeatable-read PostgreSQL extraction, S3-compatible streaming, deterministic ZIP |
-| `crates/tidas-validation` | offline TIDAS JSON and ILCD/XSD validation, semantic indexes, batch protocol |
+| `crates/tidas-validation` | offline TIDAS JSON and ILCD/XSD validation, semantic indexes, batch protocol, flow reference name checks, inventory triage, and `document-analysis.v1` |
 | `crates/tidas-release` | exact closure, schema-ordered ILCD derivation, native gates, deterministic release packages |
 | `crates/tidas-rulesets` | public-definition/profile-policy composition, methodology catalog validation, profile selection, fingerprinting |
 | `crates/tidas-references` | side-effect-free reference extraction |
@@ -440,3 +440,23 @@ Linear input-size reservations are separate and cannot bound these products.
 Overflow/budget failure prevents successful package/batch/closure publication.
 Numeric IDs use finite integer JSON-number semantics in 0–999999, including
 parsed `1.0`, `1e0` and negative zero, matching the SDK consumer profile.
+
+## Flow reference names, inventory triage, and document analysis
+
+`crates/tidas-validation` also exposes three pure, offline modules matching the
+shared TypeScript SDK wire contracts without introducing any new external
+dependencies beyond already-locked workspace crates (`num-bigint`, `regex`,
+`unicode-normalization`):
+
+- `flow_reference_name` (`tidas.process-flow-reference-name.v1`): canonical
+  Flow description composition, exact Process exchange Flow reference name
+  checking, exact decimal `meanAmount`/`resultingAmount` conflict detection,
+  and localized language deduplication.
+- `inventory_triage` (`inventory_triage.v1`): 12-rule deterministic structural
+  triage for normalized evidence (`analyze_inventory_triage`) and raw TIDAS
+  documents (`analyze_tidas_inventory_triage`) plus two-pass atomic
+  preimage-protected operation application (`apply_inventory_triage_operations`).
+- `analysis` (`document-analysis.v1`): single-spawn dispatcher consumed by
+  `tidas validate --protocol document-analysis.v1` for batched schema
+  validation, Process semantics, Flow reference names, inventory triage,
+  bundled schema/methodology contract packs, and combined validation bundles.

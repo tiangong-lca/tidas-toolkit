@@ -1,4 +1,6 @@
-use std::path::PathBuf;
+use std::fs;
+use std::io::Read as _;
+use std::path::{Path, PathBuf};
 
 use tidas_assets::asset_fingerprint;
 use tidas_contracts::{ArtifactRefV1, CommandNameV1, DiagnosticV1, ExitClass, OperationReportV1};
@@ -10,8 +12,8 @@ use tidas_runtime::RuntimeError;
 use tidas_validation::{
     BatchValidationOutput, BatchValidationRequest, DOCUMENT_VALIDATION_PROFILE, ValidationError,
     ValidationProgressReporter, ValidationRequest, ValidationSummaryV1,
-    describe_document_validation, run_document_validation_batch, validate_ilcd_package,
-    validate_tidas_package,
+    describe_document_validation, run_document_analysis, run_document_validation_batch,
+    validate_ilcd_package, validate_tidas_package,
 };
 
 use crate::args::{CliLogLevel, ValidateArgs, ValidationInputFormat, ValidationProtocol};
@@ -30,6 +32,9 @@ pub fn validation_report(
         .input
         .clone()
         .expect("checked validate arguments require an input");
+    if arguments.protocol == ValidationProtocol::DocumentAnalysisV1 {
+        return document_analysis_report(&input, execution);
+    }
     let request = ValidationRequest {
         input_dir: input,
         issue_spool: arguments.issues.clone(),
@@ -309,6 +314,98 @@ fn validation_describe_report() -> OperationReportV1 {
             ExitClass::Internal,
             "validation_describe_failed",
             error.to_string(),
+        ),
+    }
+}
+
+fn document_analysis_report(input: &Path, execution: &ExecutionContext) -> OperationReportV1 {
+    let max_bytes = execution.invocation.memory_budget_bytes;
+    let raw_bytes = if input == Path::new("-") {
+        let mut buf = Vec::new();
+        let mut limited = std::io::stdin().lock().take(max_bytes.saturating_add(1));
+        if let Err(error) = limited.read_to_end(&mut buf) {
+            return OperationReportV1::failed(
+                CommandNameV1::Validate,
+                ExitClass::Io,
+                "validation_io_failed",
+                format!("Failed to read document-analysis.v1 request from stdin: {error}"),
+            );
+        }
+        buf
+    } else {
+        match fs::metadata(input) {
+            Ok(meta) if meta.len() > max_bytes => {
+                return OperationReportV1::failed(
+                    CommandNameV1::Validate,
+                    ExitClass::Internal,
+                    "memory_budget_exceeded",
+                    format!(
+                        "document-analysis.v1 input exceeds --memory-budget-mib limit ({} > {max_bytes} bytes)",
+                        meta.len()
+                    ),
+                );
+            }
+            Ok(_) => {}
+            Err(error) => {
+                return OperationReportV1::failed(
+                    CommandNameV1::Validate,
+                    ExitClass::Io,
+                    "validation_io_failed",
+                    format!(
+                        "Failed to inspect document-analysis.v1 input '{}': {error}",
+                        input.display()
+                    ),
+                );
+            }
+        }
+        match fs::read(input) {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                return OperationReportV1::failed(
+                    CommandNameV1::Validate,
+                    ExitClass::Io,
+                    "validation_io_failed",
+                    format!(
+                        "Failed to read document-analysis.v1 input '{}': {error}",
+                        input.display()
+                    ),
+                );
+            }
+        }
+    };
+    if (raw_bytes.len() as u64) > max_bytes {
+        return OperationReportV1::failed(
+            CommandNameV1::Validate,
+            ExitClass::Internal,
+            "memory_budget_exceeded",
+            format!(
+                "document-analysis.v1 stdin exceeds --memory-budget-mib limit ({} > {max_bytes} bytes)",
+                raw_bytes.len()
+            ),
+        );
+    }
+    let request: serde_json::Value = match serde_json::from_slice(&raw_bytes) {
+        Ok(value) => value,
+        Err(error) => {
+            return OperationReportV1::failed(
+                CommandNameV1::Validate,
+                ExitClass::DataIssues,
+                "document_analysis_invalid_json",
+                format!("document-analysis.v1 request is not valid JSON: {error}"),
+            );
+        }
+    };
+    match run_document_analysis(&request) {
+        Ok(analysis) => {
+            let mut report = OperationReportV1::succeeded(CommandNameV1::Validate);
+            report.summary.insert("analysis".to_owned(), analysis);
+            report
+        }
+        Err(message) => OperationReportV1::failed(
+            CommandNameV1::Validate,
+            ExitClass::DataIssues,
+            "document_analysis_invalid_request",
+            message,
         ),
     }
 }

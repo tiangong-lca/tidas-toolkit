@@ -33,7 +33,23 @@ pub use pipeline::{
 pub use schema::{SUPPORTED_TIDAS_CATEGORIES, SchemaError, TidasCategory, is_valid_cas_number};
 pub use semantic::SemanticError;
 
+pub mod analysis;
+pub mod flow_reference_name;
+pub mod inventory_triage;
 pub mod process_semantics;
+pub use analysis::{DOCUMENT_ANALYSIS_PROTOCOL, run_document_analysis};
+pub use flow_reference_name::{
+    ComposedFlowName, DuplicateLanguageOccurrence, ExactFlowNameEvidence, FlowNameText,
+    FlowReferenceNameIssue, PROCESS_FLOW_REFERENCE_NAME_PROFILE, ProcessExchangeAmountConflict,
+    ProcessFlowReference, ProcessFlowReferenceNameAnalysis, ProcessFlowReferenceNameCheck,
+    analyze_process_flow_references, collect_process_flow_references, compose_flow_name,
+    duplicate_localized_languages, find_process_exchange_amount_conflict, json_values_equal,
+    tidas_language_set,
+};
+pub use inventory_triage::{
+    INVENTORY_TRIAGE_CONTRACT, analyze_inventory_triage, analyze_tidas_inventory_triage,
+    apply_inventory_triage_operations,
+};
 pub use process_semantics::{
     ALLOCATION_SUM_TOLERANCE, ExactFlowEvidence, ExactFlowIndex, PROCESS_SEMANTIC_PROFILE,
     ProcessSemanticAnalysis, analyze_process_semantics, analyze_process_semantics_indexed,
